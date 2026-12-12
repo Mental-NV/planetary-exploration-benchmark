@@ -1,5 +1,8 @@
-import {RADIUS, scale, unit, add, cross, dot, elevation, fbm, noise, clamp} from './world.js';
+import {RADIUS, scale, unit, add, cross, dot, elevation, fbm, noise, clamp, lerp} from './world.js';
 
+import {basinForSeed,basinBed,basinShape} from './inland-water.js';
+
+export const RING_STRIDE=7;
 export function landingFrame(d){
  const east=unit(cross([0,1,0],d));
  return {d,east,north:unit(cross(d,east))};
@@ -7,16 +10,17 @@ export function landingFrame(d){
 export function localDirection(frame,x,y){
  return unit(add(frame.d,add(scale(frame.east,x/RADIUS),scale(frame.north,y/RADIUS))));
 }
-export function relief(d,seed){
+export function relief(d,seed,basin=basinForSeed(seed)){
  // Small amplitudes don't affect orbital construction, but the same seed
  // still controls each spatial band. Coordinates remain planet-fixed.
  const macro=elevation(d,seed),land=clamp(macro/490,0,1);
  const ridge=1-Math.abs(2*noise(scale(d,327),seed^685)-1);
  const valleys=fbm(d,720,5,seed^468)-.48;
  const foothills=fbm(d,3900,5,seed^572)-.47;
- return macro+land*(ridge**3*440+valleys*740+foothills*123)
+ const raw=macro+land*(ridge**3*440+valleys*740+foothills*123)
      +(fbm(d,8400,5,seed^317)-.48)*55
      +(fbm(d,290000,4,seed^201)-.47)*1.3;
+ return basinBed(d,basin,raw);
 }
 export function landingPoint(initial,seed,kind='land'){
  const candidates=[initial];
@@ -42,13 +46,18 @@ export function ringIndex(i,j,l,levels=21){
  return (j+8)*17+i+8;
 }
 export function makeRing(frame,seed,level,levels=21){
- const s=2**level,r=8,center=scale(frame.d,RADIUS+relief(frame.d,seed));
- const data=new Float32Array((r*2+1)**2*6);
+ const basin=basinForSeed(seed),s=2**level,r=8,center=scale(frame.d,RADIUS+relief(frame.d,seed,basin));
+ const data=new Float32Array((r*2+1)**2*RING_STRIDE);
  const raw=(i,j)=>{
   const d=localDirection(frame,i*s,j*s);
-  const h=relief(d,seed);
-  const local=add(scale(d,RADIUS+Math.max(0,h)),scale(center,-1));
-  return [dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),i*s,j*s,h];
+  const h=relief(d,seed,basin),shape=basinShape(d,basin);
+  const surface=shape<1?basin.level:0;
+  // Interpolation must see a continuous signed shoreline across the rim,
+  // not suddenly switch from shallow lake depth to 1 km of land elevation.
+  const rim=clamp((shape-1.35)/.31,0,1);
+  const waterline=shape<1.66?lerp((shape-1)*basin.depth,h,rim*rim*(3-2*rim)):h;
+  const local=add(scale(d,RADIUS+Math.max(surface,h)),scale(center,-1));
+  return [dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),i*s,j*s,h,waterline];
  };
  let n=0;
  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
@@ -59,7 +68,7 @@ export function makeRing(frame,seed,level,levels=21){
    p=add(scale(raw(i,j-1),.5),scale(raw(i,j+1),.5));
   if(level<levels-1 && Math.abs(j)===r && i%2)
    p=add(scale(raw(i-1,j),.5),scale(raw(i+1,j),.5));
-  data.set(p,n);n+=6;
+  data.set(p,n);n+=RING_STRIDE;
  }
  const faces=[];
  for(let j=-r;j<r;j++)for(let i=-r;i<r;i++){

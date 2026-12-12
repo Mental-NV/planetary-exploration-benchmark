@@ -1,6 +1,7 @@
 import {RADIUS,hash,noise,scale,clamp,dot} from './world.js';
 import {localDirection,relief,landingFrame} from './landing.js';
 import {rebaseHeading} from './navigation.js';
+import {basinForSeed,localWaterLevel} from './inland-water.js';
 import {planetCells} from './planet-cells.js';
 import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
 
@@ -16,13 +17,13 @@ export {shapes,visibleAt};
 export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands)){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const insert=(kind,x,y,h,s,yaw,variation)=>out[kind].push(x,y,h,s,yaw,variation);
- const [ax,ay]=anchor,aim=localDirection(frame,ax,ay);
+ const [ax,ay]=anchor,aim=localDirection(frame,ax,ay),basin=basinForSeed(seed);
  for(const band of only){
   const {spacing,extent}=propBands[band],key=band==='forest'?10:band==='grass'?20:30;
   for(const {direction:dir,rnd} of planetCells(aim,spacing,extent,seed,key)){
    const east=dot(dir,frame.east),north=dot(dir,frame.north);
    if((east*RADIUS-ax)**2+(north*RADIUS-ay)**2>(extent+spacing+14)**2)continue;
-   const level=relief(dir,seed);if(level<4)continue;
+   const level=relief(dir,seed,basin);if(level<Math.max(4,localWaterLevel(dir,basin)+1))continue;
    const x=east*(RADIUS+level),y=north*(RADIUS+level);
    if((x-ax)**2+(y-ay)**2>extent**2)continue;
    const {temperature,moisture}=biomeClimate(dir,level,seed);

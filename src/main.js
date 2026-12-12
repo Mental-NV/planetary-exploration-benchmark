@@ -1,5 +1,6 @@
+import {basinForSeed,localWaterLevel,basinShape} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
-import {landingFrame,landingPoint,relief} from './landing.js';
+import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
 import {makePropsRenderer} from './props-renderer.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
@@ -32,12 +33,13 @@ try {
   return p;
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
- const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale'].map(x=>[x,gl.getUniformLocation(p,x)]));
+ const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','lakeCenter','lakeEast','lakeNorth','lakeParams'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const ground=makeGroundRenderer(gl,program,expand(groundSource));
  const props=makePropsRenderer(gl,program);
  const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
- for(const label of Object.values(BIOMES)){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
+ const LAKE_SITE='Lake shore';
+ for(const label of [...Object.values(BIOMES),LAKE_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
  const flightButton=document.querySelector('#flight'),tourButton=document.querySelector('#tour'),hints=document.querySelector('#hints');
  const keys=new Set();
  const motionKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q',' ','control','shift']);
@@ -103,6 +105,11 @@ try {
   shadowCasters=shadow?.casters??0;
   const [cw,ch]=activeCloud?clouds.begin(w,h,preset.volume):[0,0];
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
+  const basin=basinForSeed(seed);
+  if(basin){
+   gl.uniform3fv(u.lakeCenter,basin.d);gl.uniform3fv(u.lakeEast,basin.east);gl.uniform3fv(u.lakeNorth,basin.north);
+   gl.uniform4f(u.lakeParams,basin.width,basin.length,basin.depth,basin.level);
+  }else gl.uniform4f(u.lakeParams,0,0,0,0);
   gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.drawArrays(gl.TRIANGLES,0,3);
@@ -219,10 +226,21 @@ try {
  quality.addEventListener('change',render);
  vegetation.addEventListener('change',render);
  for(const field of Object.values(tuning))field.addEventListener('input',render);
+ function lakeShore(){
+  const b=basinForSeed(seed);
+  if(!b)return null;
+  let lo=0,hi=b.length*1.5;
+  for(let i=0;i<18;i++){
+   const middle=(lo+hi)/2;
+   if(basinShape(localDirection(b,0,middle),b)<1)lo=middle;else hi=middle;
+  }
+  return localDirection(b,0,hi+150);
+ }
  function chooseBiome(value){
   if(landing||flight)return false;
   if(!value){targetPoint=null;status.textContent='';stop();render();return false;}
-  const site=findDestination(fromGeo(lat,lon),currentSun(),seed,value);
+  const shore=value===LAKE_SITE?lakeShore():null;
+  const site=shore?{direction:shore}:findDestination(fromGeo(lat,lon),currentSun(),seed,value);
   if(!site){status.textContent='No '+value.toLowerCase()+' landing site found for this seed.';return false;}
   targetPoint=site.direction;
   const [a,b]=toGeo(targetPoint).map(p=>p*180/Math.PI);
@@ -261,6 +279,32 @@ try {
    if(!landing)setLanding();
    settled=true;globe=null;nav.x=x;nav.y=y;nav.grounded=false;alt=a;render();
    const prior=[...previousCamera];rebaseIfNeeded();return prior;
+  }, lakeScene(a,region='shore'){
+   const b=basinForSeed(seed);
+   stop();status.textContent='';setLanding(region==='water'?b.d:region==='dry'?localDirection(b,0,b.length*2):lakeShore());
+   settled=true;nav.grounded=false;alt=a;nav.pitch=a>3000?1.28:.07;[lat,lon]=toGeo(landing.d);render();
+   return {geo:[lat,lon],level:b.level,local:localWaterLevel(landing.d,b),wet:basinShape(landing.d,b)<1};
+  }, lakeSamples(){
+   const b=basinForSeed(seed);
+   if(!b||!landing)return null;
+   const datum=relief(landing.d,seed);
+   const get=(x,y)=>{
+    const d=localDirection(b,x,y);
+    const [u,v]=worldToSite(landing,datum,scale(d,RADIUS+b.level));
+    const height=ground.heightAt(u,v);
+    return {meters:Math.hypot(...relativeToWorld(landing,datum,u,v,height))-RADIUS,
+      waterline:ground.waterlineAt(u,v),shape:basinShape(d,b)};
+   };
+   const edge=predicate=>{
+    let lo=b.width*.65,hi=b.width*1.35;
+    for(let i=0;i<18;i++){
+     const x=(lo+hi)/2;
+     if(predicate(get(x,0)))lo=x;else hi=x;
+    }
+    return (lo+hi)/2;
+   };
+   return {level:b.level,inside:get(4500,-500),outside:get(0,b.length*1.9),
+    meshShore:edge(p=>p.waterline<0),modelShore:edge(p=>p.shape<1)};
   }, eyeClearance(){
    if(!isLocal()||globe)return null;
    const [x,y,z]=worldToSite(landing,relief(landing.d,seed),scale(previousCamera,RADIUS));

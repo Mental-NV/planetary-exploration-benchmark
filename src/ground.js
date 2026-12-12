@@ -1,8 +1,8 @@
 import {dot,RADIUS} from './world.js';
-import {makeRing,ringIndex} from './landing.js';
+import {makeRing,ringIndex,RING_STRIDE} from './landing.js';
  // Interpolate the same two triangles sent to the mesh, not a more
  // detailed analytic height that could put the camera below a coarse tile.
-export function meshHeight(rings,x,y){
+export function meshHeight(rings,x,y,channel=2){
  const max=Math.max(Math.abs(x),Math.abs(y));
  const primary=Math.max(0,Math.ceil(Math.log2(max/8)));
  for(const l of [primary,primary-1,primary+1]){
@@ -12,8 +12,8 @@ export function meshHeight(rings,x,y){
   for(let j=Math.max(-8,j0-1);j<=Math.min(7,j0+1);j++){
    for(let i=Math.max(-8,i0-1);i<=Math.min(7,i0+1);i++){
     if(l>0&&i>=-4&&i<4&&j>=-4&&j<4)continue;
-    const a=6*ringIndex(i,j,l,rings.length),b=6*ringIndex(i+1,j,l,rings.length);
-    const c=6*ringIndex(i,j+1,l,rings.length),d=6*ringIndex(i+1,j+1,l,rings.length);
+    const a=RING_STRIDE*ringIndex(i,j,l,rings.length),b=RING_STRIDE*ringIndex(i+1,j,l,rings.length);
+    const c=RING_STRIDE*ringIndex(i,j+1,l,rings.length),d=RING_STRIDE*ringIndex(i+1,j+1,l,rings.length);
     for(const [a0,b0,c0] of [[a,b,c],[b,d,c]]){
      const x0=data[a0],y0=data[a0+1],dx=x-x0,dy=y-y0;
      const bx=data[b0]-x0,by=data[b0+1]-y0,cx=data[c0]-x0,cy=data[c0+1]-y0;
@@ -21,7 +21,7 @@ export function meshHeight(rings,x,y){
      if(!det)continue;
      const u=(dx*cy-dy*cx)/det,v=(dy*bx-dx*by)/det;
      if(u>=-1e-8&&v>=-1e-8&&u+v<=1.00000001){
-      const h=data[a0+2];return h+(data[b0+2]-h)*u+(data[c0+2]-h)*v;
+      const h=data[a0+channel];return h+(data[b0+channel]-h)*u+(data[c0+channel]-h)*v;
      }
     }
    }
@@ -42,13 +42,14 @@ const vert=`#version 300 es
 layout(location=0) in vec3 local;
 layout(location=1) in vec2 tileCoords;
 layout(location=2) in float terrainHeight;
+layout(location=3) in float signedWaterline;
 uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal;
 uniform vec2 projection;
 out vec3 localPos,cameraRelative;
 out vec2 coords;
-out float reliefM;
+out float reliefM, waterline;
 void main(){
- localPos=local;coords=tileCoords;reliefM=terrainHeight;cameraRelative=local-cameraLocal;
+ localPos=local;coords=tileCoords;reliefM=terrainHeight;waterline=signedWaterline;cameraRelative=local-cameraLocal;
  float z=dot(forwardLocal,cameraRelative);
  float k=log2(max(.01,z)+1.)/25.;
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,(2.*k-1.)*z,z);
@@ -71,9 +72,10 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);
-  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,RING_STRIDE*4,0);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,RING_STRIDE*4,12);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,RING_STRIDE*4,20);
+  gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.FLOAT,false,RING_STRIDE*4,24);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   return {vao,vbo,ibo,count:indices.length,data};
@@ -133,5 +135,5 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {prepare,queue,cancel,draw,heightAt:(x,y)=>meshHeight(rings,x,y),counts:()=>lastCounts};
+ return {prepare,queue,cancel,draw,heightAt:(x,y)=>meshHeight(rings,x,y),waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};
 }

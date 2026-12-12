@@ -7,7 +7,14 @@ uniform vec3 camera, rightDir, upDir, forwardDir;
 uniform uint seed;
 uniform int cloudSteps, airSteps;
 uniform float lens, groundMix,seconds,weather,exposure,waveScale,windScale;
-uniform vec3 sun;
+uniform vec3 sun,lakeCenter,lakeEast,lakeNorth;
+uniform vec4 lakeParams; // width, length, depth, and surface elevation in metres
+float signedLake(vec3 d){
+ if(lakeParams.x<=0.||dot(d,lakeCenter)<.99996)return 10000.;
+ vec2 p=vec2(dot(d,lakeEast),dot(d,lakeNorth))*6371000./lakeParams.xy;
+ float shape=length(p+vec2(.14*sin(2.6*p.y),.12*sin(3.2*p.x)))+.052*sin(p.x*5.3+p.y*3.7)+.035*sin(p.y*6.7-p.x*3.7);
+ return (shape-1.)*lakeParams.z;
+}
 #include <planet-noise>
 #include <planet-material>
 float elevation(vec3 d){
@@ -58,9 +65,24 @@ void main(){
    vec3 q=normalize(camera+p.x*d);
    float h=elevation(q),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
-   vec3 albedo=mix(waterAlbedo(h),landAlbedo(q,h),smoothstep(-1.5,1.5,h));
+   // Correct the intersection elevation for the lake, rather than painting
+   // directly on the mean-radius sphere underneath a high inland basin.
+   float inland=signedLake(q);
+   if(inland<lakeParams.z*2.){
+    vec2 highWater=hit(camera,d,1.+lakeParams.w/6371000.);
+    if(highWater.x>0.){
+     vec3 qLake=normalize(camera+highWater.x*d);
+     float adjusted=signedLake(qLake);
+     if(adjusted<3.){q=qLake;inland=adjusted;}
+     else inland=10000.;
+    }
+   }
+   float wet=min(h,inland);
+   vec3 water=waterAlbedo(wet);
+   water=mix(water,vec3(.014,.108,.122),.45*step(inland,h)*step(250.,h));
+   vec3 albedo=mix(water,landAlbedo(q,h),smoothstep(-1.5,1.5,wet));
    vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
-   float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,h));
+   float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
    c=albedo*(.035+1.1*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*sunlit;
  }
  vec2 a=hit(camera,d,1.0165);

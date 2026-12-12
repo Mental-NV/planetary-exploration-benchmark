@@ -3,7 +3,7 @@ precision highp float;
 precision highp int;
 in vec3 localPos,cameraRelative;
 in vec2 coords;
-in float reliefM;
+in float reliefM,waterline;
 out vec4 outColor;
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds,exposure,waveScale;
@@ -65,8 +65,10 @@ void main(){
  float daylight=worldDay(wNormal,sun);
  float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
- float ocean=1.-smoothstep(-1.5,1.5,reliefM);
- vec3 sea=waterAlbedo(reliefM);
+ float ocean=1.-smoothstep(-1.5,1.5,waterline);
+ vec3 sea=waterAlbedo(waterline);
+ float freshwater=step(250.,reliefM);
+ sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
  vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
  float phase0=dot(coords,k0)+seconds*2.35;
  float phase1=dot(coords,k1)-seconds*3.8;
@@ -74,14 +76,14 @@ void main(){
  vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,pixel))
            +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,pixel))
            +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,pixel));
- vec3 waterN=normalize(n-vec3(slope*waveScale,0.));
+ vec3 waterN=normalize(n-vec3(slope*waveScale*mix(1.,.55,freshwater),0.));
  vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,16.,abs(reliefM)))*smoothstep(.77,1.08,sin(phase0)*.39*waveScale+noise(coords/4.5));
+ float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase0)*.39*waveScale+noise(coords/4.5));
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
- sea=mix(sea,vec3(.71,.81,.82),shore*.62)*(.027+.973*daylight);
+ sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
  float d=length(cameraRelative);
  float haze=1.-exp(-d/(24500.+height*3.));

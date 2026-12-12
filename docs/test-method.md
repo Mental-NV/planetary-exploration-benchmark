@@ -33,3 +33,7 @@ In headless Chromium SW rendering, with the simulation clock frozen, the test mo
 
 ## Near-ground lighting
 Run `tooling/shadow-smoke.mjs` with headless Chromium. At a frozen forest waypoint it captures the same sun angle and visible vegetation with shadows on, off, and back on. It checks that the image differs only when changing the shadow state, that shadows are disabled beyond their altitude window and at the site's darkest hour, and that WebGL reports no error. This validates rendered contribution, not lighting realism or hardware performance.
+
+
+## Inland water
+`tooling/inland-water-smoke.mjs` captures the default lake from 26 km, the near shore, inside the basin before and after a moving terrain rebase, and a dry control outside the basin. It measures the same world location against the active terrain triangles before and after the swap. One east-shore transect compares the interpolated mesh shoreline to the analytic profile within 250 m, and compares the lake surface within 0.35 m. The reference run measured a 22 m shoreline shift and a 3.9 cm surface height change at the sampled location. This is not a claim about every shoreline or about seamless motion. The optional `PLANET_REAL_LAKE=1` path uses the normal destination and descent controls to verify the 2 m landing near the lake.
