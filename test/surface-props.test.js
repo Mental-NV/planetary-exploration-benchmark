@@ -23,7 +23,7 @@ test('seeded details are deterministic, use mesh clearance, and exclude sea',()=
  assert.ok(props.stone.length>12);
  for(const values of Object.values(props))for(let i=0;i<values.length;i+=6){
   const [x,y,z]=values.slice(i,i+3);
-  assert.ok(Math.hypot(x,y)>2.99);
+  assert.ok(Math.hypot(x,y)<2040);
   assert.ok(Math.abs(z-(height(x,y)-.03))<1e-4);
  }
  const wet=scatterSurface(landingFrame(landingPoint(d,seed,'sea')),seed,height);

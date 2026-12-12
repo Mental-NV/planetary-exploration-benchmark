@@ -1,5 +1,7 @@
-import {hash,noise,scale,clamp} from './world.js';
-import {localDirection,relief} from './landing.js';
+import {RADIUS,hash,noise,scale,clamp,dot} from './world.js';
+import {localDirection,relief,landingFrame} from './landing.js';
+import {rebaseHeading} from './navigation.js';
+import {planetCells} from './planet-cells.js';
 import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
 
 const EMPTY=()=>new Float32Array();
@@ -14,21 +16,18 @@ export {shapes,visibleAt};
 export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands)){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const insert=(kind,x,y,h,s,yaw,variation)=>out[kind].push(x,y,h,s,yaw,variation);
- const [ax,ay]=anchor;
+ const [ax,ay]=anchor,aim=localDirection(frame,ax,ay);
  for(const band of only){
-  const {spacing,extent}=propBands[band];
-  const i0=Math.floor((ax-extent)/spacing),i1=Math.ceil((ax+extent)/spacing);
-  const j0=Math.floor((ay-extent)/spacing),j1=Math.ceil((ay+extent)/spacing);
-  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
-   const k=band==='forest'?10:band==='grass'?20:30;
-   const rnd=offset=>hash(i,j,k+offset,seed^0x572941);
-   const x=(i+rnd(1)-.5)*spacing,y=(j+rnd(2)-.5)*spacing;
-   if((x-ax)**2+(y-ay)**2>extent**2 || x*x+y*y<9)continue;
-   const dir=localDirection(frame,x,y),level=relief(dir,seed);
-   if(level<4)continue;
+  const {spacing,extent}=propBands[band],key=band==='forest'?10:band==='grass'?20:30;
+  for(const {direction:dir,rnd} of planetCells(aim,spacing,extent,seed,key)){
+   const east=dot(dir,frame.east),north=dot(dir,frame.north);
+   if((east*RADIUS-ax)**2+(north*RADIUS-ay)**2>(extent+spacing+14)**2)continue;
+   const level=relief(dir,seed);if(level<4)continue;
+   const x=east*(RADIUS+level),y=north*(RADIUS+level);
+   if((x-ax)**2+(y-ay)**2>extent**2)continue;
    const {temperature,moisture}=biomeClimate(dir,level,seed);
    const biome=classifyBiome(level,temperature,moisture);
-   const cluster=noise([x/152,y/152,1.3],seed^0xb731);
+   const cluster=noise(scale(dir,RADIUS/152),seed^0xb731);
    let kind,size,rate;
    if(band==='forest'){
     const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
@@ -43,10 +42,11 @@ export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.ke
     kind='stone';size=.22+rnd(4)**2*2.35;
    }
    if(rnd(3)>=rate)continue;
-   const terrain=meshHeight(x,y);
-   const slope=Math.hypot(meshHeight(x+1.5,y)-terrain,meshHeight(x,y+1.5)-terrain)/1.5;
+   const cellFrame=landingFrame(dir);
+   const slope=Math.hypot(relief(localDirection(cellFrame,1.5,0),seed)-level,relief(localDirection(cellFrame,0,1.5),seed)-level)/1.5;
    if(slope>(band==='forest'?.55:1.5))continue;
-   insert(kind,x,y,terrain-.03,size,rnd(5)*6.28318,rnd(6));
+   const terrain=meshHeight(x,y),yaw=rebaseHeading(cellFrame,frame,rnd(5)*6.28318);
+   insert(kind,x,y,terrain-.03,size,yaw,rnd(6));
   }
  }
  return Object.fromEntries(shapes.map(k=>[k,out[k].length?new Float32Array(out[k]):EMPTY()]));

@@ -1,4 +1,4 @@
-import {dot} from './world.js';
+import {dot,cross,unit} from './world.js';
 import {shapes,visibleAt,propBands,scatterSurface,makePropMesh} from './surface-props.js';
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
@@ -45,6 +45,24 @@ void main(){
  c*=max(.001,exposure);
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),1.);
 }`;
+const shadowVS=`#version 300 es
+layout(location=0) in vec3 position;
+layout(location=3) in vec3 center;
+layout(location=4) in vec3 instance;
+uniform mat3 lightBasis;
+uniform vec3 origin;
+uniform float span, density;
+void main(){
+ float a=instance.y;
+ vec3 p=center+instance.x*vec3(mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy,position.z);
+ gl_Position=vec4(transpose(lightBasis)*(p-origin)/span,1.);
+ if(instance.z>density)gl_Position=vec4(3.,3.,3.,1.);
+}`;
+const shadowFS=`#version 300 es
+precision highp float;
+void main(){}
+`;
+const SHADOW_SIZE=512, SHADOW_SPAN=160;
 export function makePropsRenderer(gl,makeProgram){
  const p=makeProgram(vs,fs),u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','exposure','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
  const items=shapes.map(k=>{
@@ -56,10 +74,27 @@ export function makePropsRenderer(gl,makeProgram){
   gl.bindVertexArray(null);
   return {k,vao,instances,vertices:mesh.length/9,count:0};
  });
+ const shadowProgram=makeProgram(shadowVS,shadowFS);
+ const shadowU=Object.fromEntries(['lightBasis','origin','span','density'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
+ const depth=gl.createTexture(),shadowFbo=gl.createFramebuffer();
+ gl.bindTexture(gl.TEXTURE_2D,depth);
+ gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SHADOW_SIZE,SHADOW_SIZE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.bindTexture(gl.TEXTURE_2D,null);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);
+ gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+ const shadowReady=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ let shadowCache=null;
  let prepared=null,siteSeed=0,sampleHeight=null;
  const anchors={},pending=new Map();
  let rendered={draws:0,triangles:0,instances:0};
  function upload(values,kinds){
+  shadowCache=null;
   for(const item of items){
    if(!kinds.includes(item.k))continue;
    const data=values[item.k];item.count=data.length/6;
@@ -75,12 +110,12 @@ export function makePropsRenderer(gl,makeProgram){
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
- function setSite(frame,seed,meshHeight){
+ function setSite(frame,seed,meshHeight,anchor=[0,0]){
   if(prepared===frame)return;
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
   pending.clear();
-  for(const key of Object.keys(propBands))anchors[key]=[0,0];
-  upload(scatterSurface(frame,seed,meshHeight),shapes);
+  for(const key of Object.keys(propBands))anchors[key]=[...anchor];
+  upload(scatterSurface(frame,seed,meshHeight,anchor),shapes);
  }
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){
@@ -96,6 +131,36 @@ export function makePropsRenderer(gl,makeProgram){
    };
    if(window.requestIdleCallback)requestIdleCallback(build,{timeout:180});else setTimeout(build,0);
   }
+ }
+ function shadow({frame,cameraLocal,sun,alt,enabled,density,preset}){
+  if(!shadowReady||!enabled||!frame||prepared!==frame||alt>=123||density===0)return null;
+  const sunLocal=[dot(sun,frame.east),dot(sun,frame.north),dot(sun,frame.d)];
+  if(sunLocal[2]<=.12)return null;
+  const n=unit(sunLocal.map(v=>-Math.round(v*144)/144));
+  const r=unit(cross([0,1,0],n)),up=cross(n,r);
+  // Move by whole light-space texels, not continuously with the eye.
+  // The larger XY increment avoids re-drawing casters on every walking step.
+  const texel=2*SHADOW_SPAN/SHADOW_SIZE;
+  const snap=(axis,step)=>Math.round(dot(cameraLocal,axis)/step)*step;
+  const x=snap(r,texel*32),y=snap(up,texel*32),z=snap(n,texel*32);
+  const origin=r.map((v,i)=>v*x+up[i]*y+n[i]*z);
+  const basis=[...r,...up,...n],key=[...origin,...n,preset,density].join(':');
+  if(shadowCache?.key===key)return shadowCache;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFbo);
+  gl.viewport(0,0,SHADOW_SIZE,SHADOW_SIZE);gl.enable(gl.DEPTH_TEST);
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(shadowProgram);
+  gl.uniformMatrix3fv(shadowU.lightBasis,false,basis);gl.uniform3fv(shadowU.origin,origin);
+  gl.uniform1f(shadowU.span,SHADOW_SPAN);gl.uniform1f(shadowU.density,density);
+  let casters=0;
+  for(const item of items){
+   if(item.k==='grass')continue;
+   const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
+   if(!count)continue;
+   gl.bindVertexArray(item.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,count);
+   casters+=count;
+  }
+  gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  return shadowCache={key,depth,basis,origin,span:SHADOW_SPAN,casters};
  }
  function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,exposure,wind,preset}){
   rendered={draws:0,triangles:0,instances:0};
@@ -118,5 +183,5 @@ export function makePropsRenderer(gl,makeProgram){
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
  }
- return {setSite,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ return {setSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

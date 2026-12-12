@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -60,4 +60,14 @@ test('rebasing a landing frame preserves world pose to sub-millimeter precision'
  const eye=relativeToWorld(old,187,8434,17,60);
  const round=relativeToWorld(next,192,...worldToSite(next,192,eye));
  assert.ok(Math.hypot(...round.map((x,i)=>x-eye[i]))<1e-5);
+});
+
+test('rebase correction preserves cruise pose but yields exact eye height at touchdown',()=>{
+ assert.equal(terrainClearance(115,17),132);
+ assert.equal(terrainClearance(30,-12),18);
+ for(const correction of [-90,-12,0,9,90]){
+  assert.equal(terrainClearance(2,correction),2);
+  assert.ok(terrainClearance(6,correction)>=2);
+  assert.ok(Math.abs(terrainClearance(2.0001,correction)-2)<.0002);
+ }
 });

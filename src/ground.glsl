@@ -11,7 +11,22 @@ uniform uint seed;
 uniform int cloudSteps;
 uniform float weather;
 uniform vec3 sun, worldCamera;
-uniform mat3 tangentToWorld;
+uniform mat3 tangentToWorld, shadowBasis;
+uniform sampler2D shadowDepth;
+uniform vec3 shadowOrigin;
+uniform float shadowSpan;
+float foliageShadow(vec3 p){
+ if(shadowSpan<=0.)return 0.;
+ vec3 q=transpose(shadowBasis)*(p-shadowOrigin)/(2.*shadowSpan)+.5;
+ float rim=1.-smoothstep(.41,.49,max(abs(q.x-.5),abs(q.y-.5)));
+ if(rim<=0.||q.z<0.||q.z>1.)return 0.;
+ float blocked=0.;
+ for(int i=0;i<4;i++){
+  vec2 off=vec2((i&1)==0?-.75:.75,(i&2)==0?-.75:.75);
+  blocked+=step(texture(shadowDepth,q.xy+off/512.).r+.00062,q.z);
+ }
+ return blocked*.25*rim;
+}
 #include <planet-noise>
 #include <planet-material>
 float hash(ivec2 p){
@@ -49,6 +64,7 @@ void main(){
  ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
  float daylight=worldDay(wNormal,sun);
  float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
+ lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float ocean=1.-smoothstep(-1.5,1.5,reliefM);
  vec3 sea=waterAlbedo(reliefM);
  vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
