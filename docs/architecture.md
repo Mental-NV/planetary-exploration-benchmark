@@ -12,7 +12,7 @@ Aster is a static WebGL 2 application. Its Node process serves files over loopba
 
 ## Inland water
 
-A seed selects one elevated inland site and defines a fixed tangent basis and an irregular basin. The mesh models a sloping basin bed but clips its visible/collision surface to the lake level inside the flooded region, as it does for the sea at zero elevation. A signed shoreline attribute interpolates between land and water with the mesh. The distant analytic shader uses the same basin footprint and an elevated sphere intersection. Vegetation does not spawn inside the flooded area. This is a deliberately bounded scenic basin, not drainage simulation, swimming or a river network.
+A seed selects one elevated inland site and defines a fixed tangent basis and an irregular basin. The mesh models a sloping basin bed but clips its visible/collision surface to the lake level inside the flooded region, as it does for the sea at zero elevation. A signed shoreline attribute interpolates between land and water with the mesh. The distant analytic shader uses the same basin footprint and an elevated sphere intersection. Vegetation does not spawn inside the flooded area. A seeded tributary uses the same fixed coordinates. Its width varies along a curved centerline, the water level rises upstream, and the bed merges into the lake basin. The regional shader refines the projected surface at the local channel height. Coarse triangles can underresolve banks. This is a deliberately bounded scenic catchment, not a drainage simulation, swimming or a river network.
 
 ## Mountain terrain and solar controls
 

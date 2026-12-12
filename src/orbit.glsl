@@ -15,6 +15,19 @@ float signedLake(vec3 d){
  float shape=length(p+vec2(.14*sin(2.6*p.y),.12*sin(3.2*p.x)))+.052*sin(p.x*5.3+p.y*3.7)+.035*sin(p.y*6.7-p.x*3.7);
  return (shape-1.)*lakeParams.z;
 }
+// Mirror the metre-scale river profile in inland-water.js. The regional
+// intersection uses one height refinement; full relief is drawn by the mesh.
+vec2 riverProfile(vec3 d){
+ if(lakeParams.x<=0.||dot(d,lakeCenter)<.99996)return vec2(10000.,0.);
+ vec2 p=vec2(dot(d,lakeEast),dot(d,lakeNorth))*6371000.;
+ float len=lakeParams.y, x0=lakeParams.x*.48;
+ if(p.y<len*.45||p.y>len*2.52||abs(p.x-x0)>5300.)return vec2(10000.,0.);
+ float cx=x0+1550.*sin((p.y-len*.55)/2700.)+660.*sin(p.y/1450.);
+ float width=mix(1380.,960.,clamp((p.y-len*.7)/(len*1.6),0.,1.));
+ float end=max(0.,(p.y-len*2.4+width)/width);
+ float shape=max(length(vec2((p.x-cx)/width,end))-1.,(len*.55-p.y)/1200.);
+ return vec2(shape*24.,lakeParams.w+max(0.,p.y-len*1.3)*.008);
+}
 #include <planet-noise>
 #include <planet-material>
 float elevation(vec3 d){
@@ -75,6 +88,26 @@ void main(){
      float adjusted=signedLake(qLake);
      if(adjusted<3.){q=qLake;inland=adjusted;}
      else inland=10000.;
+    }
+   }
+   if(lakeParams.x>0.&&inland>=-1.5&&dot(q,lakeCenter)>.99996){
+    vec2 channel;
+    // Initial projection may land beside the narrow channel under oblique
+    // rays. Intersect the elevated plane before the final footprint check.
+    float station=dot(q,lakeNorth)*6371000.;
+    float level=lakeParams.w+max(0.,station-lakeParams.y*1.3)*.008;
+    vec2 surface=hit(camera,d,1.+level/6371000.);
+    if(surface.x>0.){
+     vec3 qRiver=normalize(camera+surface.x*d);
+     channel=riverProfile(qRiver);
+     if(channel.x<4.){
+      surface=hit(camera,d,1.+channel.y/6371000.);
+      if(surface.x>0.){
+       qRiver=normalize(camera+surface.x*d);
+       channel=riverProfile(qRiver);
+       if(channel.x<3.){q=qRiver;inland=min(inland,channel.x);}
+      }
+     }
     }
    }
    float wet=min(h,inland);

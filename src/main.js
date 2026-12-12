@@ -1,4 +1,4 @@
-import {basinForSeed,localWaterLevel,basinShape} from './inland-water.js';
+import {basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
@@ -38,8 +38,8 @@ try {
  const props=makePropsRenderer(gl,program);
  const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
- const LAKE_SITE='Lake shore';
- for(const label of [...Object.values(BIOMES),LAKE_SITE,MOUNTAIN_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
+ const LAKE_SITE='Lake shore',RIVER_SITE='River valley';
+ for(const label of [...Object.values(BIOMES),LAKE_SITE,RIVER_SITE,MOUNTAIN_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
  const flightButton=document.querySelector('#flight'),tourButton=document.querySelector('#tour'),hints=document.querySelector('#hints');
  const keys=new Set();
  const motionKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q',' ','control','shift']);
@@ -245,10 +245,16 @@ try {
   }
   return localDirection(b,0,hi+150);
  }
+ function riverBank(){
+  const b=basinForSeed(seed);
+  if(!b)return null;
+  const y=b.length*1.65;
+  return localDirection(b,riverCenter(b,y)+riverHalfWidth(b,y)+220,y);
+ }
  function chooseBiome(value){
   if(landing||flight)return false;
   if(!value){targetPoint=null;status.textContent='';stop();render();return false;}
-  const shore=value===LAKE_SITE?lakeShore():null;
+  const shore=value===LAKE_SITE?lakeShore():value===RIVER_SITE?riverBank():null;
   const here=fromGeo(lat,lon);
   const site=shore?{direction:shore}:value===MOUNTAIN_SITE?findMountainVista(here,currentSun(),seed):findDestination(here,currentSun(),seed,value);
   if(!site){status.textContent='No '+value.toLowerCase()+' landing site found for this seed.';return false;}
@@ -294,6 +300,24 @@ try {
    stop();status.textContent='';setLanding(region==='water'?b.d:region==='dry'?localDirection(b,0,b.length*2):lakeShore());
    settled=true;nav.grounded=false;alt=a;nav.pitch=a>3000?1.28:.07;[lat,lon]=toGeo(landing.d);render();
    return {geo:[lat,lon],level:b.level,local:localWaterLevel(landing.d,b),wet:basinShape(landing.d,b)<1};
+  }, riverScene(a,regional=false){
+   const b=basinForSeed(seed),y=b.length*1.65;
+   stop();status.textContent='';
+   setLanding(regional?localDirection(b,riverCenter(b,y),y):riverBank());
+   settled=true;nav.grounded=false;alt=a;nav.yaw=regional?0:Math.PI*1.17;nav.pitch=regional?Math.PI/2:.44;[lat,lon]=toGeo(landing.d);
+   solarHours=solarViewHours(landing.d).noon;render();
+   return {geo:[lat,lon],wet:localWaterLevel(landing.d,b)>0};
+  }, riverSamples(){
+   const b=basinForSeed(seed),y=b.length*1.65,x=riverCenter(b,y),w=riverHalfWidth(b,y),level=riverSurface(b,y);
+   const datum=relief(landing.d,seed);
+   const get=(offset)=>{
+    const d=localDirection(b,x+offset,y);
+    const [u,v]=worldToSite(landing,datum,scale(d,RADIUS+level));
+    const height=ground.heightAt(u,v);
+    return {meters:Math.hypot(...relativeToWorld(landing,datum,u,v,height))-RADIUS,
+     waterline:ground.waterlineAt(u,v),wet:localWaterLevel(d,b)>0};
+   };
+   return {level,center:get(0),west:get(-w-950),east:get(w+950)};
   }, mountainScene(a,hour=12){
    const site=findMountainVista(fromGeo(.31,.53),sunAtHour(12),seed);
    if(!site)throw Error('Missing mountain vista');

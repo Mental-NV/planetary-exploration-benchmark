@@ -1,6 +1,6 @@
 import {RADIUS, scale, unit, add, cross, dot, elevation, fbm, noise, clamp, lerp} from './world.js';
 
-import {basinForSeed,basinBed,basinShape} from './inland-water.js';
+import {basinForSeed,basinBed,localWaterLevel,waterlineFor} from './inland-water.js';
 
 export const RING_STRIDE=10;
 export function landingFrame(d){
@@ -61,12 +61,8 @@ export function makeRing(frame,seed,level,levels=21){
  const data=new Float32Array((r*2+1)**2*RING_STRIDE);
  const raw=(i,j)=>{
   const d=localDirection(frame,i*s,j*s);
-  const h=relief(d,seed,basin),shape=basinShape(d,basin);
-  const surface=shape<1?basin.level:0;
-  // Interpolation must see a continuous signed shoreline across the rim,
-  // not suddenly switch from shallow lake depth to 1 km of land elevation.
-  const rim=clamp((shape-1.35)/.31,0,1);
-  const waterline=shape<1.66?lerp((shape-1)*basin.depth,h,rim*rim*(3-2*rim)):h;
+  const h=relief(d,seed,basin),surface=localWaterLevel(d,basin);
+  const waterline=waterlineFor(d,basin,h);
   const local=add(scale(d,RADIUS+Math.max(surface,h)),scale(center,-1));
   let n=d;
   if(h>1780&&surface===0){

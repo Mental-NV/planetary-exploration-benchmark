@@ -41,3 +41,7 @@ Run `tooling/shadow-smoke.mjs` with headless Chromium. At a frozen forest waypoi
 
 ## Mountain terrain and local light
 `tooling/mountain-smoke.mjs` uses the real destination menu and Local light control. It compares three renders from the same world camera, verifies the slider against the computed local sunrise/noon/sunset values, and checks for browser errors. Optional `PLANET_REAL_MOUNTAIN=1` follows a normal descent to the default seed's selected mountain site and measures 2 m of mesh clearance. Unit tests cover destination selection for five seeds and the rising/setting derivatives of the computed sun angle.
+
+## Seeded tributary
+
+`tooling/river-smoke.mjs` uses the real destination menu, captures the regional shader at 58 km and the terrain mesh at 790 m, then puts the camera near the terrain boundary and crosses it using input. It measures the same world location before and after the moving swap. Both banks must remain dry, the center stays wet, and sampled mesh water elevation must stay within 4 m of the analytic profile in both meshes. `PLANET_REAL_RIVER=1` also flies the normal descent to the riverbank and measures 2 m above its rendered ground surface. In the Aster run the measured center moved about 1.68 m across the swap, both tested bank points remained dry, and the riverbank landing had 2.000 m of clearance. Unit tests check the mouth, uphill grade, dry edges and center samples in independent patch frames. This does not certify the full shoreline or flowing-water physics.

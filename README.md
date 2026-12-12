@@ -18,11 +18,13 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 
 ## Implementation and current limits
 
-The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes share seeded continental elevation and biome colors; the near shader adds local detail. The near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
+The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes share seeded continental elevation and biome colors; the near shader adds local detail. the near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
 
 The manual/automatic round trip and the separate scripted tour use the same WebGL renderer. Global at-ground terrain streaming, advanced cloud lighting, denser/global vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Architecture](docs/architecture.md) · [Acceptance tracker](docs/acceptance.md).
 
 **Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay shows intervals between render calls and separately labels GPU query timing when supported. Neither is browser-presented FPS.
+ 
+Use **Environment → Destination** to select **Lake shore**, **River valley**, or **Mountain range** when the current seed supports them. The inland water is one seeded basin and tributary, not a drainage network.
 
 ## Browser verification
 
