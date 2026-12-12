@@ -1,4 +1,4 @@
-import {dot} from './world.js';
+import {dot,RADIUS} from './world.js';
 import {makeRing,ringIndex} from './landing.js';
  // Interpolate the same two triangles sent to the mesh, not a more
  // detailed analytic height that could put the camera below a coarse tile.
@@ -29,6 +29,15 @@ export function meshHeight(rings,x,y){
  }
  return 0;
 }
+// Conservative horizon visibility: observer tangent length plus the
+// tangent length of a potential 12-km summit, with margin for projection.
+export function lastVisibleRing(cameraLocal,count){
+ if(count<=0)return -1;
+ const altitude=Math.max(0,cameraLocal[2]);
+ const horizon=h=>Math.sqrt(h*(2*RADIUS+h));
+ const span=Math.hypot(cameraLocal[0],cameraLocal[1])+1.35*(horizon(altitude)+horizon(12000));
+ return Math.max(0,Math.min(count-1,Math.ceil(Math.log2(Math.max(8,span)/8))));
+}
 const vert=`#version 300 es
 layout(location=0) in vec3 local;
 layout(location=1) in vec2 tileCoords;
@@ -47,27 +56,55 @@ void main(){
 `;
 export function makeGroundRenderer(gl,makeProgram,frag){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld'].map(x=>[x,gl.getUniformLocation(program,x)]));
- let rings=[],frame,seed;
+ const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ let rings=[],frame,seed,lastCounts={rings:0,triangles:0},staging=null;
  const levels=21;
- function prepare(target,s){
-  if(frame===target&&seed===s)return;
-  for(const r of rings){gl.deleteVertexArray(r.vao);gl.deleteBuffer(r.vbo);gl.deleteBuffer(r.ibo);}
-  frame=target;seed=s;rings=[];
-  for(let l=0;l<levels;l++){
-   const {data,indices}=makeRing(frame,seed,l,levels);
-   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
-   gl.bindVertexArray(vao);
-   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
-   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);
-   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);
-   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-   rings.push({vao,vbo,ibo,count:indices.length,data});
-  }
-  gl.bindVertexArray(null);
+ function dispose(list){
+  for(const r of list){gl.deleteVertexArray(r.vao);gl.deleteBuffer(r.vbo);gl.deleteBuffer(r.ibo);}
  }
- function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps}){
+ function cancel(){
+  if(!staging)return;
+  dispose(staging.rings);staging=null;
+ }
+ function upload(target,s,l){
+  const {data,indices}=makeRing(target,s,l,levels);
+  const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);
+  gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return {vao,vbo,ibo,count:indices.length,data};
+ }
+ function prepare(target,s){
+  cancel();
+  if(frame===target&&seed===s)return;
+  dispose(rings);frame=target;seed=s;rings=[];
+  for(let l=0;l<levels;l++)rings.push(upload(target,s,l));
+ }
+ function queue(target,s,onReady){
+  if(staging)return false;
+  const job=staging={rings:[]};
+  const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
+  const next=()=>{
+   if(staging!==job)return;
+   for(let i=0;i<3&&job.rings.length<levels;i++)job.rings.push(upload(target,s,job.rings.length));
+   if(job.rings.length<levels){schedule(next);return;}
+   staging=null;
+   // The caller can compute clearance against the staging mesh and atomically
+   // switch without discarding the old mesh until the exact camera pose is known.
+   let committed=false;
+   onReady((x,y)=>meshHeight(job.rings,x,y),()=>{
+    if(committed)return;committed=true;dispose(rings);rings=job.rings;frame=target;seed=s;
+   });
+   if(!committed)dispose(job.rings);
+  };
+  schedule(next);return true;
+ }
+ function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale}){
+  lastCounts={rings:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
@@ -75,16 +112,18 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));
   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
   gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
+  gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.waveScale,waveScale);
   gl.uniform1f(u.weather,weather);gl.uniform1i(u.cloudSteps,cloudSteps);
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
   if(opacity<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
   // Outer rings first; intervals are contiguous and share stitched edges.
-  for(let l=rings.length-1;l>=0;l--){
+  for(let l=lastVisibleRing(cameraLocal,rings.length);l>=0;l--){
    const {vao,count}=rings[l];gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+   lastCounts.rings++;lastCounts.triangles+=count/3;
   }
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
  }
- return {prepare,draw,heightAt:(x,y)=>meshHeight(rings,x,y),counts:()=>({rings:rings.length,triangles:rings.reduce((n,r)=>n+r.count/3,0)})};
+ return {prepare,queue,cancel,draw,heightAt:(x,y)=>meshHeight(rings,x,y),counts:()=>lastCounts};
 }

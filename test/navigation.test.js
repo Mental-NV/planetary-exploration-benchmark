@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -53,4 +53,11 @@ test('global flight advances around the sphere without a pole singularity',()=>{
  const expected=2000/(RADIUS+24000);
  assert.ok(Math.abs(Math.acos(dot(start.d,d))-expected)<1e-8);
  assert.ok(Number.isFinite(rebaseHeading(start,landingFrame(d),0)));
+});
+
+test('rebasing a landing frame preserves world pose to sub-millimeter precision',()=>{
+ const old=landingFrame(fromGeo(.31,.53)),next=landingFrame(sphericalStep(old,8430,10,60));
+ const eye=relativeToWorld(old,187,8434,17,60);
+ const round=relativeToWorld(next,192,...worldToSite(next,192,eye));
+ assert.ok(Math.hypot(...round.map((x,i)=>x-eye[i]))<1e-5);
 });

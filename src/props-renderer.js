@@ -1,5 +1,5 @@
 import {dot} from './world.js';
-import {shapes,visibleAt,scatterSurface,makePropMesh} from './surface-props.js';
+import {shapes,visibleAt,propBands,scatterSurface,makePropMesh} from './surface-props.js';
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -8,7 +8,7 @@ layout(location=3) in vec3 center;
 layout(location=4) in vec3 instance;
 uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal, sunLocal;
 uniform vec2 projection;
-uniform float time, maxRange;
+uniform float time, maxRange,density,windScale;
 uniform int organic;
 out vec3 litColor;
 out float distanceToEye;
@@ -18,7 +18,7 @@ void main(){
  vec3 model=vec3(rotate*position.xy,position.z);
  if(organic!=0){
   float wind=sin(time*2.7+center.x*.009+center.y*.02)+.26*sin(time*5.7+center.y*.013);
-  model.xy+=vec2(.042,.023)*model.z*model.z*wind;
+  model.xy+=vec2(.042,.023)*model.z*model.z*wind*windScale;
  }
  vec3 p=center+model*len-cameraLocal;
  float z=dot(forwardLocal,p);
@@ -29,23 +29,24 @@ void main(){
  litColor=material*material*light*(.74+.48*rnd);
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
                  (2.*log2(max(.01,z)+1.)/25.-1.)*z,z);
- if(distanceToEye>maxRange)gl_Position=vec4(3.,3.,3.,1.);
+ if(distanceToEye>maxRange||rnd>density)gl_Position=vec4(3.,3.,3.,1.);
 }`;
 const fs=`#version 300 es
 precision highp float;
 in vec3 litColor;
 in float distanceToEye;
 out vec4 outColor;
-uniform float maxRange;
+uniform float maxRange,exposure;
 void main(){
  vec3 c=mix(litColor,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
  float fade=1.-smoothstep(maxRange*.76,maxRange,distanceToEye);
  float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  if(fade<threshold)discard;
+ c*=max(.001,exposure);
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),1.);
 }`;
 export function makePropsRenderer(gl,makeProgram){
- const p=makeProgram(vs,fs),u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic'].map(k=>[k,gl.getUniformLocation(p,k)]));
+ const p=makeProgram(vs,fs),u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','exposure','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
  const items=shapes.map(k=>{
   const vao=gl.createVertexArray(),geometry=gl.createBuffer(),instances=gl.createBuffer(),mesh=makePropMesh(k);
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,geometry);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
@@ -55,34 +56,67 @@ export function makePropsRenderer(gl,makeProgram){
   gl.bindVertexArray(null);
   return {k,vao,instances,vertices:mesh.length/9,count:0};
  });
- let prepared=null, rendered={draws:0,triangles:0,instances:0};
- function setSite(frame,seed,meshHeight){
-  if(prepared===frame)return;
-  prepared=frame;
-  const values=scatterSurface(frame,seed,meshHeight);
+ let prepared=null,siteSeed=0,sampleHeight=null;
+ const anchors={},pending=new Map();
+ let rendered={draws:0,triangles:0,instances:0};
+ function upload(values,kinds){
   for(const item of items){
+   if(!kinds.includes(item.k))continue;
    const data=values[item.k];item.count=data.length/6;
-   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+   const lower=item.k==='grass'?.32:.48,mid=.72;
+   const ordered=new Float32Array(data.length);
+   let pos=0;
+   for(const [lo,hi] of [[-1,lower],[lower,mid],[mid,2]]){
+    for(let i=0;i<data.length;i+=6)if(data[i+5]>=lo&&data[i+5]<hi){ordered.set(data.subarray(i,i+6),pos);pos+=6;}
+    if(hi===lower)item.lowCount=pos/6;
+    if(hi===mid)item.midCount=pos/6;
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);gl.bufferData(gl.ARRAY_BUFFER,ordered,gl.STATIC_DRAW);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
- function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled}){
+ function setSite(frame,seed,meshHeight){
+  if(prepared===frame)return;
+  prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
+  pending.clear();
+  for(const key of Object.keys(propBands))anchors[key]=[0,0];
+  upload(scatterSurface(frame,seed,meshHeight),shapes);
+ }
+ function refresh(frame,local,alt){
+  for(const [key,def] of Object.entries(propBands)){
+   if(alt>visibleAt[def.kinds[0]]*.86)continue;
+   if(Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step)continue;
+   const label={frame,anchor:[Math.round(local[0]/def.step)*def.step,Math.round(local[1]/def.step)*def.step]};
+   if(pending.has(key)){pending.get(key).anchor=label.anchor;continue;}
+   pending.set(key,label);
+   const build=()=>{
+    if(prepared!==label.frame||pending.get(key)!==label)return;
+    pending.delete(key);anchors[key]=label.anchor;
+    upload(scatterSurface(frame,siteSeed,sampleHeight,label.anchor,[key]),def.kinds);
+   };
+   if(window.requestIdleCallback)requestIdleCallback(build,{timeout:180});else setTimeout(build,0);
+  }
+ }
+ function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,exposure,wind,preset}){
   rendered={draws:0,triangles:0,instances:0};
   if(!enabled||prepared!==frame||!frame||alt>1400)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
+  refresh(frame,cameraLocal,alt);
   gl.useProgram(p);gl.enable(gl.DEPTH_TEST);
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [k,v] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[k],local(v));
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);gl.uniform1f(u.time,seconds);
+  gl.uniform1f(u.density,density);gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.windScale,wind);
   for(const item of items){
    const range=visibleAt[item.k];
-   if(!item.count||alt>range)continue;
+   const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
+   if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
    gl.uniform1i(u.organic,item.k==='stone'?0:1);gl.uniform1f(u.maxRange,range);
-   gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,item.count);
-   rendered.draws++;rendered.triangles+=item.vertices*item.count/3;rendered.instances+=item.count;
+   gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,count);
+   rendered.draws++;rendered.triangles+=item.vertices*count/3;rendered.instances+=count;
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
  }
- return {setSite,draw,counts:()=>rendered};
+ return {setSite,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

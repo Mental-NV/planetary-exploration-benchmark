@@ -29,3 +29,19 @@ test('seeded details are deterministic, use mesh clearance, and exclude sea',()=
  const wet=scatterSurface(landingFrame(landingPoint(d,seed,'sea')),seed,height);
  assert.equal(Object.values(wet).reduce((n,v)=>n+v.length,0),0);
 });
+
+test('adjacent streamed windows reuse identical instance transforms',()=>{
+ const seed=seedFromText('Aster'),d=fromGeo(.31,.53);
+ const site=landingFrame(landingPoint(d,seed));
+ const h=(x,y)=>(x+y)*.006;
+ const a=scatterSurface(site,seed,h,[0,0],['grass']).grass;
+ const b=scatterSurface(site,seed,h,[96,0],['grass']).grass;
+ const points=new Map();
+ for(let k=0;k<a.length;k+=6)points.set(a[k]+':'+a[k+1],a.slice(k,k+6));
+ let overlap=0;
+ for(let k=0;k<b.length;k+=6){
+  const prior=points.get(b[k]+':'+b[k+1]);
+  if(prior){overlap++;assert.deepEqual(prior,b.slice(k,k+6));}
+ }
+ assert.ok(overlap>300);
+});

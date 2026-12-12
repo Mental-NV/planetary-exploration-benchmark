@@ -18,3 +18,6 @@ aside small{line-height:1.55;letter-spacing:.085em}
 aside details,#flight{grid-column:span 2}
 details{width:auto;margin:0}
 #tour{grid-column:span 2}
+#flight-data{display:block;color:#a8cdfb;font:11px/1.5 ui-monospace,monospace;margin:.45rem 0}
+aside details[open]{max-height:min(56dvh,29rem);overflow:auto;padding-right:.3rem}
+.sliders{display:grid;grid-template-columns:1fr}

@@ -4,18 +4,26 @@ import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
 
 const EMPTY=()=>new Float32Array();
 const shapes=['conifer','broadleaf','grass','stone'];
-const visibleAt={conifer:2600,broadleaf:2600,grass:155,stone:560};
+const visibleAt={conifer:1430,broadleaf:1430,grass:128,stone:400};
+export const propBands={
+ forest:{spacing:24,extent:2030,step:460,kinds:['conifer','broadleaf']},
+ grass:{spacing:3,extent:168,step:32,kinds:['grass']},
+ stone:{spacing:11,extent:640,step:180,kinds:['stone']}
+};
 export {shapes,visibleAt};
-export function scatterSurface(frame,seed,meshHeight){
+export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands)){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const insert=(kind,x,y,h,s,yaw,variation)=>out[kind].push(x,y,h,s,yaw,variation);
- for(const [band,spacing,extent] of [['forest',23,1500],['grass',3,126],['stone',11,490]]){
-  const n=Math.floor(extent/spacing);
-  for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
+ const [ax,ay]=anchor;
+ for(const band of only){
+  const {spacing,extent}=propBands[band];
+  const i0=Math.floor((ax-extent)/spacing),i1=Math.ceil((ax+extent)/spacing);
+  const j0=Math.floor((ay-extent)/spacing),j1=Math.ceil((ay+extent)/spacing);
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
    const k=band==='forest'?10:band==='grass'?20:30;
    const rnd=offset=>hash(i,j,k+offset,seed^0x572941);
    const x=(i+rnd(1)-.5)*spacing,y=(j+rnd(2)-.5)*spacing;
-   if(x*x+y*y>extent*extent || x*x+y*y<9)continue;
+   if((x-ax)**2+(y-ay)**2>extent**2 || x*x+y*y<9)continue;
    const dir=localDirection(frame,x,y),level=relief(dir,seed);
    if(level<4)continue;
    const {temperature,moisture}=biomeClimate(dir,level,seed);

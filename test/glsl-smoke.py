@@ -59,6 +59,7 @@ for name,value in {b"camera":(9,0,0),b"forwardDir":(-1,0,0),b"sun":(.271,.739,.6
 bind(gl,"glUniform2f",None,I,F,F)(where(program,b"viewport"),64,64)
 bind(gl,"glUniform1f",None,I,F)(where(program,b"lens"),.44)
 bind(gl,"glUniform1ui",None,I,U)(where(program,b"seed"),1487)
+bind(gl,"glUniform1f",None,I,F)(where(program,b"exposure"),1.)
 bind(gl,"glUniform1i",None,I,I)(where(program,b"airSteps"),12)
 bind(gl,"glViewport",None,I,I,I,I)(0,0,64,64)
 bind(gl,"glDrawArrays",None,U,I,I)(4,0,3)

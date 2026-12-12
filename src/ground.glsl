@@ -6,7 +6,7 @@ in vec2 coords;
 in float reliefM;
 out vec4 outColor;
 uniform vec3 sunLocal;
-uniform float height,opacity,seconds;
+uniform float height,opacity,seconds,exposure,waveScale;
 uniform uint seed;
 uniform int cloudSteps;
 uniform float weather;
@@ -58,17 +58,18 @@ void main(){
  vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,pixel))
            +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,pixel))
            +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,pixel));
- vec3 waterN=normalize(n-vec3(slope,0.));
+ vec3 waterN=normalize(n-vec3(slope*waveScale,0.));
  vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,16.,abs(reliefM)))*smoothstep(.77,1.08,sin(phase0)*.39+noise(coords/4.5));
+ float shore=(1.-smoothstep(0.,16.,abs(reliefM)))*smoothstep(.77,1.08,sin(phase0)*.39*waveScale+noise(coords/4.5));
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*.62)*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
  float d=length(cameraRelative);
  float haze=1.-exp(-d/(24500.+height*3.));
  c=mix(c,mix(vec3(.006,.011,.029),vec3(.25,.48,.76),daylight),haze*.83);
+ c*=max(.001,exposure);
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
 }

@@ -25,7 +25,7 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  if(end<=start)return vec4(0.);
  float steps=float(max(1,cloudSteps));
  float ds=(end-start)/steps;
- vec3 wind=vec3(.21,0.,-.29)*seconds*.000004;
+ vec3 wind=vec3(.21,0.,-.29)*seconds*.000004*windScale;
  float macro=cloudCover(camera+ray*((start+end)*.5)+wind);
  if(macro<.19 && budget)return vec4(0.);
  float trans=1.;

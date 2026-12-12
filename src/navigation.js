@@ -55,3 +55,8 @@ export function rebaseHeading(from,to,yaw){
  const direction=add(scale(from.east,Math.sin(yaw)),scale(from.north,Math.cos(yaw)));
  return Math.atan2(dot(direction,to.east),dot(direction,to.north));
 }
+
+export function worldToSite(frame,centerHeight,world){
+ const delta=add(world,scale(frame.d,-(RADIUS+centerHeight)));
+ return [dot(delta,frame.east),dot(delta,frame.north),dot(delta,frame.d)];
+}

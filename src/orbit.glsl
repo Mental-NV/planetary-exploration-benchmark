@@ -6,7 +6,7 @@ uniform vec2 viewport;
 uniform vec3 camera, rightDir, upDir, forwardDir;
 uniform uint seed;
 uniform int cloudSteps, airSteps;
-uniform float lens, groundMix,seconds,weather;
+uniform float lens, groundMix,seconds,weather,exposure,waveScale,windScale;
 uniform vec3 sun;
 #include <planet-noise>
 #include <planet-material>
@@ -59,7 +59,7 @@ void main(){
    float h=elevation(q),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    vec3 albedo=mix(waterAlbedo(h),landAlbedo(q,h),smoothstep(-1.5,1.5,h));
-   vec3 waterN=normalize(q+0.006*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
+   vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,h));
    c=albedo*(.035+1.1*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*sunlit;
  }
@@ -96,5 +96,6 @@ void main(){
  float skyDensity=exp(-altitude/mix(14000.,34000.,exp(-abs(vertical)*8.)));
  float layer=p.x>0.?groundMix*groundMix*skyDensity:skyDensity;
  c=mix(c,lowSky,layer);
+ c*=max(.001,exposure);
  outColor=vec4(pow(clamp(c/(1.+c),0.,1.),vec3(1./2.2)),1.);
 }

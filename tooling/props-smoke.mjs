@@ -43,6 +43,19 @@ try {
    assert.match(await page.locator('#telemetry').textContent(),new RegExp(name,'i'));
    await page.screenshot({path:dir+'/'+file+'.png'});
  }
+ await page.keyboard.press('r');
+ await page.evaluate(()=>window.planetProbe.walkTo(780,0));
+ await page.waitForFunction(()=>window.planetProbe.propsAnchors().grass[0]>=700&&window.planetProbe.propsAnchors().forest[0]>=400);
+ await page.evaluate(()=>window.planetProbe.walkTo(780,0));
+ const streamed=await page.evaluate(()=>window.planetProbe.stats());
+ assert.ok(streamed.props.instances>100);
+ await page.screenshot({path:dir+'/streamed-landing-region.png'});
+ const low=await page.evaluate(()=>{
+  const el=document.querySelector('#quality');el.value='low';el.dispatchEvent(new Event('change'));
+  return window.planetProbe.stats();
+ });
+ assert.ok(low.props.instances>50&&low.props.instances<streamed.props.instances*.65);
+
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({orbit,air,near,controlChangesOutput:true,errors}));
+ console.log(JSON.stringify({orbit,air,near,controlChangesOutput:true,streamedProps:true,lowerPresetSubmitsFewerInstances:true,errors}));
 } finally { await browser.close(); }

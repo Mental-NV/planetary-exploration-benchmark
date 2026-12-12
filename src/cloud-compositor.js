@@ -12,7 +12,7 @@ in vec2 uv;
 out vec4 outColor;
 uniform vec3 camera,rightDir,upDir,forwardDir,sun;
 uniform vec2 viewport;
-uniform float lens,seconds,weather,groundMix;
+uniform float lens,seconds,weather,groundMix,windScale;
 uniform uint seed;
 uniform int cloudSteps;
 uniform sampler2D sceneDepth;
@@ -38,6 +38,7 @@ precision highp float;
 in vec2 uv;
 out vec4 outColor;
 uniform sampler2D sceneColor,volume;
+uniform float exposure;
 void main(){
  vec3 display=texture(sceneColor,uv).rgb;
  // Convert the existing tone-mapped display color back to radiance
@@ -45,14 +46,14 @@ void main(){
  vec3 mapped=pow(display,vec3(2.2));
  vec3 base=mapped/max(vec3(.006),1.-mapped);
  vec4 cloud=texture(volume,uv);
- vec3 c=cloud.rgb+base*(1.-cloud.a);
+ vec3 c=(cloud.rgb+base*(1.-cloud.a))*max(.001,exposure);
  outColor=vec4(pow(clamp(c/(1.+c),0.,1.),vec3(1./2.2)),1.);
 }
 `;
 export function makeCloudCompositor(gl,program,expand){
  const cloud=program(vertex,expand(cloudBase)),final=program(vertex,combine);
- const c=Object.fromEntries(['sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
- const f=Object.fromEntries(['sceneColor','volume'].map(k=>[k,gl.getUniformLocation(final,k)]));
+ const c=Object.fromEntries(['sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
+ const f=Object.fromEntries(['sceneColor','volume','exposure'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
  let dims='';
@@ -84,16 +85,17 @@ export function makeCloudCompositor(gl,program,expand){
   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);
   return [cw,ch];
  }
- function end({w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps}){
+ function end({w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps,exposure,wind}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.viewport(0,0,cw,ch);
   gl.useProgram(cloud);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(c.sceneDepth,0);
   gl.uniform2f(c.viewport,w,h);gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);
   for(const [k,v] of Object.entries({camera,rightDir,upDir,forwardDir,sun}))gl.uniform3fv(c[k],v);
   for(const [k,v] of Object.entries({weather,lens,seconds,groundMix}))gl.uniform1f(c[k],v);
+  gl.uniform1f(c.windScale,wind);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
-  gl.useProgram(final);
+  gl.useProgram(final);gl.uniform1f(f.exposure,exposure);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);gl.uniform1i(f.sceneColor,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,volume);gl.uniform1i(f.volume,1);
   gl.drawArrays(gl.TRIANGLES,0,3);
