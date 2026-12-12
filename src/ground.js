@@ -43,13 +43,14 @@ layout(location=0) in vec3 local;
 layout(location=1) in vec2 tileCoords;
 layout(location=2) in float terrainHeight;
 layout(location=3) in float signedWaterline;
+layout(location=4) in vec3 localNormal;
 uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal;
 uniform vec2 projection;
-out vec3 localPos,cameraRelative;
+out vec3 localPos,cameraRelative,smoothNormal;
 out vec2 coords;
 out float reliefM, waterline;
 void main(){
- localPos=local;coords=tileCoords;reliefM=terrainHeight;waterline=signedWaterline;cameraRelative=local-cameraLocal;
+ localPos=local;coords=tileCoords;reliefM=terrainHeight;waterline=signedWaterline;smoothNormal=localNormal;cameraRelative=local-cameraLocal;
  float z=dot(forwardLocal,cameraRelative);
  float k=log2(max(.01,z)+1.)/25.;
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,(2.*k-1.)*z,z);
@@ -76,6 +77,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,RING_STRIDE*4,12);
   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,RING_STRIDE*4,20);
   gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.FLOAT,false,RING_STRIDE*4,24);
+  gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,RING_STRIDE*4,28);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindVertexArray(null);
   return {vao,vbo,ibo,count:indices.length,data};

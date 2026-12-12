@@ -37,3 +37,7 @@ Run `tooling/shadow-smoke.mjs` with headless Chromium. At a frozen forest waypoi
 
 ## Inland water
 `tooling/inland-water-smoke.mjs` captures the default lake from 26 km, the near shore, inside the basin before and after a moving terrain rebase, and a dry control outside the basin. It measures the same world location against the active terrain triangles before and after the swap. One east-shore transect compares the interpolated mesh shoreline to the analytic profile within 250 m, and compares the lake surface within 0.35 m. The reference run measured a 22 m shoreline shift and a 3.9 cm surface height change at the sampled location. This is not a claim about every shoreline or about seamless motion. The optional `PLANET_REAL_LAKE=1` path uses the normal destination and descent controls to verify the 2 m landing near the lake.
+
+
+## Mountain terrain and local light
+`tooling/mountain-smoke.mjs` uses the real destination menu and Local light control. It compares three renders from the same world camera, verifies the slider against the computed local sunrise/noon/sunset values, and checks for browser errors. Optional `PLANET_REAL_MOUNTAIN=1` follows a normal descent to the default seed's selected mountain site and measures 2 m of mesh clearance. Unit tests cover destination selection for five seeds and the rising/setting derivatives of the computed sun angle.

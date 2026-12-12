@@ -13,6 +13,7 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 | Weather and volumetric clouds | Partial | A 3D cloud shell is ray-marched with wind and approximate self-shadowing. Clear/storm differences verified at four altitudes. The cloud pass samples scene depth at a reduced resolution and clips against near terrain; thick weather remains too uniform. |
 | Animated oceans and shorelines | Partial | Fixed-pose sea frame differences verified, depth color, specular/Fresnel and approximate foam. Need coast capture, cloud reflection and cross-scale verification. |
 | Geographic coherence, distinct biomes and surface detail | Partial | Eight candidate land biomes and seeded instanced trees, grass and rocks. Forest, desert and coast are browser-verified, and planet-fixed prop cells retain their seeds across terrain patches and are drawn on the first frame after a moving swap. Root placement follows the new mesh; no visual continuity sign-off yet. One seeded inland lake is supported. Rivers, lake networks and full local terrain variety remain open. |
+| Mountain range, sunrise and sunset | Functional, visual review open | A selectable mountain viewpoint uses generated ridges; Sunrise, Solar noon and Sunset use the current location. Chromium captures the same geometry in all three light conditions. |
 | Inland water | Partial | Select Lake shore in the destination menu. A seeded elevated basin is visible at 26 km and near its shore; a moving terrain swap preserves a tested water level to within 5 cm. The tested east-shore transect moved about 22 m across the swap; untested shorelines and coarse sampling still need work. |
 | Orbital, free flight and ground navigation | Partial | Orbit interaction, automated landing, actual browser walking/lift/lower; local bounds. Orbit landing site selection and manual great-circle flight above 23 km work. Local patches are rebuilt on reentry below 18 km. Low flight at 30 m and above can stream terrain past a landing area; walking and ultra-low flight remain bounded. |
 | Cinematic 90–120 s with interruption | Functional, visual review open | A 104-second coastal track with fixed views and Esc interruption. The current route does not cover every requested composition. |
@@ -22,7 +23,7 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 
 ## Viewpoint evidence coverage
 
-Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Forest, desert and coastline have diagnostic views. Mountain range, sunrise, sunset and other scenes still need final visual acceptance. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.
+Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Forest, desert and coastline have diagnostic views. Mountain, sunrise and sunset captures are available but not yet part of a final visual sign-off. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.
 
 [Surface and tour preview](preview-biomes-tour.jpg): diagnostic browser captures of three selectable biomes and the offshore cinematic phase.
 
@@ -31,3 +32,5 @@ Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, 
 [Near-ground shadows, off and on](preview-ground-shadows.jpg): same camera, geometry and sun angle; only the shadow pass changes.
 
 [Inland lake preview](preview-inland-water.jpg): lake at regional altitude, close to the shore and after rebasing, with a dry control.
+
+[Mountain range at sunrise, noon and sunset](preview-mountain-light.jpg): the same fixed camera in Chromium.

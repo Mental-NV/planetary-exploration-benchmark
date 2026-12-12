@@ -7,15 +7,20 @@ export function sunAtHour(hour){
  const angle=(hour-12)*Math.PI/12,c=Math.cos(angle),s=Math.sin(angle);
  return unit([.271*c+.617*s,.739,.617*c-.271*s]);
 }
+// Convert a location and requested sun elevation to the global sun-slider
+// times. A polar location can have no crossing at the chosen elevation.
+export function solarViewHours([x,y,z],target=.045){
+ const a=.271*x+.617*z,b=.617*x-.271*z,c=.739*y;
+ const span=Math.hypot(a,b),center=Math.atan2(b,a),sunLength=Math.hypot(.271,.739,.617);
+ const hour=angle=>((12+12*angle/Math.PI)%24+24)%24;
+ const edge=(target*sunLength-c)/span;
+ if(!Number.isFinite(edge)||Math.abs(edge)>1)return {noon:hour(center),dawn:null,dusk:null};
+ const reach=Math.acos(edge);
+ return {noon:hour(center),dawn:hour(center-reach),dusk:hour(center+reach)};
+}
 function sunsetHour(direction){
- const baseLongitude=Math.atan2(.617,.271),lon=Math.atan2(direction[2],direction[0]);
- const midday=12+(baseLongitude-lon)*12/Math.PI;
- let best=midday+6,bestDiff=Infinity;
- for(let i=0;i<96;i++){
-  const h=midday+i/8,light=dot(direction,sunAtHour(h)),diff=Math.abs(light-.05);
-  if(diff<bestDiff){bestDiff=diff;best=h;}
- }
- return best;
+ const t=solarViewHours(direction,.05);
+ return t.dusk===null?t.noon+6:t.dusk<t.noon?t.dusk+24:t.dusk;
 }
 export const TOUR_PHASES=Object.freeze([
  [0,'Planetrise'],[12,'Across the terminator'],[26,'Atmospheric entry'],

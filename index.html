@@ -12,6 +12,7 @@
 <details><summary>Environment &amp; telemetry</summary>
 <output id="flight-data"></output>
 <label>Sun angle <input id="solar" type="range" min="0" max="24" step=".05" value="12"></label>
+<label>Local light <select id="local-light"><option value="">Set local light…</option><option value="dawn">Sunrise</option><option value="noon">Solar noon</option><option value="dusk">Sunset</option></select></label>
 <label>Day cycle <select id="solar-rate"><option value="0">Fixed</option><option value="90">90×</option><option value="900">900×</option></select></label>
 <label>Weather <select id="weather"><option value="0">Clear</option><option value=".38" selected>Partly cloudy</option><option value=".72">Overcast</option><option value="1">Stormy</option></select></label>
 <label>Graphics quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option></select></label>
@@ -23,7 +24,7 @@
 <label>Exposure <input id="exposure" type="range" min=".25" max="2.5" step=".05" value="1"></label>
 <label>Vegetation density <input id="vegetation-density" type="range" min="0" max="1" step=".05" value="1"></label>
 </div>
-<label>Biome destination <select id="destination"><option value="">Automatic</option></select></label>
+<label>Destination <select id="destination"><option value="">Automatic</option></select></label>
 <label>Surface detail <input type="checkbox" id="vegetation" checked></label>
 <label>Frame diagnostics <input type="checkbox" id="diagnostics"></label>
 </details><output id="perf" hidden></output><small id="hints">Drag to orbit · Scroll to zoom · R to reset</small>

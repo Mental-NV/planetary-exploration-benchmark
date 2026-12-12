@@ -14,3 +14,13 @@ test('the default seed resolves deterministic forest, desert and coast landing s
  }
  assert.equal(findDestination(from,sun,seed,'Atlantis'),null);
 });
+
+test('mountain destination is a low-slope ledge with higher terrain in view',async()=>{
+ const {findMountainVista}=await import('../src/destinations.js');
+ for(const name of ['Aster','Voyager','Night','Atlas','123']){
+  const seed=seedFromText(name),from=fromGeo(.31,.53);
+  const site=findMountainVista(from,[.271,.739,.617],seed);
+  assert.ok(site && site.maxRise>=290 && site.peaks>=2 && site.slope<.55,name);
+  assert.deepEqual(site,findMountainVista(from,[.271,.739,.617],seed));
+ }
+});

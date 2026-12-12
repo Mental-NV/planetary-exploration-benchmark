@@ -4,8 +4,8 @@ import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
 import {makePropsRenderer} from './props-renderer.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
-import {findDestination} from './destinations.js';
-import {TOUR_DURATION,localSurveyElapsed,surveyTransect,tourDirection,sunAtHour} from './tour.js';
+import {findDestination,findMountainVista,MOUNTAIN_SITE} from './destinations.js';
+import {TOUR_DURATION,localSurveyElapsed,surveyTransect,tourDirection,sunAtHour,solarViewHours} from './tour.js';
 import {PRESETS,resolution,percentile} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
@@ -39,7 +39,7 @@ try {
  const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
  const LAKE_SITE='Lake shore';
- for(const label of [...Object.values(BIOMES),LAKE_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
+ for(const label of [...Object.values(BIOMES),LAKE_SITE,MOUNTAIN_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
  const flightButton=document.querySelector('#flight'),tourButton=document.querySelector('#tour'),hints=document.querySelector('#hints');
  const keys=new Set();
  const motionKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q',' ','control','shift']);
@@ -222,6 +222,15 @@ try {
  flightButton.addEventListener('click',startFlight);
  solar.addEventListener('input',()=>{solarHours=Number(solar.value);render();});
  solarRate.addEventListener('change',render);
+ const localLight=document.querySelector('#local-light');
+ localLight.addEventListener('change',()=>{
+  if(!localLight.value)return;
+  const direction=targetPoint&&!landing?targetPoint:previousCamera?unit(previousCamera):fromGeo(lat,lon);
+  const target=solarViewHours(direction)[localLight.value];
+  localLight.value='';
+  if(target===null){status.textContent='The sun does not cross this elevation here.';return;}
+  solarHours=target;solar.value=String(target);solarRate.value='0';render();
+ });
  weather.addEventListener('change',render);
  quality.addEventListener('change',render);
  vegetation.addEventListener('change',render);
@@ -240,7 +249,8 @@ try {
   if(landing||flight)return false;
   if(!value){targetPoint=null;status.textContent='';stop();render();return false;}
   const shore=value===LAKE_SITE?lakeShore():null;
-  const site=shore?{direction:shore}:findDestination(fromGeo(lat,lon),currentSun(),seed,value);
+  const here=fromGeo(lat,lon);
+  const site=shore?{direction:shore}:value===MOUNTAIN_SITE?findMountainVista(here,currentSun(),seed):findDestination(here,currentSun(),seed,value);
   if(!site){status.textContent='No '+value.toLowerCase()+' landing site found for this seed.';return false;}
   targetPoint=site.direction;
   const [a,b]=toGeo(targetPoint).map(p=>p*180/Math.PI);
@@ -284,6 +294,12 @@ try {
    stop();status.textContent='';setLanding(region==='water'?b.d:region==='dry'?localDirection(b,0,b.length*2):lakeShore());
    settled=true;nav.grounded=false;alt=a;nav.pitch=a>3000?1.28:.07;[lat,lon]=toGeo(landing.d);render();
    return {geo:[lat,lon],level:b.level,local:localWaterLevel(landing.d,b),wet:basinShape(landing.d,b)<1};
+  }, mountainScene(a,hour=12){
+   const site=findMountainVista(fromGeo(.31,.53),sunAtHour(12),seed);
+   if(!site)throw Error('Missing mountain vista');
+   stop();status.textContent='';setLanding(site.direction);[lat,lon]=toGeo(landing.d);
+   settled=true;nav.grounded=false;alt=a;solarHours=hour;nav.pitch=.04;render();
+   return {site,lat,lon,alt,solarHours,hours:solarViewHours(site.direction)};
   }, lakeSamples(){
    const b=basinForSeed(seed);
    if(!b||!landing)return null;

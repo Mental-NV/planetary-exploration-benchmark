@@ -23,3 +23,18 @@ test('the default seed gives a coastal route with a real water waypoint',()=>{
  assert.ok(Math.abs(dot(site.direction,sunAtHour(tr.sunset))-.05)<.035);
  assert.deepEqual(tourDirection(d,site.direction,24),tourDirection(d,site.direction,50));
 });
+
+test('solar horizon controls solve elevation and distinguish rising from setting',async()=>{
+ const {solarViewHours,sunAtHour}=await import('../src/tour.js');
+ const {dot}=await import('../src/world.js');
+ for(const d of [fromGeo(.28,.2),fromGeo(-.32,2.4),fromGeo(.15,-2.8)]){
+  const sun=t=>dot(d,sunAtHour(t));
+  const {dawn,dusk,noon}=solarViewHours(d);
+  assert.ok(Math.abs(sun(dawn)-.045)<1e-10);
+  assert.ok(Math.abs(sun(dusk)-.045)<1e-10);
+  assert.ok(sun(dawn+.01)>sun(dawn-.01));
+  assert.ok(sun(dusk+.01)<sun(dusk-.01));
+  assert.ok(sun(noon)>sun(dawn));
+ }
+ assert.equal(solarViewHours([0,1,0]).dawn,null);
+});

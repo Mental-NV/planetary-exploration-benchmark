@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
 precision highp int;
-in vec3 localPos,cameraRelative;
+in vec3 localPos,cameraRelative,smoothNormal;
 in vec2 coords;
 in float reliefM,waterline;
 out vec4 outColor;
@@ -39,7 +39,9 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+ivec2(1,0)),t.x),mix(hash(i+ivec2(0,1)),hash(i+ivec2(1,1)),t.x),t.y);
 }
 void main(){
- vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
+ vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
+ float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
+ vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));
  // Suppress sub-pixel procedural grain instead of letting it shimmer
  // through the regional-to-ground transition.
  float pixel=max(length(dFdx(coords)),length(dFdy(coords)));
@@ -61,6 +63,8 @@ void main(){
  vec3 textureHue=mix(rock,moss,lush);
  vec3 ground=base*(.79+.42*mineral+.13*dirt*lush);
  ground=mix(ground,textureHue,detail*lush*.25);
+ float ravine=highland*smoothstep(.03,.30,1.-dot(n,normalize(vec3(wNormal*tangentToWorld))));
+ ground=mix(ground,mix(vec3(.145,.108,.085),vec3(.30,.248,.199),mineral),ravine*.72);
  ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
  float daylight=worldDay(wNormal,sun);
  float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);

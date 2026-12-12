@@ -2,7 +2,7 @@ import {RADIUS, scale, unit, add, cross, dot, elevation, fbm, noise, clamp, lerp
 
 import {basinForSeed,basinBed,basinShape} from './inland-water.js';
 
-export const RING_STRIDE=7;
+export const RING_STRIDE=10;
 export function landingFrame(d){
  const east=unit(cross([0,1,0],d));
  return {d,east,north:unit(cross(d,east))};
@@ -17,7 +17,18 @@ export function relief(d,seed,basin=basinForSeed(seed)){
  const ridge=1-Math.abs(2*noise(scale(d,327),seed^685)-1);
  const valleys=fbm(d,720,5,seed^468)-.48;
  const foothills=fbm(d,3900,5,seed^572)-.47;
- const raw=macro+land*(ridge**3*440+valleys*740+foothills*123)
+ // Sharpen ridges only in existing high country. The coordinates are
+ // planet-fixed and the lower-elevation coastline is left unchanged.
+ const weight=clamp((macro-1900)/1500,0,1);
+ let range=0;
+ if(weight>0){
+  const bend=(noise(scale(d,430),seed^7401)-.5)*.0034;
+  const q=[(d[0]+bend)*1390,d[1]*520,(d[2]-bend)*1580];
+  const spine=1-Math.abs(2*noise(q,seed^8093)-1);
+  const gullies=1-Math.abs(2*noise(q.map(v=>v*3.1),seed^7129)-1);
+  range=weight*weight*((spine**3-.18)*1160+(gullies**2-.32)*199);
+ }
+ const raw=macro+range+land*(ridge**3*440+valleys*740+foothills*123)
      +(fbm(d,8400,5,seed^317)-.48)*55
      +(fbm(d,290000,4,seed^201)-.47)*1.3;
  return basinBed(d,basin,raw);
@@ -57,7 +68,15 @@ export function makeRing(frame,seed,level,levels=21){
   const rim=clamp((shape-1.35)/.31,0,1);
   const waterline=shape<1.66?lerp((shape-1)*basin.depth,h,rim*rim*(3-2*rim)):h;
   const local=add(scale(d,RADIUS+Math.max(surface,h)),scale(center,-1));
-  return [dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),i*s,j*s,h,waterline];
+  let n=d;
+  if(h>1780&&surface===0){
+   const cell=landingFrame(d),step=78;
+   const gradX=(relief(localDirection(cell,step,0),seed,basin)-relief(localDirection(cell,-step,0),seed,basin))/(2*step);
+   const gradY=(relief(localDirection(cell,0,step),seed,basin)-relief(localDirection(cell,0,-step),seed,basin))/(2*step);
+   n=unit(add(d,add(scale(cell.east,-gradX),scale(cell.north,-gradY))));
+  }
+  return [dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),i*s,j*s,h,waterline,
+    dot(n,frame.east),dot(n,frame.north),dot(n,frame.d)];
  };
  let n=0;
  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
