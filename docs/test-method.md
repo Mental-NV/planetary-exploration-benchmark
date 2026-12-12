@@ -11,3 +11,7 @@ Keep three gates independent:
 ## Atmosphere revision check
 
 One full descent and ascent was recorded in Linux headless Chromium using ANGLE SwiftShader, the Aster seed, partly cloudy weather, Low, DPR 1 and an 800 × 500 CSS viewport (512 × 320 WebGL buffer). The full software run completed without browser errors. In the [review contact sheet](preview-flight-review.jpg), the blue sky fades in and out across the approach instead of switching with the local terrain. The cloud/terrain layering regressions pass at four altitudes. The cloud texture still shows ray-step artifacts, and the software recording sampled only five descent and three ascent callbacks through the terrain blend. This is not a smoothness sign-off or a hardware performance result.
+
+## Regeneration resource regression
+
+The WebGL test harness counts live objects by wrapping resource creation and deletion. Across six regenerations plus a ground render each, the settled counts were 50 buffers, 25 vertex arrays, and 3 programs, with no pending shader objects or WebGL exceptions. Total created buffers exceeded the live count because old terrain rings were deleted on regeneration. This check covers API object lifetime, not driver memory, garbage collection, or long-run GPU resource behavior.

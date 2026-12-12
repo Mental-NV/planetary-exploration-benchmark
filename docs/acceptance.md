@@ -12,12 +12,14 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 | Physical atmosphere, dynamic sun and time | Partial | Ray-sampled orbital haze, low-altitude gradient and sun angle changes across both passes; not a validated Rayleigh/Mie/absorption model. |
 | Weather and volumetric clouds | Partial | A 3D cloud shell is ray-marched with wind and approximate self-shadowing. Clear/storm differences verified at four altitudes. Terrain fragments clip the same cloud integrator at their actual distance; thick weather remains too uniform. |
 | Animated oceans and shorelines | Partial | Fixed-pose sea frame differences verified, depth color, specular/Fresnel and approximate foam. Need coast capture, cloud reflection and cross-scale verification. |
-| Geographic coherence, distinct biomes and surface detail | Partial | Land/ocean, moisture coloring, ice, seeded mesh detail. Rivers, lakes, instanced rocks, trees and ground cover not yet verified/implemented. |
+| Geographic coherence, distinct biomes and surface detail | Partial | Eight candidate land biomes and seeded instanced trees, grass and rocks. Forest, desert and coast are browser-verified, but local props do not stream globally. Rivers/lakes and full local variety remain open. |
 | Orbital, free flight and ground navigation | Partial | Orbit interaction, automated landing, actual browser walking/lift/lower; local bounds. Orbit landing site selection is implemented; unrestricted free flight and some requested bindings and ground physics remain open. |
-| Cinematic 90–120 s with interruption | Missing | The 27 s descent + 23 s return are functional, not the requested tour. |
+| Cinematic 90–120 s with interruption | Functional, visual review open | A 104-second coastal track with fixed views and Esc interruption. The current route does not cover every requested composition. |
 | Collapsible controls and rendering settings | Partial | Seed, flight, solar control, fullscreen and HUD hiding. Weather/quality controls and frame diagnostics also work. More renderer controls and mission telemetry remain. |
-| Hardware and preset performance, extended stability | Unverified | Headless Chromium ANGLE/SwiftShader verifies behavior, not hardware. Required 1920 × 1080 measurements and resource tracking remain. |
+| Hardware and preset performance, extended stability | Unverified | Headless Chromium ANGLE/SwiftShader verifies behavior, not hardware. Required 1920 × 1080 measurements remain. Live WebGL object counts stayed stable in a six-seed reconstruction smoke; this is not an extended run or process-memory proof. |
 
 ## Viewpoint evidence coverage
 
-Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Mountain range, forest, desert, coastline, sunrise and sunset need explicit final captures. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.
+Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Forest, desert and coastline have diagnostic views. Mountain range, sunrise, sunset and other scenes still need final visual acceptance. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.
+
+[Surface and tour preview](preview-biomes-tour.jpg): diagnostic browser captures of three selectable biomes and the offshore cinematic phase.

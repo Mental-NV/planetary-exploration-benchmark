@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fromGeo, seedFromText} from '../src/world.js';
+import {landingFrame,landingPoint} from '../src/landing.js';
+import {scatterSurface,makePropMesh,shapes} from '../src/surface-props.js';
+
+test('procedural detail meshes contain finite interleaved vertices and outward unit normals',()=>{
+ for(const k of shapes){
+  const vertices=makePropMesh(k);
+  assert.ok(vertices.length>=27);
+  assert.equal(vertices.length%27,0);
+  assert.ok(vertices.every(Number.isFinite));
+  for(let i=3;i<vertices.length;i+=9)assert.ok(Math.abs(Math.hypot(...vertices.slice(i,i+3))-1)<1e-6);
+ }
+});
+test('seeded details are deterministic, use mesh clearance, and exclude sea',()=>{
+ const seed=seedFromText('Aster'),d=fromGeo(.31,.53);
+ const site=landingFrame(landingPoint(d,seed));
+ const height=(x,y)=>(x+y)*.006;
+ const props=scatterSurface(site,seed,height),again=scatterSurface(site,seed,height);
+ assert.deepEqual(props,again);
+ assert.ok(props.grass.length>60);
+ assert.ok(props.stone.length>12);
+ for(const values of Object.values(props))for(let i=0;i<values.length;i+=6){
+  const [x,y,z]=values.slice(i,i+3);
+  assert.ok(Math.hypot(x,y)>2.99);
+  assert.ok(Math.abs(z-(height(x,y)-.03))<1e-4);
+ }
+ const wet=scatterSurface(landingFrame(landingPoint(d,seed,'sea')),seed,height);
+ assert.equal(Object.values(wet).reduce((n,v)=>n+v.length,0),0);
+});

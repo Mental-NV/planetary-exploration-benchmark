@@ -14,13 +14,15 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 
 - After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Manual movement stays within the landing area.
 
+- The **Cinematic tour** button (or **C**) starts a 104-second scripted tour. Press **Esc** to stop and resume manual control.
+
 ## Implementation and current limits
 
-The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes source their large-scale elevation from the same seeded field, but use different material shaders. The near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
+The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes share seeded continental elevation and biome colors; the near shader adds local detail. The near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
 
-The browser flight is a first round trip, not the finished cinematic. Planet-wide manual flight, advanced cloud lighting, vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Acceptance tracker](docs/acceptance.md).
+The manual/automatic round trip and the separate scripted tour use the same WebGL renderer. Planet-wide manual flight, advanced cloud lighting, denser/global vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Architecture](docs/architecture.md) · [Acceptance tracker](docs/acceptance.md).
 
-**Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay measures displayed frame intervals rather than GPU timing.
+**Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay measures intervals between render calls, not presented frames or GPU timing.
 
 ## Browser verification
 

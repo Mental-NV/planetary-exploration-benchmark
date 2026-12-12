@@ -17,3 +17,4 @@ aside{width:min(21rem,calc(92vw - 32px));}
 aside small{line-height:1.55;letter-spacing:.085em}
 aside details,#flight{grid-column:span 2}
 details{width:auto;margin:0}
+#tour{grid-column:span 2}

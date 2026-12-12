@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fromGeo,unit,seedFromText} from '../src/world.js';
+import {findDestination} from '../src/destinations.js';
+import {BIOMES,biomeClimate,classifyBiome} from '../src/biomes.js';
+test('the default seed resolves deterministic forest, desert and coast landing sites',()=>{
+ const seed=seedFromText('Aster'),from=fromGeo(.31,.53),sun=unit([.271,.739,.617]);
+ for(const kind of [BIOMES.temperate,BIOMES.desert,BIOMES.coast]){
+  const site=findDestination(from,sun,seed,kind);
+  assert.ok(site,kind);
+  assert.deepEqual(site,findDestination(from,sun,seed,kind));
+  const {temperature,moisture}=biomeClimate(site.direction,site.h,seed);
+  assert.equal(classifyBiome(site.h,temperature,moisture),kind);
+ }
+ assert.equal(findDestination(from,sun,seed,'Atlantis'),null);
+});

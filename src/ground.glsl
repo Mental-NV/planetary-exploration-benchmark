@@ -41,11 +41,16 @@ void main(){
  vec3 wNormal=normalize(worldFragment);
  vec3 base=landAlbedo(wNormal,reliefM);
  float detail=1.-smoothstep(1000.,13000.,height);
- vec3 ground=mix(base,mix(base,mix(rock,moss,dirt),.65),detail);
+ // The local texture adds relief and color variation without overriding
+ // the broad material of the biome (notably snow, sand, and dry rock).
+ float lush=smoothstep(.86,1.24,base.g/max(.001,base.r));
+ vec3 textureHue=mix(rock,moss,lush);
+ vec3 ground=base*(.79+.42*mineral+.13*dirt*lush);
+ ground=mix(ground,textureHue,detail*lush*.25);
  ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
  float daylight=worldDay(wNormal,sun);
  float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
- float ocean=1.-smoothstep(-2.,15.,reliefM);
+ float ocean=1.-smoothstep(-1.5,1.5,reliefM);
  vec3 sea=waterAlbedo(reliefM);
  vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
  float phase0=dot(coords,k0)+seconds*2.35;
