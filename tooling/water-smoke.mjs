@@ -1,0 +1,33 @@
+import chromium from '@sparticuz/chromium';
+import {chromium as playwright} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-water';
+await mkdir(dir,{recursive:true});
+const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+try {
+ const page=await browser.newPage({viewport:{width:960,height:600}});
+ const errors=[];
+ page.on('pageerror', e=>errors.push(e.message));
+ page.on('console', e=>{if(e.type()==='error')errors.push(e.text())});
+ await page.goto('http://127.0.0.1:4173/?qa');
+ await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
+ const a=await page.evaluate(()=>window.planetProbe.water(0));
+ assert.ok(a.terrain>100);
+ assert.equal(a.height,7);
+ const image1=await page.screenshot({path:dir+'/ocean-a.png'});
+ const b=await page.evaluate(()=>window.planetProbe.water(3));
+ assert.deepEqual(b,a);
+ const image2=await page.screenshot({path:dir+'/ocean-b.png'});
+ assert.notDeepEqual(image1,image2);
+ await page.locator('summary').click();
+ await page.locator('#solar').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ const night=await page.screenshot({path:dir+'/ocean-night.png'});
+ assert.notDeepEqual(image2,night);
+ await page.locator('#solar').evaluate(el=>{el.value='12';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await page.locator('summary').click();
+ const restored=await page.screenshot();
+ assert.deepEqual(image2,restored);
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({a,b,framesDiffer:true,nightAndDay:true,errors}));
+} finally { await browser.close(); }

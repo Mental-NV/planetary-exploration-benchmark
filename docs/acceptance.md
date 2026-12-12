@@ -1,0 +1,23 @@
+# Acceptance tracker (work in progress)
+
+Implemented means the feature runs. It is not a visual or performance sign-off.
+
+| Goal | Status | Evidence / open work |
+|---|---|---|
+| Offline local launch and static source | Verified | Node static server; no runtime npm packages or external requests. |
+| Seed and regeneration | Verified | Node determinism checks and browser controls smoke. |
+| Continuous 50,000 km → 2 m → 50,000 km | Functional, visual review open | Actual real-time browser controls passed; seven waypoint images per run. Visual material and atmosphere blend still obvious in some frames. |
+| Terrain consistency, dynamic LOD, no cracks/jitter | Partial | Shared deterministic continental elevation, local stitched curved rings, tested edge and collision math. No global moving adaptive tile system, no quantitative jump/jitter or seam pass. |
+| Convincing outer space | Partial | Starfield, galactic haze, lit planet and analytic moon; composition, exposure adaptation and glare need refinement. |
+| Physical atmosphere, dynamic sun and time | Partial | Ray-sampled orbital haze, low-altitude gradient and sun angle changes across both passes; not a validated Rayleigh/Mie/absorption model. |
+| Weather and volumetric clouds | Partial | A 3D cloud shell is ray-marched with wind and approximate self-shadowing. Clear/storm differences verified at four altitudes. Terrain and clouds are not yet depth-composited with one another; thick weather is too uniform. |
+| Animated oceans and shorelines | Partial | Fixed-pose sea frame differences verified, depth color, specular/Fresnel and approximate foam. Need coast capture, cloud reflection and cross-scale verification. |
+| Geographic coherence, distinct biomes and surface detail | Partial | Land/ocean, moisture coloring, ice, seeded mesh detail. Rivers, lakes, instanced rocks, trees and ground cover not yet verified/implemented. |
+| Orbital, free flight and ground navigation | Partial | Orbit interaction, automated landing, actual browser walking/lift/lower; local bounds. Orbit landing site selection is implemented; unrestricted free flight and some requested bindings and ground physics remain open. |
+| Cinematic 90–120 s with interruption | Missing | The 27 s descent + 23 s return are functional, not the requested tour. |
+| Collapsible controls and rendering settings | Partial | Seed, flight, solar control, fullscreen and HUD hiding. Weather/quality controls and frame diagnostics also work. More renderer controls and mission telemetry remain. |
+| Hardware and preset performance, extended stability | Unverified | Headless Chromium ANGLE/SwiftShader verifies behavior, not hardware. Required 1920 × 1080 measurements and resource tracking remain. |
+
+## Viewpoint evidence coverage
+
+Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Mountain range, forest, desert, coastline, sunrise and sunset need explicit final captures. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.

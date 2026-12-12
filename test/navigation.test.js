@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fromGeo, seedFromText, dot} from '../src/world.js';
+import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
+import {meshHeight} from '../src/ground.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick} from '../src/navigation.js';
+const seed=seedFromText('Aster');
+const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
+test('ground movement uses normalized speed and retains two-meter eye height',()=>{
+ const nav=makeNavigation();
+ assert.equal(move(nav,new Set(['w','d']),1,2),2);
+ assert.ok(Math.abs(Math.hypot(nav.x,nav.y)-4.7*(1-Math.exp(-12)))<1e-8);
+ nav.x=SITE_LIMIT;nav.y=SITE_LIMIT;nav.yaw=0;
+ move(nav,new Set(['w','d']),1,2);
+ assert.equal(nav.x,SITE_LIMIT);assert.equal(nav.y,SITE_LIMIT);
+});
+test('free flight rises, descends without crossing ground, and returns to walking',()=>{
+ const nav=makeNavigation();
+ assert.equal(move(nav,new Set([' ']),1,2),7);
+ assert.equal(nav.grounded,false);
+ assert.equal(move(nav,new Set(['control']),3,7),2);
+ assert.equal(nav.grounded,true);
+});
+test('local camera orientation is normalized and orthogonal',()=>{
+ for(const yaw of [0,Math.PI,4,11])for(const pitch of [-1.52,0,.07,1.52]){
+  const {forward,right,up}=cameraLook(frame,yaw,pitch,.32);
+  for(const a of [forward,right,up]) assert.ok(Math.abs(dot(a,a)-1)<1e-9);
+  for(const [a,b] of [[forward,right],[forward,up],[right,up]])assert.ok(Math.abs(dot(a,b))<1e-9);
+ }
+});
+test('navigation mesh height is continuous at the first six geometric stitches',()=>{
+ const rings=Array.from({length:7},(_,l)=>makeRing(frame,seedFromText('Aster'),l,7));
+ assert.ok(Math.abs(meshHeight(rings,0,0))<1e-7);
+ for(let l=0;l<6;l++){
+  const edge=8*2**l;
+  for(const y of [-.9,-.51,0,.21,.9].map(v=>v*edge)){
+   assert.ok(Math.abs(meshHeight(rings,edge-1e-5,y)-meshHeight(rings,edge+1e-5,y))<1e-4);
+  }
+ }
+});
+
+test('orbital destination picking intersects the visible sphere and rejects sky',()=>{
+ const pick=(x,y)=>orbitalPick([9,0,0],[-1,0,0],[0,0,-1],[0,1,0],.44,x,y,960,600);
+ assert.deepEqual(pick(480,300),[1,0,0]);
+ assert.equal(pick(949,300),null);
+ assert.ok(pick(520,260)[1]>0);
+});

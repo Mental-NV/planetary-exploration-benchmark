@@ -1,0 +1,59 @@
+#version 300 es
+precision highp float;
+precision highp int;
+in vec3 localPos,cameraRelative;
+in vec2 coords;
+in float reliefM;
+out vec4 outColor;
+uniform vec3 sunLocal;
+uniform float height,opacity,seconds;
+uniform uint seed;
+float hash(ivec2 p){
+ uint h=uint(p.x)*0x8da6b343u^uint(p.y)*0xd8163841u^seed;
+ h=(h^(h>>16u))*0x7feb352du;h=(h^(h>>15u))*0x846ca68bu;
+ return float((h^(h>>16u))>>8u)/16777216.;
+}
+float noise(vec2 p){
+ ivec2 i=ivec2(floor(p));vec2 t=fract(p);t=t*t*(3.-2.*t);
+ return mix(mix(hash(i),hash(i+ivec2(1,0)),t.x),mix(hash(i+ivec2(0,1)),hash(i+ivec2(1,1)),t.x),t.y);
+}
+void main(){
+ vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
+ // Suppress sub-pixel procedural grain instead of letting it shimmer
+ // through the regional-to-ground transition.
+ float pixel=max(length(dFdx(coords)),length(dFdy(coords)));
+ float moisture=noise(coords/7100.)*.36+noise(coords/961.)*.40;
+ moisture+=mix(.5,noise(coords/124.),1.-smoothstep(27.,61.,pixel))*.24;
+ float mineral=mix(.5,noise(coords/2.5),1.-smoothstep(.6,2.,pixel))*.72
+              +mix(.5,noise(coords/29.),1.-smoothstep(7.,22.,pixel))*.28;
+ float onlyNear=1.-smoothstep(.016,.09,pixel);
+ float dirt=smoothstep(.31,.66,moisture+.14*n.z);
+ vec3 rock=mix(vec3(.10,.066,.036),vec3(.29,.215,.126),mineral);
+ vec3 moss=mix(vec3(.038,.088,.021),vec3(.151,.225,.064),mineral);
+ vec3 ground=mix(rock,moss,dirt);
+ ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
+ float daylight=smoothstep(-.17,.11,sunLocal.z);
+ float lit=.035+daylight*.29+.83*max(0.,dot(n,sunLocal));
+ float ocean=1.-smoothstep(-2.,15.,reliefM);
+ vec3 sea=mix(vec3(.012,.036,.087),vec3(.024,.23,.26),exp(min(0.,reliefM)/480.));
+ vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
+ float phase0=dot(coords,k0)+seconds*2.35;
+ float phase1=dot(coords,k1)-seconds*3.8;
+ float phase2=dot(coords,k2)+seconds*5.25;
+ vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,pixel))
+           +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,pixel))
+           +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,pixel));
+ vec3 waterN=normalize(n-vec3(slope,0.));
+ vec3 eye=normalize(-cameraRelative);
+ float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
+ vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
+ float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
+ float shore=(1.-smoothstep(0.,16.,abs(reliefM)))*smoothstep(.77,1.08,sin(phase0)*.39+noise(coords/4.5));
+ sea=mix(sea,skyReflection,fres*.78)+spec*vec3(3.1,2.1,1.23);
+ sea=mix(sea,vec3(.71,.81,.82),shore*.62)*(.027+.973*daylight);
+ vec3 c=mix(ground*lit,sea,ocean);
+ float d=length(cameraRelative);
+ float haze=1.-exp(-d/(24500.+height*3.));
+ c=mix(c,mix(vec3(.006,.011,.029),vec3(.25,.48,.76),daylight),haze*.83);
+ outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
+}
