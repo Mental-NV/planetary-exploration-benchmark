@@ -12,7 +12,7 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 - Double-click the planet to select a nearby viable landing site, then click **Descend**. Without selection the site is seeded and chosen automatically. **Pause flight** freezes the view; **Resume flight** continues. At the bottom, **Return to orbit** takes you back out. Press **R** to reset.
 - Run `npm test` for deterministic terrain, shared-edge stitching, and flight interpolation checks.
 
-- After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Manual movement stays within the landing area.
+- After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Manual movement near the ground stays in the landing area. Above 23 km you can fly around the globe; descend below 18 km to return to a new local area. Press **O** in global flight to switch to orbital controls.
 
 - The **Cinematic tour** button (or **C**) starts a 104-second scripted tour. Press **Esc** to stop and resume manual control.
 
@@ -20,9 +20,9 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 
 The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes share seeded continental elevation and biome colors; the near shader adds local detail. The near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
 
-The manual/automatic round trip and the separate scripted tour use the same WebGL renderer. Planet-wide manual flight, advanced cloud lighting, denser/global vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Architecture](docs/architecture.md) · [Acceptance tracker](docs/acceptance.md).
+The manual/automatic round trip and the separate scripted tour use the same WebGL renderer. Global near-ground terrain streaming, advanced cloud lighting, denser/global vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Architecture](docs/architecture.md) · [Acceptance tracker](docs/acceptance.md).
 
-**Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay measures intervals between render calls, not presented frames or GPU timing.
+**Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay shows intervals between render calls and separately labels GPU query timing when supported. Neither is browser-presented FPS.
 
 ## Browser verification
 

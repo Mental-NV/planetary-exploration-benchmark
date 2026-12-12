@@ -15,3 +15,13 @@ One full descent and ascent was recorded in Linux headless Chromium using ANGLE 
 ## Regeneration resource regression
 
 The WebGL test harness counts live objects by wrapping resource creation and deletion. Across six regenerations plus a ground render each, the settled counts were 50 buffers, 25 vertex arrays, and 3 programs, with no pending shader objects or WebGL exceptions. Total created buffers exceeded the live count because old terrain rings were deleted on regeneration. This check covers API object lifetime, not driver memory, garbage collection, or long-run GPU resource behavior.
+
+## Local hardware reproduction
+
+For a target-hardware check, set PLANET_CHROMIUM to the path of a locally installed Chromium or Google Chrome executable. The harness uses that browser without the bundled software-browser launch flags. Set PLANET_STATS_ONLY=1, PLANET_VIEWPORT_WIDTH=1920, PLANET_VIEWPORT_HEIGHT=1080, and PLANET_REVISION to the exact commit. Use a foreground visible browser, and do not record video in that run. PLANET_DPR, PLANET_QUALITY and the committed scene settings must be included in any comparison. The script measures callback cadence; use the browser's frame timeline for presented frames, and rely on WebGL timer results only when the extension returns non-disjoint samples.
+
+## Cloud-compositor verification
+
+The Low cloud pass marches into a 235 × 147 volume buffer when the main WebGL buffer is 512 × 320. This is roughly 21% as many cloud-ray pixels, not a measured frame-rate gain. A test compares visible terrain in clear and storm settings and confirms that a storm covers land viewed from inside the cloud layer, but does not cover the close ground when viewed from underneath. Six regeneration cycles retain the same 3 textures and 2 framebuffers, alongside the 50 buffers and 25 vertex arrays; the active program count is 5.
+
+The fixed-view shader-cost harness is intentionally only a GL synchronization and error check on SwiftShader. In the cloud revision it did not show a reproducible gain from the reduced cloud buffer. Do not use that harness as a surrogate for browser presentation or infer a hardware price/performance result from software-renderer behavior.

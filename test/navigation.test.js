@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromGeo, seedFromText, dot} from '../src/world.js';
+import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -44,4 +44,13 @@ test('orbital destination picking intersects the visible sphere and rejects sky'
  assert.deepEqual(pick(480,300),[1,0,0]);
  assert.equal(pick(949,300),null);
  assert.ok(pick(520,260)[1]>0);
+});
+
+test('global flight advances around the sphere without a pole singularity',()=>{
+ const start=landingFrame(fromGeo(Math.PI/2-.0001,.53));
+ const d=sphericalStep(start,0,-2000,24000);
+ assert.ok(d[1]>.99);
+ const expected=2000/(RADIUS+24000);
+ assert.ok(Math.abs(Math.acos(dot(start.d,d))-expected)<1e-8);
+ assert.ok(Number.isFinite(rebaseHeading(start,landingFrame(d),0)));
 });

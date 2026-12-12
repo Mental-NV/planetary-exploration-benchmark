@@ -96,6 +96,5 @@ void main(){
  float skyDensity=exp(-altitude/mix(14000.,34000.,exp(-abs(vertical)*8.)));
  float layer=p.x>0.?groundMix*groundMix*skyDensity:skyDensity;
  c=mix(c,lowSky,layer);
- c=skyClouds(c,camera,d,p.x);
  outColor=vec4(pow(clamp(c/(1.+c),0.,1.),vec3(1./2.2)),1.);
 }

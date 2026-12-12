@@ -12,22 +12,22 @@ float cloudDensity(vec3 p,float cover,bool budget){
  float lobes=budget?base:base*.67+noise(p*3800.,seed^770u)*.33;
  return shape*smoothstep(.43-.26*weather,.62-.26*weather,cover*.8+lobes*.2)*weather*2.7;
 }
-vec3 skyClouds(vec3 color,vec3 camera,vec3 ray,float surface){
- if(weather<.015) return color;
+vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
+ if(weather<.015) return vec4(0.);
  const float inner=1.0002354,outer=1.0011301;
  vec2 a=hit(camera,ray,outer),b=hit(camera,ray,inner);
- if(a.y<=0.)return color;
+ if(a.y<=0.)return vec4(0.);
  bool budget=cloudSteps<=9;
  float start=max(a.x,0.),end=a.y;
  if(length(camera)<inner)start=max(start,b.y);
  else if(b.x>start)end=min(end,b.x);
  if(surface>0.)end=min(end,surface);
- if(end<=start)return color;
+ if(end<=start)return vec4(0.);
  float steps=float(max(1,cloudSteps));
  float ds=(end-start)/steps;
  vec3 wind=vec3(.21,0.,-.29)*seconds*.000004;
  float macro=cloudCover(camera+ray*((start+end)*.5)+wind);
- if(macro<.19 && budget)return color;
+ if(macro<.19 && budget)return vec4(0.);
  float trans=1.;
  vec3 lit=vec3(0.);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
@@ -47,5 +47,5 @@ vec3 skyClouds(vec3 color,vec3 camera,vec3 ray,float surface){
   }
   if(trans<.02)break;
  }
- return lit+trans*color;
+ return vec4(lit,1.-trans);
 }

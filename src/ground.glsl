@@ -14,7 +14,6 @@ uniform vec3 sun, worldCamera;
 uniform mat3 tangentToWorld;
 #include <planet-noise>
 #include <planet-material>
-#include <cloud-volume>
 float hash(ivec2 p){
  uint h=uint(p.x)*0x8da6b343u^uint(p.y)*0xd8163841u^seed;
  h=(h^(h>>16u))*0x7feb352du;h=(h^(h>>15u))*0x846ca68bu;
@@ -71,11 +70,5 @@ void main(){
  float d=length(cameraRelative);
  float haze=1.-exp(-d/(24500.+height*3.));
  c=mix(c,mix(vec3(.006,.011,.029),vec3(.25,.48,.76),daylight),haze*.83);
- // Clouds in front of this exact fragment must cover it, but should
- // not tint nearer ridges that actually occlude the cloud volume.
- if(d>40. && weather>.015 && (dot(worldCamera,worldCamera)>1.0004709 || dot(worldFragment,worldFragment)>1.0004709)){
-  vec3 ray=normalize(tangentToWorld*cameraRelative);
-  c=skyClouds(c,worldCamera,ray,d/6371000.);
- }
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
 }

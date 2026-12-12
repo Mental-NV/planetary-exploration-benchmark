@@ -1,9 +1,10 @@
-import {clamp,scale,add,unit,cross,RADIUS} from './world.js';
+import {clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
 export const SITE_LIMIT=12000;
 export const EYE_HEIGHT=2;
+export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
 export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0});
-export function move(nav,controls,dt,alt){
- const walking=nav.grounded, speed=(walking?4.7:Math.max(7,Math.min(260,alt*.28)))*nav.speedScale*(controls.has('shift')?2.3:1);
+export function move(nav,controls,dt,alt,wide=false){
+ const walking=nav.grounded, speed=(walking?4.7:Math.max(7,Math.min(wide?220000:46000,alt*.28)))*nav.speedScale*(controls.has('shift')?2.3:1);
  const forward=(controls.has('w')||controls.has('arrowup')?1:0)-(controls.has('s')||controls.has('arrowdown')?1:0);
  const right=(controls.has('d')||controls.has('arrowright')?1:0)-(controls.has('a')||controls.has('arrowleft')?1:0);
  const norm=Math.max(1,Math.hypot(forward,right));
@@ -11,13 +12,13 @@ export function move(nav,controls,dt,alt){
  const y=(Math.cos(nav.yaw)*forward-Math.sin(nav.yaw)*right)*speed/norm;
  const blend=1-Math.exp(-dt*12);
  nav.vx+=(x-nav.vx)*blend;nav.vy+=(y-nav.vy)*blend;
- nav.x=clamp(nav.x+nav.vx*dt,-SITE_LIMIT,SITE_LIMIT);
- nav.y=clamp(nav.y+nav.vy*dt,-SITE_LIMIT,SITE_LIMIT);
+ nav.x=wide?nav.vx*dt:clamp(nav.x+nav.vx*dt,-SITE_LIMIT,SITE_LIMIT);
+ nav.y=wide?nav.vy*dt:clamp(nav.y+nav.vy*dt,-SITE_LIMIT,SITE_LIMIT);
  let vertical=(controls.has(' ')?1:0)-(controls.has('control')?1:0);
  if(!walking)nav.roll+=((controls.has('e')?1:0)-(controls.has('q')?1:0))*dt;
  if(vertical>0)nav.grounded=false;
  if(nav.grounded)return EYE_HEIGHT;
- const next=clamp(alt+vertical*Math.max(5,alt*.24)*dt,EYE_HEIGHT,4000);
+ const next=clamp(alt+vertical*Math.max(5,alt*.28)*dt*(controls.has('shift')?2.3:1),EYE_HEIGHT,ORBIT_ALTITUDE);
  if(next===EYE_HEIGHT&&vertical<0){nav.grounded=true;nav.roll=0;}
  return next;
 }
@@ -40,4 +41,17 @@ export function orbitalPick(observer,forward,right,up,lens,px,py,width,height){
  if(discriminant<0)return null;
  const t=-b-Math.sqrt(discriminant);
  return t>0?unit(add(observer,scale(ray,t))):null;
+}
+
+// Great-circle rotation in the instantaneous tangential plane. No lat/lon
+// accumulation, so crossing a pole or the date line stays continuous.
+export function sphericalStep(frame,x,y,alt){
+ const extent=Math.hypot(x,y);if(extent===0)return frame.d;
+ const direction=scale(add(scale(frame.east,x),scale(frame.north,y)),1/extent);
+ const angle=extent/(RADIUS+Math.max(0,alt));
+ return unit(add(scale(frame.d,Math.cos(angle)),scale(direction,Math.sin(angle))));
+}
+export function rebaseHeading(from,to,yaw){
+ const direction=add(scale(from.east,Math.sin(yaw)),scale(from.north,Math.cos(yaw)));
+ return Math.atan2(dot(direction,to.east),dot(direction,to.north));
 }

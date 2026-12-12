@@ -6,12 +6,15 @@ import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
 import {findDestination} from './destinations.js';
 import {TOUR_DURATION,localSurveyElapsed,surveyTransect,tourDirection,sunAtHour} from './tour.js';
 import {PRESETS,resolution,percentile} from './quality.js';
-import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick} from './navigation.js';
+import {makeGpuTimer} from './gpu-timer.js';
+import {makeCloudCompositor} from './cloud-compositor.js';
+import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,GLOBAL_ENTER,GLOBAL_EXIT} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 try {
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is required.');
+ const gpu=makeGpuTimer(gl);
  const fetchShader=name=>fetch(new URL('./'+name+'.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Missing shader: '+name);return r.text();});
  const [orbitSource,groundSource,noiseSource,cloudSource,materialSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material'].map(fetchShader));
  const expand=source=>source.replace('#include <planet-noise>',noiseSource).replace('#include <cloud-volume>',cloudSource).replace('#include <planet-material>',materialSource);
@@ -31,12 +34,13 @@ try {
  const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const ground=makeGroundRenderer(gl,program,expand(groundSource));
  const props=makePropsRenderer(gl,program);
+ const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
  for(const label of Object.values(BIOMES)){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
  const flightButton=document.querySelector('#flight'),tourButton=document.querySelector('#tour'),hints=document.querySelector('#hints');
  const keys=new Set();
  const motionKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q',' ','control','shift']);
- let nav=makeNavigation(),settled=false,navFrame=0,lastNav=0,tour=null,tourFrame=0;
+ let nav=makeNavigation(),settled=false,navFrame=0,lastNav=0,tour=null,tourFrame=0,globe=null;
  let seconds=0,solarHours=12,lastRender=performance.now(),paused=false,targetPoint=null,orbitView=null;
  const solar=document.querySelector('#solar'),solarRate=document.querySelector('#solar-rate'),weather=document.querySelector('#weather'),quality=document.querySelector('#quality');
  const diagnostics=document.querySelector('#diagnostics'),perfOutput=document.querySelector('#perf');
@@ -46,7 +50,7 @@ try {
  const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
-  landing=landingFrame(d);nav=makeNavigation();settled=false;ground.prepare(landing,seed);
+  landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;ground.prepare(landing,seed);
   props.setSite(landing,seed,ground.heightAt);
  };
  const render=()=>{
@@ -56,6 +60,8 @@ try {
   const preset=PRESETS[quality.value]??PRESETS.high;
   const [w,h]=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  const weatherAmount=Number(weather.value),activeCloud=weatherAmount>.015;
+  const [cw,ch]=activeCloud?clouds.begin(w,h,preset.volume):[0,0];
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
   const position=fromGeo(lat,lon);
   const logAlt=Math.log10(alt);
@@ -67,7 +73,11 @@ try {
   const takeoff=flight && !flight.launch;
   let localCamera=[0,0,alt],coords=[lat,lon];
   let worldCamera=scale(position,1+(alt+(landing?relief(position,seed):0))/RADIUS);
-  if(isLocal()||takeoff||(tour&&alt<30000)){
+  if(isLocal()&&globe){
+   ({right:r,up,forward:f}=cameraLook(globe,nav.yaw,nav.pitch,nav.roll));
+   coords=toGeo(globe.d);
+   worldCamera=scale(globe.d,1+(alt+relief(globe.d,seed))/RADIUS);
+  } else if(isLocal()||takeoff||(tour&&alt<30000)){
    const keep=takeoff ? 1-ease(0,alt>300000?.65:.55,flight.t) : tour ? 1-ease(4200,30000,alt) : 1;
    const x=nav.x*keep,y=nav.y*keep;
    const look=cameraLook(landing,lerp(Math.PI,nav.yaw,keep),lerp(pitch,nav.pitch,keep),nav.roll*keep);
@@ -80,13 +90,16 @@ try {
   const opacity=landing ? 1-ease(4200,16000,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=!!landing;
-  const weatherAmount=Number(weather.value);
   gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
+  if(diagnostics.checked)gpu.begin();
   gl.drawArrays(gl.TRIANGLES,0,3);
   ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked});
-  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':'FREE FLIGHT'):alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
+  if(activeCloud)clouds.end({w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
+    seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud});
+  if(diagnostics.checked)gpu.end();
+  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
   let terrainType='';
   if(alt<5000&&landing){
    const direction=unit(worldCamera),height=(Math.hypot(...worldCamera)-1)*RADIUS-alt;
@@ -103,7 +116,10 @@ try {
     lastMeasure=now;
     const median=percentile(frameTime,.5);
     const counts=ground.counts(),furn=props.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(opacity>0?counts.rings:0)+furn.draws)+' draws · '+(1+(opacity>0?counts.triangles:0)+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances';
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(activeCloud?2:0)+(opacity>0?counts.rings:0)+furn.draws)+' draws · '+(1+(opacity>0?counts.triangles:0)+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances';
+    const timing=gpu.stats();
+    if(timing.samples)perfOutput.textContent+=' · GPU '+timing.p50Ms.toFixed(2)+' ms p50 / '+timing.p95Ms.toFixed(2)+' ms p95';
+    else if(!timing.supported)perfOutput.textContent+=' · GPU timer unavailable';
    }
   }
   document.documentElement.dataset.rendered='true';
@@ -113,6 +129,10 @@ try {
   if(tour){endTour();return;}
   if(flight){stop();return;}
   const launch=lastDirection??!settled;
+  if(globe){
+   const keep={...nav},current=globe.d;[lat,lon]=toGeo(current);
+   setLanding(current);nav={...keep,x:0,y:0};
+  }
   if(!landing)setLanding(targetPoint??undefined);
   status.textContent='';
   const startDir=fromGeo(lat,lon),target=landing.d,startAlt=alt,endAlt=launch?2:ORBIT_ALTITUDE;
@@ -192,10 +212,10 @@ try {
   return true;
  }
  destination.addEventListener('change',()=>chooseBiome(destination.value));
- diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;render();});
+ diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(new URLSearchParams(location.search).has('qa')){
   window.planetProbe={sample(a){
-   stop();
+   stop();globe=null;
    if(!landing)setLanding();
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
    return {alt,lat,lon,landing:[...landing.d]};
@@ -211,6 +231,11 @@ try {
    }
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
    return {lat,lon,alt,props:props.counts(),label};
+  }, manualAt(a){
+   stop();
+   if(!landing)setLanding();
+   settled=true;nav.grounded=false;alt=a;render();
+  }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
    return {resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
@@ -224,7 +249,7 @@ try {
    }
    seconds=s;render();
    return {terrain:ground.heightAt(0,0),height:alt};
-  }, nav(){return {x:nav.x,y:nav.y,alt,phase:flight?(flight.launch?'descent':'ascent'):'idle',grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y)};}};
+  }, nav(){return {x:nav.x,y:nav.y,alt,global:!!globe,geo:toGeo(globe?.d??landing?.d??fromGeo(lat,lon)),phase:flight?(flight.launch?'descent':'ascent'):'idle',grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y)};}};
  }
  canvas.addEventListener('dblclick',e=>{
   if(landing||flight||!orbitView)return;
@@ -246,7 +271,7 @@ try {
  canvas.addEventListener('wheel',e=>{e.preventDefault();if(isLocal()){nav.speedScale=clamp(nav.speedScale*Math.exp(-e.deltaY*.0015),.2,6);return;}if(landing||flight)return;alt=clamp(alt*Math.exp(e.deltaY*.0015),400_000,ORBIT_ALTITUDE);render();},{passive:false});
  function reset(){
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
-  lastDirection=null;landing=null;targetPoint=null;destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
+  lastDirection=null;landing=null;globe=null;targetPoint=null;destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
  window.addEventListener('resize',render);
@@ -254,7 +279,20 @@ try {
   navFrame=0;
   if(!isLocal()||(!keys.size&&Math.hypot(nav.vx,nav.vy)<.04))return;
   const dt=clamp((now-lastNav)/1000,0,.05);
-  lastNav=now;alt=move(nav,keys,dt,alt);render();
+  lastNav=now;
+  alt=move(nav,keys,dt,alt,!!globe);
+  if(globe){
+   const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
+   nav.yaw=rebaseHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
+   if(alt<GLOBAL_EXIT){
+    const keep={...nav};[lat,lon]=toGeo(globe.d);setLanding(globe.d);nav=keep;settled=true;
+   }
+  } else if(alt>GLOBAL_ENTER){
+   const p=relativeToWorld(landing,relief(landing.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+alt);
+   globe=landingFrame(unit(p));nav.yaw=rebaseHeading(landing,globe,nav.yaw);
+   nav.x=0;nav.y=0;
+  }
+  render();
   navFrame=requestAnimationFrame(navTick);
  }
  window.addEventListener('keydown',e=>{
@@ -266,11 +304,12 @@ try {
   if(key==='h'){document.body.classList.toggle('hud-hidden');return;}
   if(key==='f'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return;}
   if(key==='p'){if(flight||lastDirection!==null)startFlight();else {paused=!paused;render();}return;}
+  if(key==='o'&&isLocal()&&globe){[lat,lon]=toGeo(globe.d);landing=globe=null;settled=false;lastDirection=null;stop();render();return;}
   if(key==='tab'&&e.target===document.body&&(isLocal()||!landing)){
    e.preventDefault();
    if(!isLocal())startFlight();
    else if(nav.grounded){nav.grounded=false;alt=3;render();}
-   else {nav.grounded=true;nav.roll=0;alt=2;render();}
+   else if(!globe&&alt<200){nav.grounded=true;nav.roll=0;alt=2;render();}
    return;
   }
   if(!isLocal()||!motionKeys.has(key))return;

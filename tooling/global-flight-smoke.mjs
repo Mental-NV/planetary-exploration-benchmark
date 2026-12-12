@@ -1,0 +1,35 @@
+import chromium from '@sparticuz/chromium';
+import {chromium as playwright} from 'playwright-core';
+import assert from 'node:assert/strict';
+const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+try {
+ const page=await browser.newPage({viewport:{width:800,height:500}});
+ const errors=[];
+ page.on('pageerror', e=>errors.push(e.message));
+ page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
+ await page.goto('http://127.0.0.1:4173/?qa');
+ await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
+ assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
+ await page.locator('#quality').evaluate(el=>{el.value='low';el.dispatchEvent(new Event('change',{bubbles:true}));});
+ const at=a=>page.evaluate(a=>window.planetProbe.manualAt(a),a);
+ await at(22990);
+ await page.keyboard.down('Space');
+ await page.waitForFunction(()=>window.planetProbe.nav().global);
+ await page.keyboard.up('Space');
+ const before=await page.evaluate(()=>window.planetProbe.nav());
+ await page.keyboard.down('w');
+ await page.waitForFunction(g=>Math.hypot(...window.planetProbe.nav().geo.map((v,i)=>v-g[i]))>.0001,before.geo);
+ await page.keyboard.up('w');
+ const wide=await page.evaluate(()=>window.planetProbe.nav());
+ assert.ok(wide.global);
+ assert.match(await page.locator('#telemetry').textContent(),/GLOBAL FLIGHT/);
+ await at(17990);
+ await page.keyboard.down('Control');
+ await page.waitForFunction(()=>!window.planetProbe.nav().global);
+ await page.keyboard.up('Control');
+ const after=await page.evaluate(()=>window.planetProbe.nav());
+ assert.ok(after.alt<18000);
+ assert.ok(Math.hypot(...after.geo.map((v,i)=>v-wide.geo[i]))<.01);
+ assert.deepEqual(errors,[]);
+ console.log(JSON.stringify({globalMotion:true,localReentry:true,errors}));
+} finally { await browser.close(); }

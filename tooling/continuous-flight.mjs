@@ -5,12 +5,16 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const statsOnly=process.env.PLANET_STATS_ONLY==='1';
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const nativeExecutable=process.env.PLANET_CHROMIUM;
+const browser=await playwright.launch(nativeExecutable
+ ? {executablePath:nativeExecutable,args:[],headless:process.env.PLANET_HEADLESS==='1'}
+ : {executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 try {
+ const revision=process.env.PLANET_REVISION??'working-tree';
  const width=Number(process.env.PLANET_VIEWPORT_WIDTH??800);
  const height=Number(process.env.PLANET_VIEWPORT_HEIGHT??500);
  const quality=process.env.PLANET_QUALITY??'low';
- const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:Number(process.env.PLANET_DPR??1)});
  const errors=[];
  page.on('pageerror', e=>errors.push(e.message));
  page.on('console', e=>{if(e.type()==='error')errors.push(e.text())});
@@ -58,7 +62,7 @@ try {
   const pct=p=>delta.length?delta[Math.ceil(p*delta.length)-1]:null;
   return {frames:frames.length,p50Ms:pct(.50),p95Ms:pct(.95),p99Ms:pct(.99),over33ms:delta.filter(x=>x>33.4).length};
  }
- const result={mode:statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,
+ const result={revision,mode:statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   // rAF callback cadence is not browser presentation or GPU timing.
