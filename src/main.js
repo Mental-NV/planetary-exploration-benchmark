@@ -8,7 +8,10 @@ const seedInput=document.querySelector('#seed'), telemetry=document.querySelecto
 try {
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is required.');
- const fragment=await fetch(new URL('./orbit.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Fragment shader asset missing.');return r.text();});
+ const fetchShader=name=>fetch(new URL('./'+name+'.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Missing shader: '+name);return r.text();});
+ const [orbitSource,groundSource,noiseSource,cloudSource,materialSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material'].map(fetchShader));
+ const expand=source=>source.replace('#include <planet-noise>',noiseSource).replace('#include <cloud-volume>',cloudSource).replace('#include <planet-material>',materialSource);
+ const fragment=expand(orbitSource);
  const shader=(type,source)=>{
   const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
@@ -22,7 +25,7 @@ try {
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
  const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps'].map(x=>[x,gl.getUniformLocation(p,x)]));
- const ground=await makeGroundRenderer(gl,program);
+ const ground=makeGroundRenderer(gl,program,expand(groundSource));
  const flightButton=document.querySelector('#flight'),hints=document.querySelector('#hints');
  const keys=new Set();
  const motionKeys=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','q',' ','control','shift']);
@@ -71,10 +74,11 @@ try {
   const lens=lerp(.78,.44,ease(1.6,8.8,1+alt/RADIUS));
   const opacity=landing ? 1-ease(4200,16000,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
-  gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,Number(weather.value));gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);
+  const weatherAmount=Number(weather.value);
+  gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity,cameraLocal:localCamera,seconds,sun});
+  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud});
   const region=isLocal()?(nav.grounded?'GROUND':'FREE FLIGHT'):alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
   telemetry.textContent=region+' · '+(alt>=1000?Math.round(alt/1000).toLocaleString()+' km':alt.toFixed(1)+' m')+' · '+(coords[0]*180/Math.PI).toFixed(3)+'° lat, '+(coords[1]*180/Math.PI).toFixed(3)+'° lon';
   hints.textContent=isLocal()?'WASD move · Drag look · Space / Ctrl altitude · Shift boost · Q/E roll':flight?'Flight in progress · R to reset':'Drag to orbit · Scroll to zoom · Double-click a destination · R reset';
@@ -86,7 +90,7 @@ try {
     lastMeasure=now;
     const median=percentile(frameTime,.5);
     const counts=ground.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' fps median · '+median.toFixed(1)+' ms · ':'')+(1+(opacity>0?counts.rings:0))+' draws · '+(1+(opacity>0?counts.triangles:0)).toLocaleString()+' triangles';
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(opacity>0?counts.rings:0))+' draws · '+(1+(opacity>0?counts.triangles:0)).toLocaleString()+' triangles';
    }
   }
   document.documentElement.dataset.rendered='true';
@@ -138,7 +142,7 @@ try {
    }
    seconds=s;render();
    return {terrain:ground.heightAt(0,0),height:alt};
-  }, nav(){return {x:nav.x,y:nav.y,alt,grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y)};}};
+  }, nav(){return {x:nav.x,y:nav.y,alt,phase:flight?(flight.launch?'descent':'ascent'):'idle',grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y)};}};
  }
  canvas.addEventListener('dblclick',e=>{
   if(landing||flight||!orbitView)return;

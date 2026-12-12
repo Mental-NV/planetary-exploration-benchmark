@@ -18,7 +18,7 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 
 The far pass shades an analytic sphere and atmosphere. Near the landing site, the renderer uses nested, fixed-origin curved terrain grids with 2:1 stitched edges. Both passes source their large-scale elevation from the same seeded field, but use different material shaders. The near mesh adds finer relief, clips geometry to sea level, and blends over the far pass during approach. The landing camera stops 2 m above the exact center surface vertex. The local rings are not a planet-wide adaptive quadtree.
 
-The browser flight is a first round trip, not the finished cinematic. Planet-wide manual flight, full cloud/terrain compositing, vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Acceptance tracker](docs/acceptance.md).
+The browser flight is a first round trip, not the finished cinematic. Planet-wide manual flight, advanced cloud lighting, vegetation, and hardware performance verification remain open. The water has animated wave normals but no geometric waves. [Acceptance tracker](docs/acceptance.md).
 
 **Environment** opens lighting, weather, graphics quality and frame diagnostics controls. Presets affect framebuffer density and ray samples. The overlay measures displayed frame intervals rather than GPU timing.
 

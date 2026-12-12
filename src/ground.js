@@ -45,10 +45,9 @@ void main(){
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,(2.*k-1.)*z,z);
 }
 `;
-export async function makeGroundRenderer(gl,makeProgram){
- const frag=await fetch(new URL('./ground.glsl',import.meta.url)).then(r=>r.text());
+export function makeGroundRenderer(gl,makeProgram,frag){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let rings=[],frame,seed;
  const levels=21;
  function prepare(target,s){
@@ -68,12 +67,15 @@ export async function makeGroundRenderer(gl,makeProgram){
   }
   gl.bindVertexArray(null);
  }
- function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun}){
+ function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps}){
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));
+  gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
+  gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
+  gl.uniform1f(u.weather,weather);gl.uniform1i(u.cloudSteps,cloudSteps);
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);

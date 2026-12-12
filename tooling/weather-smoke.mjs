@@ -18,9 +18,16 @@ try {
   await page.evaluate(a=>window.planetProbe.sample(a),alt);
   await setWeather('0');
   const clear=await page.screenshot({path:dir+'/'+label+'-clear.png'});
+  const clip={x:690,y:400,width:240,height:160};
+  const clearGround=label==='inside'||label==='below'?await page.screenshot({clip}):null;
   await setWeather('1');
   const storm=await page.screenshot({path:dir+'/'+label+'-storm.png'});
   assert.notDeepEqual(clear,storm);
+  if(clearGround){
+   const stormGround=await page.screenshot({clip});
+   if(label==='inside')assert.notDeepEqual(clearGround,stormGround,'visible ground must be obscured from inside the clouds');
+   else assert.deepEqual(clearGround,stormGround,'near ground below the cloud layer must stay in front');
+  }
  }
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({scenes:4,settings:['clear','storm'],different:true,errors}));

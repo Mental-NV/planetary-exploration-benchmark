@@ -8,6 +8,13 @@ out vec4 outColor;
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds;
 uniform uint seed;
+uniform int cloudSteps;
+uniform float weather;
+uniform vec3 sun, worldCamera;
+uniform mat3 tangentToWorld;
+#include <planet-noise>
+#include <planet-material>
+#include <cloud-volume>
 float hash(ivec2 p){
  uint h=uint(p.x)*0x8da6b343u^uint(p.y)*0xd8163841u^seed;
  h=(h^(h>>16u))*0x7feb352du;h=(h^(h>>15u))*0x846ca68bu;
@@ -30,12 +37,16 @@ void main(){
  float dirt=smoothstep(.31,.66,moisture+.14*n.z);
  vec3 rock=mix(vec3(.10,.066,.036),vec3(.29,.215,.126),mineral);
  vec3 moss=mix(vec3(.038,.088,.021),vec3(.151,.225,.064),mineral);
- vec3 ground=mix(rock,moss,dirt);
+ vec3 worldFragment=worldCamera+tangentToWorld*cameraRelative/6371000.;
+ vec3 wNormal=normalize(worldFragment);
+ vec3 base=landAlbedo(wNormal,reliefM);
+ float detail=1.-smoothstep(1000.,13000.,height);
+ vec3 ground=mix(base,mix(base,mix(rock,moss,dirt),.65),detail);
  ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
- float daylight=smoothstep(-.17,.11,sunLocal.z);
- float lit=.035+daylight*.29+.83*max(0.,dot(n,sunLocal));
+ float daylight=worldDay(wNormal,sun);
+ float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
  float ocean=1.-smoothstep(-2.,15.,reliefM);
- vec3 sea=mix(vec3(.012,.036,.087),vec3(.024,.23,.26),exp(min(0.,reliefM)/480.));
+ vec3 sea=waterAlbedo(reliefM);
  vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
  float phase0=dot(coords,k0)+seconds*2.35;
  float phase1=dot(coords,k1)-seconds*3.8;
@@ -49,11 +60,17 @@ void main(){
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
  float shore=(1.-smoothstep(0.,16.,abs(reliefM)))*smoothstep(.77,1.08,sin(phase0)*.39+noise(coords/4.5));
- sea=mix(sea,skyReflection,fres*.78)+spec*vec3(3.1,2.1,1.23);
+ sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*.62)*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
  float d=length(cameraRelative);
  float haze=1.-exp(-d/(24500.+height*3.));
  c=mix(c,mix(vec3(.006,.011,.029),vec3(.25,.48,.76),daylight),haze*.83);
+ // Clouds in front of this exact fragment must cover it, but should
+ // not tint nearer ridges that actually occlude the cloud volume.
+ if(d>40. && weather>.015 && (dot(worldCamera,worldCamera)>1.0004709 || dot(worldFragment,worldFragment)>1.0004709)){
+  vec3 ray=normalize(tangentToWorld*cameraRelative);
+  c=skyClouds(c,worldCamera,ray,d/6371000.);
+ }
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
 }

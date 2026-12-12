@@ -40,7 +40,11 @@ def shader(kind,source):
         raise AssertionError(buf.value.decode())
     return handle
 vertex=b"#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}"
-fragment=(Path(__file__).parent.parent/"src/orbit.glsl").read_bytes()
+root=Path(__file__).parent.parent/"src"
+fragment=(root/"orbit.glsl").read_text()
+for include in ("planet-noise","cloud-volume","planet-material"):
+    fragment=fragment.replace(f"#include <{include}>",(root/(include+".glsl")).read_text())
+fragment=fragment.encode()
 program=bind(gl,"glCreateProgram",U)()
 for handle in [shader(0x8b31,vertex),shader(0x8b30,fragment)]:
     bind(gl,"glAttachShader",None,U,U)(program,handle)
