@@ -18,6 +18,10 @@ try {
  const errors=[];
  page.on('pageerror', e=>errors.push(e.message));
  page.on('console', e=>{if(e.type()==='error')errors.push(e.text())});
+ await page.addInitScript(()=>{
+  window.contextLosses=0;
+  document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);
+ });
  await page.goto('http://127.0.0.1:4173/?qa');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
@@ -58,12 +62,32 @@ try {
   }
   window.flightEvidence=async()=>{moving=false;recorder?.stop();return {samples,video:ready?await ready:null};};
  },statsOnly);
+ const rendered=async(button)=>page.evaluate(name=>{
+  const c=document.querySelector('canvas'),g=c.getContext('webgl2');
+  if(window.contextLosses||!g||g.isContextLost())throw Error('WebGL context lost during '+name);
+  if(document.documentElement.dataset.rendered!=='true')throw Error('Renderer did not finish '+name);
+  window.planetProbe.redraw();
+  const bytes=new Uint8Array(4),channels=[];
+  for(const x of [.15,.37,.53,.74,.87])for(const y of [.12,.31,.52,.73,.88]){
+   g.readPixels(Math.floor(x*c.width),Math.floor(y*c.height),1,1,g.RGBA,g.UNSIGNED_BYTE,bytes);
+   channels.push(...bytes.slice(0,3));
+  }
+  if(Math.max(...channels)<8||Math.max(...channels)-Math.min(...channels)<7||g.getError()!==0)throw Error('Blank or invalid WebGL readback at '+name);
+  return channels;
+ },button);
+ const reached=async(name)=>page.waitForFunction(text=>window.contextLosses||
+  document.querySelector('#flight').textContent===text,name,{timeout:90000});
+ const orbitPixels=await rendered('start');
  await page.getByRole('button',{name:'Descend',exact:true}).click({timeout:90000});
- await page.getByRole('button',{name:'Return to orbit',exact:true}).waitFor({timeout:90000});
+ await reached('Return to orbit');
+ const groundPixels=await rendered('landing');
+ assert.ok(groundPixels.some((v,i)=>Math.abs(v-orbitPixels[i])>=12),'landing pixels must differ from orbital pixels');
  const ground=await page.evaluate(()=>({nav:window.planetProbe.nav(),clearance:window.planetProbe.eyeClearance()}));
  assert.ok(ground.nav.grounded&&Math.abs(ground.clearance-2)<.001,JSON.stringify(ground));
  await page.getByRole('button',{name:'Return to orbit',exact:true}).click({timeout:90000});
- await page.getByRole('button',{name:'Descend',exact:true}).waitFor({timeout:90000});
+ await reached('Descend');
+ const returnPixels=await rendered('return to orbit');
+ assert.ok(returnPixels.some((v,i)=>Math.abs(v-groundPixels[i])>=12),'return pixels must differ from landing pixels');
  const orbit=await page.evaluate(()=>window.planetProbe.nav());
  assert.ok(orbit.alt>=49_999_999,JSON.stringify(orbit));
  const {samples,video}=await page.evaluate(()=>window.flightEvidence());
@@ -73,7 +97,7 @@ try {
   const pct=p=>delta.length?delta[Math.ceil(p*delta.length)-1]:null;
   return {frames:frames.length,p50Ms:pct(.50),p95Ms:pct(.95),p99Ms:pct(.99),over33ms:delta.filter(x=>x>33.4).length};
  }
- const result={revision,mode:statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,
+ const result={revision,mode:statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels.length/3,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   // rAF callback cadence is not browser presentation or GPU timing.

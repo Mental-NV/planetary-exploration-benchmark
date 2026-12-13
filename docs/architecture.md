@@ -33,3 +33,7 @@ The presets adjust framebuffer density with bounded dimensions and vary cloud/at
 ## Terrain handoff
 
 The local mesh fades in from 16 km to 4.2 km. During this blend only, a depth-only draw resolves its nearest surface first. The color draw uses equality against that depth and does not change it. This keeps the local terrain as one layer when it blends over the orbital pass; rear triangles no longer add their own color to the same pixel. The opaque ground route still draws once. Cloud clipping and prop testing keep the resolved mesh depth. The mean-radius analytic globe and relief mesh still have different geometry, so there is no general claim of congruent silhouettes. The debug overlay distinguishes submitted draw calls and triangles (including prepass work) from unique terrain rings.
+
+## Graphics-context lifecycle
+
+A WebGL context-loss event cancels flight, cinematic, navigation and idle updates and blocks further drawing. The interface preserves the last simulated position, marks the frame as lost, and offers a reload to allocate a fresh context. The app does not attempt to reuse invalidated GPU resources or resume the interrupted flight automatically.

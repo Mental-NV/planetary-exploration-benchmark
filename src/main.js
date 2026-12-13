@@ -16,6 +16,20 @@ const seedInput=document.querySelector('#seed'), telemetry=document.querySelecto
 try {
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is required.');
+ let contextLost=false,idleFrame=0;
+ let haltUpdates=()=>{};
+ canvas.addEventListener('webglcontextlost',()=>{
+  // The lost context no longer owns valid resources. Keep the last flight
+  // state, stop advancing it, and reload to initialize a fresh context.
+  contextLost=true;
+  cancelAnimationFrame(idleFrame);haltUpdates();
+  document.documentElement.dataset.rendered='lost';
+  for(const control of document.querySelectorAll('aside input, aside select, aside button'))control.disabled=true;
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Reload demo';
+  retry.addEventListener('click',()=>location.reload(),{once:true});
+  status.replaceChildren('Graphics context lost. ',retry);
+ });
+
  const gpu=makeGpuTimer(gl);
  const fetchShader=name=>fetch(new URL('./'+name+'.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Missing shader: '+name);return r.text();});
  const [orbitSource,groundSource,noiseSource,cloudSource,materialSource,airSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material','atmosphere'].map(fetchShader));
@@ -62,6 +76,7 @@ try {
   props.setSite(landing,seed,ground.heightAt);
  };
  const render=()=>{
+  if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
   if(!paused){seconds+=dt;heightBias*=Math.exp(-dt*1.6);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
@@ -154,6 +169,7 @@ try {
  };
  const stop=()=>{job++;flight=null;flightButton.textContent=lastDirection!==null?'Resume flight':settled?'Return to orbit':'Descend';};
  function startFlight(){
+  if(contextLost||gl.isContextLost())return;
   if(tour){endTour();return;}
   if(flight){stop();return;}
   const launch=lastDirection??!settled;
@@ -168,7 +184,7 @@ try {
   keys.clear();
   flight={launch,t:0};lastDirection=launch;flightButton.textContent='Pause flight';
   function tick(now){
-   if(id!==job)return;
+   if(contextLost||gl.isContextLost()||id!==job)return;
    const t=clamp((now-start)/duration,0,1);
    flight.t=t;
    const shift=ease(0,.35,t);
@@ -204,6 +220,7 @@ try {
   return {phase:tour.phase,alt,hasSea:shot.hasSea};
  }
  function startTour(){
+  if(contextLost||gl.isContextLost())return;
   if(tour){endTour();return;}
   if(flight)stop();
   keys.clear();settled=false;
@@ -270,7 +287,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={sample(a){
+  window.planetProbe={redraw:render,sample(a){
    stop();globe=null;
    if(!landing)setLanding();
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
@@ -400,6 +417,7 @@ try {
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{drag=null;});
  canvas.addEventListener('wheel',e=>{e.preventDefault();if(isLocal()){nav.speedScale=clamp(nav.speedScale*Math.exp(-e.deltaY*.0015),.2,6);return;}if(landing||flight)return;alt=clamp(alt*Math.exp(e.deltaY*.0015),400_000,ORBIT_ALTITUDE);render();},{passive:false});
  function reset(){
+  if(contextLost||gl.isContextLost())return;
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
   lastDirection=null;landing=null;globe=null;targetPoint=null;previousCamera=null;speed=0;heightBias=0;lastSwap=null;ground.cancel();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
@@ -431,7 +449,7 @@ try {
  }
  function navTick(now){
   navFrame=0;
-  if(!isLocal()||(!keys.size&&Math.hypot(nav.vx,nav.vy)<.04))return;
+  if(contextLost||gl.isContextLost()||!isLocal()||(!keys.size&&Math.hypot(nav.vx,nav.vy)<.04))return;
   const dt=clamp((now-lastNav)/1000,0,.05);
   lastNav=now;
   alt=move(nav,keys,dt,alt,!!globe);
@@ -450,7 +468,7 @@ try {
   navFrame=requestAnimationFrame(navTick);
  }
  window.addEventListener('keydown',e=>{
-  if(e.target instanceof HTMLInputElement)return;
+  if(contextLost||e.target instanceof HTMLInputElement)return;
   const key=e.key.toLowerCase();
   if(key==='r'){reset();return;}
   if(key==='c'){startTour();return;}
@@ -472,11 +490,16 @@ try {
  });
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
  window.addEventListener('blur',()=>keys.clear());
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.textContent='Graphics context lost. Reload to restart.';});
+ haltUpdates=()=>{
+  job++;lastDirection=null;flight=null;tour=null;
+  cancelAnimationFrame(tourFrame);cancelAnimationFrame(navFrame);keys.clear();ground.cancel();
+ };
+
  render();
  function idle(now){
+  if(contextLost||gl.isContextLost())return;
   if(!paused&&!flight&&!tour&&!navFrame&&now-lastRender>15)render();
-  requestAnimationFrame(idle);
+  idleFrame=requestAnimationFrame(idle);
  }
- requestAnimationFrame(idle);
-} catch(error){status.textContent=error.message;document.documentElement.dataset.rendered='error';console.error(error);}
+ if(!contextLost)idleFrame=requestAnimationFrame(idle);
+} catch(error){if(document.documentElement.dataset.rendered!=='lost'){status.textContent=error.message;document.documentElement.dataset.rendered='error';console.error(error);}}
