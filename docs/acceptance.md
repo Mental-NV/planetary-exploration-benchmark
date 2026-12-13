@@ -6,7 +6,7 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 |---|---|---|
 | Offline local launch and static source | Verified | Node static server; no runtime npm packages or external requests. |
 | Seed and regeneration | Verified | Node determinism checks and browser controls smoke. |
-| Continuous 50,000 km → 2 m → 50,000 km | Functional, visual review open | Actual real-time browser controls passed; seven waypoint images per run. A depth prepass removes the captured duplicate band at tested transition poses. Motion smoothness and remaining material transitions still need verification. |
+| Continuous 50,000 km → 2 m → 50,000 km | Functional, visual review open | Actual real-time browser controls passed; seven waypoint images per run. A depth prepass removes the captured duplicate band at tested transition poses. The callback log measures coverage through the terrain blend, including gaps that cross its boundaries. Motion smoothness and remaining material transitions still need verification. |
 | Terrain consistency, dynamic LOD, no cracks/jitter | Partial | Shared deterministic continental elevation, local stitched curved rings, tested edge and collision math. Low-flight terrain rebases asynchronously around the camera; a paused probe preserves world position across a swap. A normal-input moving swap, 2 m landing and lift-off pass against the rendered mesh. No full adaptive quadtree or visual sign-off for moving transitions. |
 | Convincing outer space | Partial | Starfield, galactic haze, lit planet and analytic moon; composition, exposure adaptation and glare need refinement. |
 | Physical atmosphere, dynamic sun and time | Partial | Both passes integrate fitted Rayleigh and forward aerosol scattering and extinction. No ozone, refraction or multiple scattering; no complete visual sign-off. |
@@ -24,7 +24,9 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 
 ## Viewpoint evidence coverage
 
-Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, atmospheric descent, regional, approach, ground and ocean are represented. Early clear/storm above/inside/below screenshots exist, but need visual refinement. Forest, desert and coastline have diagnostic views. Mountain, sunrise and sunset captures are available but not yet part of a final visual sign-off. See the first [orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) captures.
+The [14-view gallery and review](viewpoint-review.md) records all requested viewpoints on one seed and build, including separate deep-space and orbital compositions. These are fixed browser poses, not frames from a continuous flight. All rendered and were visually reviewed; clouds, terrain detail and lighting still have visible quality gaps.
+
+The [early orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) shots are historical diagnostics.
 
 [Surface and tour preview](preview-biomes-tour.jpg): diagnostic browser captures of three selectable biomes and the offshore cinematic phase.
 
@@ -38,6 +40,6 @@ Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, 
 
 [River valley preview](preview-river.jpg): seeded lake and tributary from the regional pass and the near-ground mesh.
 
-[Atmosphere before/after](preview-atmosphere.jpg) and [diagnostic uncut-flight frames](preview-atmosphere-flight.jpg): the current Clear flight returned to orbit, but the sparse software recording prevent visual sign-off; that historical clip also revealed a doubled horizon, since fixed at the tested poses.
+[Atmosphere before/after](preview-atmosphere.jpg) and [diagnostic uncut-flight frames](preview-atmosphere-flight.jpg): the current Clear flight returned to orbit, but the sparse software recording prevents visual sign-off; that historical clip also revealed a doubled horizon, since fixed at the tested poses.
 
 [Terrain handoff before and after](preview-handoff.jpg): the same descent cameras at 13, 10 and 8 km.

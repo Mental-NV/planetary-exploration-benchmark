@@ -1,6 +1,7 @@
 import chromium from '@sparticuz/chromium';
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {blendCoverage} from './blend-coverage.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const statsOnly=process.env.PLANET_STATS_ONLY==='1';
@@ -100,6 +101,7 @@ try {
  const result={revision,mode:statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels.length/3,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
+  blendCoverage:{descent:blendCoverage(samples,'descent'),ascent:blendCoverage(samples,'ascent')},
   // rAF callback cadence is not browser presentation or GPU timing.
   metric:'requestAnimationFrame callback cadence'};
  assert.deepEqual(errors,[]);

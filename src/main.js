@@ -1,5 +1,5 @@
 import {basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
-import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
+import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
 import {makePropsRenderer} from './props-renderer.js';
@@ -69,7 +69,7 @@ try {
  const currentSun=()=>sunAtHour(solarHours);
  const isLocal=()=>landing && settled && !flight && !tour;
  const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
- let viewIsolation=null; // Only set by the ?qa pose isolation probe.
+ let viewIsolation=null,scenicOrbitPitch=null; // Only set by ?qa probes.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;ground.prepare(landing,seed);
@@ -90,7 +90,7 @@ try {
   const exposure=Number(tuning.exposure.value),sceneExposure=activeCloud?1:exposure;
   const position=fromGeo(lat,lon);
   const logAlt=Math.log10(alt);
-  const pitch=landing ? .07+.14*ease(1.1,3.8,logAlt)+1.36*ease(4.3,6.1,logAlt) : Math.PI/2;
+  const pitch=landing ? .07+.14*ease(1.1,3.8,logAlt)+1.36*ease(4.3,6.1,logAlt) : (scenicOrbitPitch??Math.PI/2);
   let r=unit(cross(scale(position,-1),[0,1,0]));
   const north=unit(cross(position,r));
   let f=unit(add(scale(north,Math.cos(pitch)),scale(position,-Math.sin(pitch))));
@@ -287,7 +287,31 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={redraw:render,sample(a){
+  window.planetProbe={redraw:render,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon'}){
+   if(tour)endTour();
+   stop();lastDirection=null;paused=true;seconds=35;globe=null;
+   const start=fromGeo(.31,.53),noon=sunAtHour(12);
+   const orbital=site==='space';
+   const choose=site==='mountain'?findMountainVista(start,noon,seed)?.direction:
+    site==='sea'||site==='land'?landingPoint(start,seed,site):orbital?start:findDestination(start,noon,seed,site)?.direction;
+   if(!choose)throw Error('Missing gallery site '+site);
+   if(orbital){landing=null;settled=false;nav=makeNavigation();}
+   else {setLanding(choose);settled=true;}
+   [lat,lon]=toGeo(choose);alt=altitude;
+   nav.grounded=!orbital&&altitude===2;nav.pitch=pitch;nav.yaw=yaw;
+   const hours=solarViewHours(choose);
+   solarHours=light==='night'?(hours.noon+12)%24:light==='morning'?(hours.noon+20)%24:hours[light];
+   if(!Number.isFinite(solarHours))throw Error('Unavailable gallery light '+light);
+   if(!orbital&&(light==='dawn'||light==='dusk')){
+    const sunlight=currentSun();
+    nav.yaw=Math.atan2(dot(sunlight,landing.east),dot(sunlight,landing.north));
+   }
+   if(orbital)scenicOrbitPitch=pitch;
+   try{stop();render();}finally{scenicOrbitPitch=null;}
+   return {site,lat,lon,alt,solarHours,sunElevation:Math.asin(clamp(dot(choose,currentSun()),-1,1))*180/Math.PI,
+    pitch,yaw:orbital?null:nav.yaw,worldAltitude:(Math.hypot(...previousCamera)-1)*RADIUS,seconds,
+    terrain:telemetry.textContent,camera:[...previousCamera]};
+  }, sample(a){
    stop();globe=null;
    if(!landing)setLanding();
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
