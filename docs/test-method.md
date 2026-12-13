@@ -85,3 +85,7 @@ For the residual descent arc, run `tooling/limb-smoke.mjs`: it keeps the camera 
 ## Responsive console
 
 Run `tooling/console-smoke.mjs` in the browser tools package. It uses the normal application entry point at 960×650, 375×667, 320×400 and 667×320. It checks sequential keyboard focus, touch taps for non-desktop viewports, collapsing and reopening, scrolling to the controls reference, switching to Low and observing its drawing-buffer width, hiding/restoring the HUD and console focus recovery on desktop. All four passed in Linux headless Chromium; they do not establish device or browser compatibility.
+
+## Terrain texture and clearance
+
+`tooling/terrain-detail-smoke.mjs` sets fixed forest, desert, highland-slope, ocean and regional cameras, then uses the live slider input path to switch texture strength between zero and one. Land images change without changing the saved camera, navigation or collision state. Both landings remain 2 m above the mesh; the region above the terrain blend and the fixed ocean control render identically. Compare with the previous source using `PLANET_DETAIL_BASELINE=1`. The prior, full and off images come from software-rendered Chromium at the same camera. Unit checks cover negative coordinates and crossing integer blocks. The separate moving-terrain test checks pose and actual mesh clearance through a streaming rebase; this is not frame-by-frame proof of texture or geometry continuity.

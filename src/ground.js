@@ -1,3 +1,4 @@
+import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
 import {makeRing,ringIndex,RING_STRIDE} from './landing.js';
  // Interpolate the same two triangles sent to the mesh, not a more
@@ -58,7 +59,7 @@ void main(){
 `;
 export function makeGroundRenderer(gl,makeProgram,frag){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
  function dispose(list){
@@ -107,7 +108,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   };
   schedule(next);return true;
  }
- function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale,shadow}){
+ function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
@@ -116,6 +117,9 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));
   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
   gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
+  const surface=detailOrigin(worldCamera);
+  gl.uniform3iv(u.detailBlock,surface.block);gl.uniform3fv(u.detailOffset,surface.offset);
+  gl.uniform1f(u.terrainDetail,terrainDetail);
   gl.uniform1f(u.shadowSpan,shadow?.span??0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,shadow?.depth??null);gl.uniform1i(u.shadowDepth,2);
   if(shadow){

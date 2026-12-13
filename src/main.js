@@ -67,7 +67,7 @@ try {
  let nav=makeNavigation(),settled=false,navFrame=0,lastNav=0,tour=null,tourFrame=0,globe=null;
  let seconds=0,solarHours=12,lastRender=performance.now(),paused=false,targetPoint=null,orbitView=null;
  const solar=document.querySelector('#solar'),solarRate=document.querySelector('#solar-rate'),weather=document.querySelector('#weather'),quality=document.querySelector('#quality');
- const tuning=Object.fromEntries(['cloud-density','wind','waves','fov','exposure','vegetation-density'].map(key=>[key,document.getElementById(key)]));
+ const tuning=Object.fromEntries(['cloud-density','wind','waves','fov','exposure','terrain-detail','vegetation-density'].map(key=>[key,document.getElementById(key)]));
  const diagnostics=document.querySelector('#diagnostics'),perfOutput=document.querySelector('#perf'),flightData=document.querySelector('#flight-data');
  let previousCamera=null,speed=0,heightBias=0;
  const qa=new URLSearchParams(location.search).has('qa');
@@ -138,7 +138,7 @@ try {
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
-  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow});
+  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),exposure:sceneExposure,wind,preset:quality.value});
   if(activeCloud)clouds.end({w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});

@@ -6,7 +6,9 @@ in vec2 coords;
 in float reliefM,waterline;
 out vec4 outColor;
 uniform vec3 sunLocal;
-uniform float height,opacity,seconds,exposure,waveScale;
+uniform float height,opacity,seconds,exposure,waveScale,terrainDetail;
+uniform vec3 detailOffset;
+uniform ivec3 detailBlock;
 uniform uint seed;
 uniform bool depthOnly;
 uniform int cloudSteps;
@@ -40,35 +42,56 @@ float noise(vec2 p){
  ivec2 i=ivec2(floor(p));vec2 t=fract(p);t=t*t*(3.-2.*t);
  return mix(mix(hash(i),hash(i+ivec2(1,0)),t.x),mix(hash(i+ivec2(0,1)),hash(i+ivec2(1,1)),t.x),t.y);
 }
+// The integer block survives a landing-frame rebase. Only bounded floats
+// are used for interpolation, keeping sub-meter detail away from planet-scale
+// rounding. All layer cell sizes divide the 8192 m block exactly.
+float terrainNoise(vec3 meters,float cell,uint salt){
+ vec3 p=meters/cell;
+ ivec3 i=ivec3(floor(p))+detailBlock*int(8192./cell);
+ vec3 t=fract(p);t=t*t*(3.-2.*t);
+ uint s=seed^salt;
+ return mix(mix(mix(hash(i,s),hash(i+ivec3(1,0,0),s),t.x),
+ mix(hash(i+ivec3(0,1,0),s),hash(i+ivec3(1,1,0),s),t.x),t.y),
+ mix(mix(hash(i+ivec3(0,0,1),s),hash(i+ivec3(1,0,1),s),t.x),
+ mix(hash(i+ivec3(0,1,1),s),hash(i+ivec3(1,1,1),s),t.x),t.y),t.z);
+}
+float terrainBand(vec3 meters,float pixel,float cell,uint salt){
+ float gain=1.-smoothstep(.2,.8,pixel/cell);
+ if(gain<=0.)return .5;
+ return mix(.5,terrainNoise(meters,cell,salt),gain);
+}
 void main(){
  if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));
- // Suppress sub-pixel procedural grain instead of letting it shimmer
- // through the regional-to-ground transition.
- float pixel=max(length(dFdx(coords)),length(dFdy(coords)));
- float moisture=noise(coords/7100.)*.36+noise(coords/961.)*.40;
- moisture+=mix(.5,noise(coords/124.),1.-smoothstep(27.,61.,pixel))*.24;
- float mineral=mix(.5,noise(coords/2.5),1.-smoothstep(.6,2.,pixel))*.72
-              +mix(.5,noise(coords/29.),1.-smoothstep(7.,22.,pixel))*.28;
- float onlyNear=1.-smoothstep(.016,.09,pixel);
- float dirt=smoothstep(.31,.66,moisture+.14*n.z);
- vec3 rock=mix(vec3(.10,.066,.036),vec3(.29,.215,.126),mineral);
- vec3 moss=mix(vec3(.038,.088,.021),vec3(.151,.225,.064),mineral);
- vec3 worldFragment=worldCamera+tangentToWorld*cameraRelative/6371000.;
+ vec3 relativeWorld=tangentToWorld*cameraRelative;
+ // Use the world-space pixel footprint (including foreshortening) to fade
+ // each band before it becomes subpixel. Texture settings never move mesh.
+ float pixel=max(length(dFdx(relativeWorld)),length(dFdy(relativeWorld)));
+ float wavePixel=max(length(dFdx(coords)),length(dFdy(coords)));
+ vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
  vec3 base=landAlbedo(wNormal,reliefM);
  float detail=1.-smoothstep(1000.,13000.,height);
- // The local texture adds relief and color variation without overriding
- // the broad material of the biome (notably snow, sand, and dry rock).
- float lush=smoothstep(.86,1.24,base.g/max(.001,base.r));
- vec3 textureHue=mix(rock,moss,lush);
- vec3 ground=base*(.79+.42*mineral+.13*dirt*lush);
- ground=mix(ground,textureHue,detail*lush*.25);
- float ravine=highland*smoothstep(.03,.30,1.-dot(n,normalize(vec3(wNormal*tangentToWorld))));
- ground=mix(ground,mix(vec3(.145,.108,.085),vec3(.30,.248,.199),mineral),ravine*.72);
- ground*=mix(1.,.72+noise(coords/.07)*.55,onlyNear);
+ float textures=terrainDetail*detail;
+ vec3 ground=base;
+ if(textures>0.&&waterline> -1.5){
+  vec3 meters=detailOffset+relativeWorld;
+  float patches=terrainBand(meters,pixel,512.,66u);
+  float ribs=terrainBand(meters,pixel,32.,147u);
+  float grains=terrainBand(meters,pixel,4.,315u);
+  float speck=terrainBand(meters,pixel,.25,256u);
+  float mineral=.31*patches+.27*ribs+.26*grains+.16*speck;
+  float lush=smoothstep(.86,1.24,base.g/max(.001,base.r));
+  // Hollowed soil in low bands and sparse warm stone in the fine bands.
+  vec3 soil=mix(vec3(.79,.74,.66),vec3(.78,.93,.69),lush);
+  vec3 stone=mix(vec3(1.34,1.24,1.08),vec3(1.28,1.19,.98),lush);
+  vec3 surface=base*mix(soil,stone,smoothstep(.25,.74,mineral));
+  float ravine=highland*smoothstep(.03,.30,1.-dot(n,normalize(vec3(wNormal*tangentToWorld))));
+  surface=mix(surface,mix(vec3(.145,.108,.085),vec3(.30,.248,.199),mineral),ravine*.72);
+  ground=mix(base,surface,textures);
+ }
  float daylight=worldDay(wNormal,sun);
  float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
@@ -80,9 +103,9 @@ void main(){
  float phase0=dot(coords,k0)+seconds*2.35;
  float phase1=dot(coords,k1)-seconds*3.8;
  float phase2=dot(coords,k2)+seconds*5.25;
- vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,pixel))
-           +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,pixel))
-           +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,pixel));
+ vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,wavePixel))
+           +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,wavePixel))
+           +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,wavePixel));
  vec3 waterN=normalize(n-vec3(slope*waveScale*mix(1.,.55,freshwater),0.));
  vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
