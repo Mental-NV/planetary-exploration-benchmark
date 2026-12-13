@@ -1,5 +1,7 @@
-import {clamp,lerp,ORBIT_ALTITUDE,unit,add,scale,dot} from './world.js';
-import {localDirection,relief} from './landing.js';
+import {clamp,lerp,ORBIT_ALTITUDE,RADIUS,unit,add,scale,dot,cross} from './world.js';
+import {localDirection,relief,landingFrame,landingPoint} from './landing.js';
+import {findDestination,findMountainVista} from './destinations.js';
+import {BIOMES} from './biomes.js';
 
 const ease=t=>t*t*(3-2*t);
 export const TOUR_DURATION=104;
@@ -69,4 +71,95 @@ export function localSurveyElapsed(t,transect){
 export function tourDirection(initial,target,t){
  const f=ease(clamp(t/24,0,1))*(1-ease(clamp((t-95)/9,0,1)));
  return unit(add(scale(initial,1-f),scale(target,f)));
+}
+
+// A second route adds deliberately framed views while keeping the legacy
+// coastal transect as a reference. Region changes happen in analytic-only
+// space: the camera follows the same path on either side of a frame change.
+export const CINEMATIC_DURATION=116;
+const MOON=[-45,-8,-39]; // Same world-space position as orbit.glsl.
+const smooth=t=>t*t*t*(t*(6*t-15)+10);
+const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const hourNear=(a,b)=>a+angleDelta(a*Math.PI/12,b*Math.PI/12)*12/Math.PI;
+function rotate(a,b,t){
+ const similarity=clamp(dot(a,b),-1,1);
+ if(similarity>.999999)return unit(add(scale(a,1-t),scale(b,t)));
+ const angle=Math.acos(similarity);
+ const tangent=similarity<-.999999999
+   ?unit(cross(a,Math.abs(a[1])<.9?[0,1,0]:[1,0,0]))
+   :unit(add(b,scale(a,-similarity)));
+ if(t===1)return b;
+ return unit(add(scale(a,Math.cos(angle*t)),scale(tangent,Math.sin(angle*t))));
+}
+const heading=(frame,d)=>Math.atan2(dot(d,frame.east),dot(d,frame.north));
+export function cinematicMoonDirection(){
+ const far=scale(unit(MOON),-1);
+ return unit(add(far,scale(unit(cross([0,1,0],far)),.31)));
+}
+function lunarLook(direction,alt){
+ const observer=scale(direction,1+alt/RADIUS);
+ const toPlanet=scale(direction,-1),toMoon=unit(add(MOON,scale(observer,-1)));
+ const aim=rotate(toPlanet,toMoon,.46),frame=landingFrame(direction);
+ return {yaw:Math.atan2(dot(aim,frame.east),dot(aim,frame.north)),pitch:Math.asin(clamp(-dot(aim,direction),-1,1))};
+}
+export function cinematicPlan(initial,seed){
+ const daylight=sunAtHour(12);
+ const mountain=findMountainVista(initial,daylight,seed)?.direction;
+ const forest=(findDestination(mountain??initial,daylight,seed,BIOMES.temperate)
+   ??findDestination(mountain??initial,daylight,seed,BIOMES.tropical))?.direction;
+ const coast=findDestination(forest??initial,daylight,seed,BIOMES.coast)?.direction??landingPoint(initial,seed);
+ const sites={mountain:mountain??coast,forest:forest??coast,coast};
+ const tr=surveyTransect(landingFrame(coast),seed);
+ const [sx,sy]=tr.hasSea?tr.sea:[0,0];
+ const dawn=solarViewHours(sites.mountain,.035),woodLight=solarViewHours(sites.forest);
+ const sunset=tr.sunset,coastFrame=landingFrame(coast);
+ const sun=sunAtHour(sunset);
+ const coastYaw=heading(coastFrame,sun);
+ const dawnYaw=heading(landingFrame(sites.mountain),sunAtHour(dawn.dawn??dawn.noon-6));
+ const seaYaw=tr.hasSea?Math.atan2(sx,sy):coastYaw;
+ const wide=cinematicMoonDirection(),moonLook=lunarLook(wide,ORBIT_ALTITUDE);
+ // [seconds, radial direction, AGL metres, tangent metres e/n, yaw,
+ // pitch down, sun hour]. Local offsets are zero throughout region transfers.
+ const m=sites.mountain,f=sites.forest,c=sites.coast;
+ const knots=[
+  [0,initial,ORBIT_ALTITUDE,0,0,Math.PI,Math.PI/2,(dawn.dawn??dawn.noon-6)-4.5],
+  [9,rotate(initial,m,.16),8_000_000,0,0,Math.PI,1.42,(dawn.dawn??dawn.noon-6)-3.4],
+  [17,rotate(initial,m,.49),650_000,0,0,Math.PI,.51,(dawn.dawn??dawn.noon-6)-1.9],
+  [24,m,460_000,0,0,dawnYaw,.31,(dawn.dawn??dawn.noon-6)-.2],
+  [31,m,155_000,0,0,Math.PI,.48,dawn.noon-1.6],
+  [39,m,20_000,0,0,Math.PI,.23,dawn.noon-1],
+  [47,m,1350,-340,1350,Math.PI,.13,dawn.noon-.8],
+  [53,m,230,-18,105,Math.PI+.18,.08,dawn.noon-.6],
+  [59,m,190_000,0,0,Math.PI,.62,dawn.noon],
+  [65,f,190_000,0,0,Math.PI,.81,woodLight.noon],
+  [72,f,18,-18,230,Math.PI+.18,.14,woodLight.noon],
+  [77,f,145,38,-190,Math.PI+.32,.23,woodLight.noon+.4],
+  [82,f,180_000,0,0,Math.PI,.62,woodLight.noon+.8],
+  [87,c,180_000,0,0,seaYaw,.68,sunset-2.8],
+  [94,c,tr.hasSea?7:18,sx,sy,seaYaw,.11,sunset-1.4],
+  [101,c,2,0,0,coastYaw,.02,sunset],
+  [107,c,155_000,0,0,coastYaw,.45,sunset+.5],
+  [113,rotate(c,wide,.87),12_000_000,0,0,moonLook.yaw,moonLook.pitch,sunset+1],
+  [116,wide,ORBIT_ALTITUDE,0,0,moonLook.yaw,moonLook.pitch,solarViewHours(wide).noon],
+ ];
+ const scenes=[
+  [0,'Planetrise',4],[9,'Orbital horizon',18],[21,'Orbital sunrise',24],[27,'Continental approach',32],
+  [35,'Upper atmosphere',39],[41,'Cloud passage',45],[48,mountain?'Mountain glide':'Coastal ridges',53],
+  [66,forest?'Forested valley':'Lowland survey',72],[88,tr.hasSea?'Low over the sea':'Coastal survey',94],
+  [96,'Ground sunset',101],[102,'Ascent',106],[114,'Planet and moon',116],
+ ];
+ return {knots,scenes,sites,hasSea:tr.hasSea,hasMountain:!!mountain,hasForest:!!forest};
+}
+export function cinematicElapsed(t,plan){
+ t=clamp(t,0,CINEMATIC_DURATION);
+ const n=plan.knots.findIndex((k,i)=>i>0&&t<=k[0]),a=plan.knots[n-1],b=plan.knots[n];
+ const s=smooth((t-a[0])/(b[0]-a[0]));
+ const direction=rotate(a[1],b[1],s),alt=Math.exp(lerp(Math.log(a[2]),Math.log(b[2]),s));
+ const weatherKnots=[[0,0],[24,0],[35,.12],[40,.38],[46,.51],[49,.06],[52,0],[116,0]];
+ const j=weatherKnots.findIndex((k,i)=>i>0&&t<=k[0]),w0=weatherKnots[j-1],w1=weatherKnots[j];
+ const weather=lerp(w0[1],w1[1],smooth((t-w0[0])/(w1[0]-w0[0])));
+ const phase=plan.scenes.reduce((p,k)=>t>=k[0]?k[1]:p,plan.scenes[0][1]);
+ return {direction,alt,x:lerp(a[3],b[3],s),y:lerp(a[4],b[4],s),yaw:a[5]+angleDelta(a[5],b[5])*s,
+   pitch:lerp(a[6],b[6],s),roll:Math.PI*.5*smooth(clamp((t-110)/6,0,1)),weather,sunHours:lerp(a[7],hourNear(a[7],b[7]),s),phase,
+   region:t<62?'mountain':t<84.5?'forest':'coast',hasSea:plan.hasSea};
 }

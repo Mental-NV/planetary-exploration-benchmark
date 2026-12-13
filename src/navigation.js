@@ -32,7 +32,7 @@ export function move(nav,controls,dt,alt,wide=false){
 export function cameraLook(frame,yaw,pitch,roll=0){
  const tangent=add(scale(frame.east,Math.sin(yaw)),scale(frame.north,Math.cos(yaw)));
  const forward=unit(add(scale(tangent,Math.cos(pitch)),scale(frame.d,-Math.sin(pitch))));
- const right=unit(cross(forward,frame.d));
+ const right=unit(cross(tangent,frame.d));
  const up=unit(cross(right,forward));
  return {forward,right:add(scale(right,Math.cos(roll)),scale(up,Math.sin(roll))),up:add(scale(up,Math.cos(roll)),scale(right,-Math.sin(roll)))};
 }
@@ -61,6 +61,18 @@ export function sphericalStep(frame,x,y,alt){
 export function rebaseHeading(from,to,yaw){
  const direction=add(scale(from.east,Math.sin(yaw)),scale(from.north,Math.cos(yaw)));
  return Math.atan2(dot(direction,to.east),dot(direction,to.north));
+}
+
+// Recover all three angles relative to the replacement tangent frame.
+// Heading projection alone preserves neither the old world pitch nor roll.
+export function rebaseView(from,to,{yaw,pitch,roll}){
+ const old=cameraLook(from,yaw,pitch,roll);
+ const east=dot(old.forward,to.east),north=dot(old.forward,to.north);
+ const horizontal=Math.hypot(east,north);
+ const nextYaw=horizontal>1e-12?Math.atan2(east,north):rebaseHeading(from,to,yaw);
+ const nextPitch=Math.atan2(-dot(old.forward,to.d),horizontal);
+ const base=cameraLook(to,nextYaw,nextPitch);
+ return {yaw:nextYaw,pitch:nextPitch,roll:Math.atan2(dot(old.right,base.up),dot(old.right,base.right))};
 }
 
 export function worldToSite(frame,centerHeight,world){

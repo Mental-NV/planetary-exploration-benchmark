@@ -11,6 +11,12 @@ try {
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('p');
+ // CPU-rendered cloud frames can starve the input loop; the collision
+ // regression does not depend on cloud rendering or framebuffer density.
+ await page.evaluate(()=>{
+  document.querySelector('#quality').value='low';
+  document.querySelector('#weather').value='0';
+ });
  const reset=await page.evaluate(()=>window.planetProbe.shiftTo(8250,190,115));
  await page.waitForFunction(()=>Math.abs(window.planetProbe.nav().x)<20);
  const done=await page.evaluate(()=>({camera:window.planetProbe.camera(),data:window.planetProbe.nav()}));

@@ -28,11 +28,13 @@ Continental height gates a seeded highland relief band. Anisotropic noise and fi
 
 ## Camera and tour
 
-Coordinate arithmetic uses meters on the CPU and normalized radius only in the orbital pass. The 50-second round trip uses an eased interpolation in log-altitude space. Local movement uses the rendered mesh triangle for eye clearance. At a terrain swap, the old world eye position determines a temporary height correction; it eases out during approach, cannot put the eye below its 2 m floor, and clears on touchdown. Above 23 km, the manual camera advances on a sphere carrying its tangent heading, then rebuilds a local landing frame when returning below 18 km. The cinematic tour uses a separate 104-second deterministic keyframe track with a seeded nearby coastal transect. It interpolates altitude and look direction inside the same renderer; Esc returns control. Its own check exercises actual tour buttons and selected fixed-time views separately.
+Coordinate arithmetic uses meters on the CPU and normalized radius only in the orbital pass. The 50-second round trip uses an eased interpolation in log-altitude space. Local movement uses the rendered mesh triangle for eye clearance. At a terrain swap, the old world eye position determines a temporary height correction; it eases out during approach, cannot put the eye below its 2 m floor, and clears on touchdown. The swap also decomposes the old world view into yaw, pitch and roll in the replacement tangent frame. The first draw keeps the view basis instead of inheriting a different radial up; this does not remove all mesh or lighting changes. Above 23 km, the manual camera advances on a sphere carrying its tangent heading, then rebuilds a local landing frame when returning below 18 km.
 
 ## Quality and instrumentation
 
 The presets adjust framebuffer density with bounded dimensions and vary cloud/atmosphere sample counts. The overlay displays render-call cadence and draw submissions. It labels separately sampled GPU elapsed time if non-disjoint WebGL timer queries are supported. Neither represents browser-presented FPS. See [the verification method](test-method.md) and [acceptance tracker](acceptance.md) for what has actually been checked.
+
+The cinematic controller uses a separate 116-second timeline over the same renderer. It interpolates globe directions, altitude in log space, local metre-scale tracks and short-path headings. The mountain, forest and coastal reference frames change only during high-altitude transfers where the analytic planet is the only terrain pass. The route animates solar time and cloud cover without changing the user settings. On interruption it keeps the world-space camera pose and releases to local or orbital control; lighting/weather resume the user controls. The original single-coast trajectory remains a reference fixture.
 
 ## Terrain handoff
 

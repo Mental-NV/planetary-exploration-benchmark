@@ -38,3 +38,30 @@ test('solar horizon controls solve elevation and distinguish rising from setting
  }
  assert.equal(solarViewHours([0,1,0]).dawn,null);
 });
+
+test('expanded route visits three seeded sites and swaps only in analytic space',async()=>{
+ const {cinematicPlan,cinematicElapsed,CINEMATIC_DURATION}=await import('../src/tour.js');
+ const p=cinematicPlan(fromGeo(.31,.53),seedFromText('Aster'));
+ assert.equal(p.scenes.length,12);
+ assert.ok(p.hasSea&&p.hasMountain&&p.hasForest);
+ assert.equal(CINEMATIC_DURATION,116);
+ for(const sec of [62,84.5]){
+  const a=cinematicElapsed(sec-1e-4,p),b=cinematicElapsed(sec+1e-4,p);
+  assert.notEqual(a.region,b.region);
+  assert.ok(a.alt>16000&&b.alt>16000);
+  assert.equal(a.x,0);assert.equal(a.y,0);
+  assert.ok(dot(a.direction,b.direction)>.99999999);
+ }
+ const cloud=cinematicElapsed(45,p),end=cinematicElapsed(116,p);
+ assert.ok(cloud.weather>.38);
+ assert.ok(Math.abs(end.alt-ORBIT_ALTITUDE)<1e-4);
+ assert.ok(Math.abs(cinematicElapsed(101,p).alt-2)<1e-9);
+ const sample=(t)=>cinematicElapsed(t,p);
+ for(const [t] of p.knots.slice(1,-1)){
+  const a=sample(t-.0001),b=sample(t+.0001);
+  assert.ok(dot(a.direction,b.direction)>.99999999);
+  assert.ok(Math.abs(a.alt-b.alt)<.05);
+  assert.ok(Math.abs(Math.cos(a.yaw)-Math.cos(b.yaw))<1e-7);
+  assert.ok(Math.abs(Math.sin(a.sunHours*Math.PI/12)-Math.sin(b.sunHours*Math.PI/12))<1e-7);
+ }
+});

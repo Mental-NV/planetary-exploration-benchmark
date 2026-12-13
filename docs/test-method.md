@@ -89,3 +89,29 @@ Run `tooling/console-smoke.mjs` in the browser tools package. It uses the normal
 ## Terrain texture and clearance
 
 `tooling/terrain-detail-smoke.mjs` sets fixed forest, desert, highland-slope, ocean and regional cameras, then uses the live slider input path to switch texture strength between zero and one. Land images change without changing the saved camera, navigation or collision state. Both landings remain 2 m above the mesh; the region above the terrain blend and the fixed ocean control render identically. Compare with the previous source using `PLANET_DETAIL_BASELINE=1`. The prior, full and off images come from software-rendered Chromium at the same camera. Unit checks cover negative coordinates and crossing integer blocks. The separate moving-terrain test checks pose and actual mesh clearance through a streaming rebase; this is not frame-by-frame proof of texture or geometry continuity.
+
+## Terrain swap viewing orientation
+
+`tooling/rebase-view-smoke.mjs` records the last old and first new rendered view after a paused terrain swap at 115 m and an 8.25 km horizontal displacement. It projects three unchanged directions onto both view bases, normalized to 1080 drawing-buffer rows. This isolates camera orientation rather than comparing images of different mesh samples. The test uses an along-track camera, a cross-track camera and a rolled pose. With the previous yaw-only remap, the largest projected changes were 1.82, 0.63 and 1.76 px respectively, with no change in eye position. The full yaw/pitch/roll remap brings all nine projected changes below 0.00001 px. This is projection math on actual view states, not 1080p rendering or a claim that the transition is visually smooth. A separate motion test exercises normal input, 2 m landing, lift-off and cancellation after a moving terrain swap.
+
+## Foreground Chrome hardware trace
+
+Run this separately from the functional recording. Install the two browser-test packages in a temporary directory, copy `tooling/continuous-flight.mjs` and `tooling/blend-coverage.mjs` there, and start the same commit with `npm start`. On Apple Silicon with installed desktop Chrome:
+
+```sh
+PLANET_CHROMIUM="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+PLANET_TRACE=1 PLANET_VIEWPORT_WIDTH=1920 PLANET_VIEWPORT_HEIGHT=1080 \
+PLANET_DPR=1 PLANET_QUALITY=high PLANET_WEATHER=.38 \
+PLANET_REVISION="<served commit SHA>" node continuous-flight.mjs
+```
+
+With a native Chrome path and no `PLANET_HEADLESS=1`, the trace run uses a visible browser. Keep its window foreground and avoid resize, screenshots, DevTools docking, or other work during the flight. The trace harness warms up before capture and disables compositor video and forced WebGL readbacks. It still checks navigation and context health. The output includes the actual drawing buffer, viewport, DPR, renderer, revision label, weather, and altitude-tagged callback samples. At 1920×1080 CSS/DPR 1, the preset math gives 1228×691 Low, 1593×896 Medium, and 1920×1080 High. Use the actual buffer in any reported result.
+
+Load `chrome-flight-trace.json` in the Chrome DevTools Performance panel. The Timings track marks the first sampled entry and exit of the 16–4.2 km terrain blend for each direction. Inspect the Frames track within each pair of marks as well as over the whole flight. Record normal, partial and dropped frames and long presentation gaps where the trace supports them. Do not count raw PipelineReporter events as unique frames: Chromium can emit more than one report for the same sequence. If the track or presentation feedback is absent, mark those metrics unverified rather than treating callback cadence as presented FPS. Record ordinary-speed visual evidence separately including the low-flight patch swap. See [Chrome’s Frames track reference](https://developer.chrome.com/docs/devtools/performance/reference#frames).
+
+The capture path was exercised in headless SwiftShader at 409×256 actual buffer. It wrote all eight time marks, trace frame events and valid endpoints, without video/readback or errors. That run does not qualify Apple Silicon or native 1080p.
+
+
+## Cinematic camera route
+
+`tooling/tour-smoke.mjs` uses the Aster seed, headless SwiftShader, the Low preset and a 640 × 400 CSS viewport (409 × 256 render buffer). It captures the actual renderer at 12 times on the production route, including the cloud shell, mountain glide, forest segment, low over ocean, ground sunset and wide lunar frame. It checks clearance over the ocean and the forest biome, and checks eye and all three view axes after Esc at nine positions. With `PLANET_REAL_TOUR=1` it also starts from the actual button, observes the low ocean phase and waits for the full wall-clock tour to return to orbit. Still previews at the scripted poses are not evidence of live cadence or motion smoothness.

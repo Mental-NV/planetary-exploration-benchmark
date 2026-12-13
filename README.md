@@ -14,7 +14,7 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 
 - After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Walking and flight below 30 m stay in the local landing area. At higher clearance, low flight can stream terrain beyond the original landing area. Above 23 km you can fly around the globe; descend below 18 km to return to a new local area. Press **O** in global flight to switch to orbital controls.
 
-- The **Cinematic tour** button (or **C**) starts a 104-second scripted tour. Press **Esc** to stop and resume manual control.
+- The **Cinematic tour** button (or **C**) starts a 116-second real-time tour through orbital sunrise, mountains, forest and ocean. Press **Esc** to resume manual control, or **H** for an unobstructed view.
 
 ## Implementation and current limits
 
