@@ -18,8 +18,8 @@ try {
  if(!gl)throw Error('WebGL 2 is required.');
  const gpu=makeGpuTimer(gl);
  const fetchShader=name=>fetch(new URL('./'+name+'.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Missing shader: '+name);return r.text();});
- const [orbitSource,groundSource,noiseSource,cloudSource,materialSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material'].map(fetchShader));
- const expand=source=>source.replace('#include <planet-noise>',noiseSource).replace('#include <cloud-volume>',cloudSource).replace('#include <planet-material>',materialSource);
+ const [orbitSource,groundSource,noiseSource,cloudSource,materialSource,airSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material','atmosphere'].map(fetchShader));
+ const expand=source=>source.replace('#include <planet-noise>',noiseSource).replace('#include <cloud-volume>',cloudSource).replace('#include <planet-material>',materialSource).replace('#include <atmosphere>',airSource);
  const fragment=expand(orbitSource);
  const shader=(type,source)=>{
   const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);

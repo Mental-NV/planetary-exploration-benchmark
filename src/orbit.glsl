@@ -65,10 +65,11 @@ vec3 moon(vec3 q){
  return albedo*max(.18,1.+crater)*(.01+1.4*max(0.,dot(q,sun)));
 }
 #include <cloud-volume>
+#include <atmosphere>
 void main(){
  vec2 uv=(gl_FragCoord.xy-.5*viewport)/viewport.y;
  vec3 d=normalize(forwardDir + (uv.x*rightDir+uv.y*upDir)*lens);
- vec3 c=sky(d);
+ vec3 c=sky(d)+vec3(21.,15.,9.)*smoothstep(.999984,.999991,dot(d,sun));
  const vec3 moonCenter=vec3(-45.,-8.,-39.);
  vec3 fromMoon=camera-moonCenter;
  vec2 lunar=hit(fromMoon,d,.2727);
@@ -118,39 +119,7 @@ void main(){
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
    c=albedo*(.035+1.1*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*sunlit;
  }
- vec2 a=hit(camera,d,1.0165);
- if(a.y>0.){
-   float t0=max(0.,a.x);
-   float t1=p.x>0.?p.x:a.y;
-   float haze=0.;vec3 scattering=vec3(0.);
-   float samples=float(max(1,airSteps));
-   for(int i=0;i<20;i++){
-     if(i>=airSteps)break;
-     vec3 q=camera+d*mix(t0,t1,(float(i)+.5)/samples);
-     float rho=exp(-max(0.,length(q)-1.)*790.);
-     float illumination=smoothstep(-.13,.14,dot(normalize(q),sun));
-     haze+=rho;
-     scattering+=rho*mix(vec3(.012,.035,.12),vec3(.11,.38,1.),illumination);
-   }
-   float ds=max(0.,t1-t0)/samples;
-   c=c*exp(-haze*ds*27.)+scattering*ds*19.;
- }
- // Blend the analytic sky as a function of atmospheric density, not
- // terrain LOD. In particular the 4.2–16 km geometry handoff must not
- // black out or suddenly brighten the sky.
- vec3 zenith=vec3(.055,.20,.49), horizon=vec3(.22,.40,.65);
- float vertical=dot(d,normalize(camera));
- float lift=max(0.,vertical);
- float solarElev=dot(sun,normalize(camera));
- float daylight=smoothstep(-.19,.12,solarElev);
- float dusk=(1.-smoothstep(.0,.31,abs(solarElev)))*smoothstep(-.2,.03,solarElev);
- vec3 lowSky=mix(c*.055,mix(horizon,zenith,smoothstep(0.,.75,lift)),daylight);
- lowSky+=vec3(.9,.22,.036)*dusk*exp(-abs(vertical)*7.)*(.25+.75*pow(max(0.,dot(d,sun)),5.));
- lowSky+=sky(d)*(.66*(1.-daylight))+vec3(.6,.32,.11)*pow(max(0.,dot(d,sun)),28.)*daylight;
- float altitude=max(0.,length(camera)-1.)*6371000.;
- float skyDensity=exp(-altitude/mix(14000.,34000.,exp(-abs(vertical)*8.)));
- float layer=p.x>0.?groundMix*groundMix*skyDensity:skyDensity;
- c=mix(c,lowSky,layer);
+ c=atmosphericLight(c,camera,d,p.x,sun,airSteps);
  c*=max(.001,exposure);
  outColor=vec4(pow(clamp(c/(1.+c),0.,1.),vec3(1./2.2)),1.);
 }

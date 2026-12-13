@@ -29,6 +29,7 @@ float foliageShadow(vec3 p){
 }
 #include <planet-noise>
 #include <planet-material>
+#include <atmosphere>
 float hash(ivec2 p){
  uint h=uint(p.x)*0x8da6b343u^uint(p.y)*0xd8163841u^seed;
  h=(h^(h>>16u))*0x7feb352du;h=(h^(h>>15u))*0x846ca68bu;
@@ -89,9 +90,8 @@ void main(){
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
- float d=length(cameraRelative);
- float haze=1.-exp(-d/(24500.+height*3.));
- c=mix(c,mix(vec3(.006,.011,.029),vec3(.25,.48,.76),daylight),haze*.83);
+ vec3 ray=tangentToWorld*normalize(cameraRelative);
+ c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
  c*=max(.001,exposure);
  outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
 }

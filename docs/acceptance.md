@@ -9,7 +9,7 @@ Implemented means the feature runs. It is not a visual or performance sign-off.
 | Continuous 50,000 km → 2 m → 50,000 km | Functional, visual review open | Actual real-time browser controls passed; seven waypoint images per run. Visual material and atmosphere blend still obvious in some frames. |
 | Terrain consistency, dynamic LOD, no cracks/jitter | Partial | Shared deterministic continental elevation, local stitched curved rings, tested edge and collision math. Low-flight terrain rebases asynchronously around the camera; a paused probe preserves world position across a swap. A normal-input moving swap, 2 m landing and lift-off pass against the rendered mesh. No full adaptive quadtree or visual sign-off for moving transitions. |
 | Convincing outer space | Partial | Starfield, galactic haze, lit planet and analytic moon; composition, exposure adaptation and glare need refinement. |
-| Physical atmosphere, dynamic sun and time | Partial | Ray-sampled orbital haze, low-altitude gradient and sun angle changes across both passes; not a validated Rayleigh/Mie/absorption model. |
+| Physical atmosphere, dynamic sun and time | Partial | Both passes integrate fitted Rayleigh and forward aerosol scattering and extinction. No ozone, refraction or multiple scattering; no complete visual sign-off. |
 | Weather and volumetric clouds | Partial | A 3D cloud shell is ray-marched with wind and approximate self-shadowing. Clear/storm differences verified at four altitudes. The cloud pass samples scene depth at a reduced resolution and clips against near terrain; thick weather remains too uniform. |
 | Animated oceans and shorelines | Partial | Fixed-pose sea frame differences verified, depth color, specular/Fresnel and approximate foam. Need coast capture, cloud reflection and cross-scale verification. |
 | Geographic coherence, distinct biomes and surface detail | Partial | Eight candidate land biomes and seeded instanced trees, grass and rocks. Forest, desert and coast are browser-verified, and planet-fixed prop cells retain their seeds across terrain patches and are drawn on the first frame after a moving swap. Root placement follows the new mesh; no visual continuity sign-off yet. One seeded lake and tributary are supported. Drainage networks and full local terrain variety remain open. |
@@ -36,3 +36,5 @@ Early flight evidence is diagnostic, not final beauty shots. Deep space, orbit, 
 [Mountain range at sunrise, noon and sunset](preview-mountain-light.jpg): the same fixed camera in Chromium.
 
 [River valley preview](preview-river.jpg): seeded lake and tributary from the regional pass and the near-ground mesh.
+
+[Atmosphere before/after](preview-atmosphere.jpg) and [diagnostic uncut-flight frames](preview-atmosphere-flight.jpg): the current Clear flight returned to orbit, but the sparse software recording and a doubled horizon prevent visual sign-off.
