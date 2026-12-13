@@ -69,7 +69,7 @@ try {
  const currentSun=()=>sunAtHour(solarHours);
  const isLocal=()=>landing && settled && !flight && !tour;
  const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
- let viewIsolation=null,scenicOrbitPitch=null; // Only set by ?qa probes.
+ let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null; // Only set by ?qa probes.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;ground.prepare(landing,seed);
@@ -126,7 +126,7 @@ try {
    gl.uniform3fv(u.lakeCenter,basin.d);gl.uniform3fv(u.lakeEast,basin.east);gl.uniform3fv(u.lakeNorth,basin.north);
    gl.uniform4f(u.lakeParams,basin.width,basin.length,basin.depth,basin.level);
   }else gl.uniform4f(u.lakeParams,0,0,0,0);
-  gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
+  gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
@@ -287,14 +287,15 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={redraw:render,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon'}){
+  window.planetProbe={redraw:render,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
    const orbital=site==='space';
-   const choose=site==='mountain'?findMountainVista(start,noon,seed)?.direction:
+   const anchor=site==='mountain'?findMountainVista(start,noon,seed)?.direction:
     site==='sea'||site==='land'?landingPoint(start,seed,site):orbital?start:findDestination(start,noon,seed,site)?.direction;
-   if(!choose)throw Error('Missing gallery site '+site);
+   if(!anchor)throw Error('Missing gallery site '+site);
+   const choose=eastOffset?localDirection(landingFrame(anchor),eastOffset,0):anchor;
    if(orbital){landing=null;settled=false;nav=makeNavigation();}
    else {setLanding(choose);settled=true;}
    [lat,lon]=toGeo(choose);alt=altitude;
@@ -316,14 +317,14 @@ try {
    if(!landing)setLanding();
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
    return {alt,lat,lon,landing:[...landing.d]};
-  }, horizonScene(a,mode='normal',phase='descent'){
+  }, horizonScene(a,mode='normal',phase='descent',airSteps=null){
    if(!['normal','far','near','sky'].includes(mode))throw Error('Unknown horizon isolation mode');
    stop();globe=null;if(!landing)setLanding();
    settled=phase==='ascent';
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);
    if(phase==='ascent')flight={launch:false,t:.51};
-   viewIsolation=mode==='normal'?null:mode;render();
-   viewIsolation=null;flight=null;settled=false;
+   viewIsolation=mode==='normal'?null:mode;qaAirSteps=airSteps;
+   try{render();}finally{viewIsolation=null;qaAirSteps=null;flight=null;settled=false;}
    return {alt,camera:[...previousCamera],mode,phase,...ground.counts()};
   }, tourSample(t){
    paused=true;
