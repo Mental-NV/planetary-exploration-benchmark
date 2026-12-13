@@ -14,7 +14,7 @@ uniform vec3 camera,rightDir,upDir,forwardDir,sun;
 uniform vec2 viewport;
 uniform float lens,seconds,weather,groundMix,windScale;
 uniform uint seed;
-uniform int cloudSteps;
+uniform int cloudSteps,diagnostic;
 uniform sampler2D sceneDepth;
 #include <planet-noise>
 #include <cloud-volume>
@@ -30,7 +30,12 @@ void main(){
   float geom=z/(6371000.*max(.05,dot(ray,forwardDir)));
   surface=surface>0.?mix(surface,geom,smoothstep(.15,.80,groundMix)):geom;
  }
- outColor=cloudLayer(camera,ray,surface);
+ if(diagnostic==1||diagnostic==2){
+  vec4 limits=cloudIntervals(camera,ray,surface);
+  float span=limits.y-limits.x-(diagnostic==2?limits.w-limits.z:0.);
+  float q=floor(max(0.,span)*63710.+.5);
+  outColor=vec4(floor(q/256.)/255.,mod(q,256.)/255.,surface>0.?1.:0.,1.);
+ }else outColor=cloudLayer(camera,ray,surface);
 }
 `;
 const combine=`#version 300 es
@@ -52,11 +57,11 @@ void main(){
 `;
 export function makeCloudCompositor(gl,program,expand){
  const cloud=program(vertex,expand(cloudBase)),final=program(vertex,combine);
- const c=Object.fromEntries(['sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
+ const c=Object.fromEntries(['sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
  const f=Object.fromEntries(['sceneColor','volume','exposure'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
- let dims='';
+ let dims='',size=[0,0];
  function texture(tex,w,h,format,internal,type,filter){
   gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,null);
@@ -66,7 +71,7 @@ export function makeCloudCompositor(gl,program,expand){
  function setup(w,h,cw,ch){
   const key=[w,h,cw,ch].join('x');
   if(key===dims)return;
-  dims=key;
+  dims=key;size=[cw,ch];
   gl.activeTexture(gl.TEXTURE0);
   texture(color,w,h,gl.RGBA,gl.RGBA8,gl.UNSIGNED_BYTE,gl.NEAREST);
   texture(depth,w,h,gl.DEPTH_COMPONENT,gl.DEPTH_COMPONENT24,gl.UNSIGNED_INT,gl.NEAREST);
@@ -85,11 +90,11 @@ export function makeCloudCompositor(gl,program,expand){
   gl.viewport(0,0,w,h);gl.clear(gl.DEPTH_BUFFER_BIT);
   return [cw,ch];
  }
- function end({w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps,exposure,wind}){
+ function end({w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps,exposure,wind,diagnostic=0}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.viewport(0,0,cw,ch);
   gl.useProgram(cloud);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(c.sceneDepth,0);
-  gl.uniform2f(c.viewport,w,h);gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);
+  gl.uniform2f(c.viewport,w,h);gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);gl.uniform1i(c.diagnostic,diagnostic);
   for(const [k,v] of Object.entries({camera,rightDir,upDir,forwardDir,sun}))gl.uniform3fv(c[k],v);
   for(const [k,v] of Object.entries({weather,lens,seconds,groundMix}))gl.uniform1f(c[k],v);
   gl.uniform1f(c.windScale,wind);
@@ -101,5 +106,12 @@ export function makeCloudCompositor(gl,program,expand){
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);
  }
- return {begin,end};
+ function centerPixel(){
+  const data=new Uint8Array(4),prior=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cloudFbo);
+  gl.readPixels(Math.floor(size[0]/2),Math.floor(size[1]/2),1,1,gl.RGBA,gl.UNSIGNED_BYTE,data);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,prior);
+  return {size:[...size],rgba:[...data]};
+ }
+ return {begin,end,centerPixel};
 }

@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aster · Planetary Survey</title><link rel="stylesheet" href="style.css">
-<canvas id="sky" aria-label="Interactive procedural planet"></canvas>
+<canvas id="sky" tabindex="0" aria-label="Interactive procedural planet" aria-describedby="hints"></canvas>
 <header><span>ASTER / 01</span><strong>Planetary Survey</strong></header>
 <aside aria-label="Flight controls">
+<button type="button" id="panel-toggle" aria-expanded="true" aria-controls="panel-body"><span>FLIGHT CONSOLE</span><span id="panel-action">− Collapse</span></button>
+<div id="panel-body">
 <label>Planet seed <input id="seed" value="Aster" maxlength="64"></label>
 <button id="regenerate">Regenerate</button>
 <button id="flight">Descend</button>
@@ -28,5 +30,9 @@
 <label>Surface detail <input type="checkbox" id="vegetation" checked></label>
 <label>Frame diagnostics <input type="checkbox" id="diagnostics"></label>
 </details><output id="perf" hidden></output><small id="hints">Drag to orbit · Scroll to zoom · R to reset</small>
+<details id="controls-reference"><summary>Controls reference</summary>
+<dl><dt>WASD / arrows</dt><dd>Move</dd><dt>Drag</dt><dd>Orbit or look</dd><dt>Scroll</dt><dd>Zoom or adjust speed</dd><dt>Space / Ctrl</dt><dd>Ascend / descend</dd><dt>Shift</dt><dd>Boost</dd><dt>Q / E</dt><dd>Roll</dd><dt>Tab on canvas</dt><dd>Switch mode</dd><dt>H / F</dt><dd>Hide HUD / fullscreen</dd><dt>P / R</dt><dd>Pause / reset</dd><dt>C / Esc</dt><dd>Start / stop tour</dd></dl>
+</details>
+</div>
 </aside><output id="status" role="status"></output>
 <script type="module" src="src/main.js"></script></html>

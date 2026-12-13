@@ -21,3 +21,26 @@ details{width:auto;margin:0}
 #flight-data{display:block;color:#a8cdfb;font:11px/1.5 ui-monospace,monospace;margin:.45rem 0}
 aside details[open]{max-height:min(56dvh,29rem);overflow:auto;padding-right:.3rem}
 .sliders{display:grid;grid-template-columns:1fr}
+/* The flight console remains reachable on short viewports. Only its body
+   scrolls; the collapse control stays visible and has a stable focus target. */
+aside{box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:8px;
+ width:min(24rem,calc(100vw - 2 * clamp(16px,4vw,70px)));max-height:calc(100dvh - clamp(16px,6dvh,72px) - 5.2rem);
+ bottom:clamp(12px,4dvh,56px);padding:10px;overflow:hidden}
+header{top:clamp(12px,5dvh,56px)}
+#panel-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;
+ font:11px ui-monospace,monospace;letter-spacing:.07em;color:#b9d1e8;flex:none}
+#panel-action{letter-spacing:0;color:#a8cdfb}
+#panel-body{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end;overflow:auto;overscroll-behavior:contain;padding:2px 3px 4px;scrollbar-width:thin}
+#panel-body[hidden]{display:none}
+#panel-body label>input:not([type]),#seed{box-sizing:border-box;max-width:100%}
+#panel-body details[open]{max-height:none;overflow:visible}
+#panel-body #perf{grid-column:span 2}
+#controls-reference dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font:11px/1.35 ui-monospace,monospace}
+#controls-reference dd{margin:0;color:#a8cdfb}
+#sky:focus{outline:none}
+#sky:focus-visible{outline:2px solid #a8cdfb;outline-offset:-3px}
+#status{z-index:1}
+@media (max-height:460px){
+ aside{max-height:calc(100dvh - 5.3rem)}
+ header strong{font-size:clamp(20px,4vw,30px)}
+}

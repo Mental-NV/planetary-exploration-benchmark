@@ -13,6 +13,13 @@ import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.
 import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
+const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
+panelToggle.addEventListener('click',()=>{
+ const expanded=panelBody.hidden;
+ panelBody.hidden=!expanded;
+ panelToggle.setAttribute('aria-expanded',String(expanded));
+ panelAction.textContent=expanded?'− Collapse':'+ Expand';
+});
 try {
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is required.');
@@ -24,7 +31,7 @@ try {
   contextLost=true;
   cancelAnimationFrame(idleFrame);haltUpdates();
   document.documentElement.dataset.rendered='lost';
-  for(const control of document.querySelectorAll('aside input, aside select, aside button'))control.disabled=true;
+  for(const control of document.querySelectorAll('#panel-body input, #panel-body select, #panel-body button'))control.disabled=true;
   const retry=document.createElement('button');retry.type='button';retry.textContent='Reload demo';
   retry.addEventListener('click',()=>location.reload(),{once:true});
   status.replaceChildren('Graphics context lost. ',retry);
@@ -69,8 +76,8 @@ try {
  const currentSun=()=>sunAtHour(solarHours);
  const isLocal=()=>landing && settled && !flight && !tour;
  const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
- let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null; // Only set by ?qa probes.
- let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,landing=null,flight=null,lastDirection=null,job=0;
+ let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null,qaCloudDiagnostic=0; // Only set by ?qa probes.
+ let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,canvasEngaged=false,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;ground.prepare(landing,seed);
   props.setSite(landing,seed,ground.heightAt);
@@ -134,7 +141,7 @@ try {
   ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),exposure:sceneExposure,wind,preset:quality.value});
   if(activeCloud)clouds.end({w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
-    seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind});
+    seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});
   if(diagnostics.checked)gpu.end();
   const instant=frameVelocity(previousCamera,worldCamera,gap/1000);
   previousCamera=worldCamera;
@@ -287,7 +294,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={redraw:render,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0}){
+  window.planetProbe={redraw:render,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -308,7 +315,8 @@ try {
     nav.yaw=Math.atan2(dot(sunlight,landing.east),dot(sunlight,landing.north));
    }
    if(orbital)scenicOrbitPitch=pitch;
-   try{stop();render();}finally{scenicOrbitPitch=null;}
+   qaCloudDiagnostic=cloudDiagnostic;
+   try{stop();render();}finally{scenicOrbitPitch=null;qaCloudDiagnostic=0;}
    return {site,lat,lon,alt,solarHours,sunElevation:Math.asin(clamp(dot(choose,currentSun()),-1,1))*180/Math.PI,
     pitch,yaw:orbital?null:nav.yaw,worldAltitude:(Math.hypot(...previousCamera)-1)*RADIUS,seconds,
     terrain:telemetry.textContent,camera:[...previousCamera]};
@@ -404,6 +412,7 @@ try {
    const [x,y,z]=worldToSite(landing,relief(landing.d,seed),scale(previousCamera,RADIUS));
    return z-ground.heightAt(x,y);
   }, lastSwap(){return lastSwap;
+  }, cloudCenter(){return clouds.centerPixel();
   }, camera(){return [...previousCamera];
   }, propsAnchors(){return props.anchors();
   }, shadows(on){shadowEnabled=on;render();return shadowCasters;
@@ -433,13 +442,14 @@ try {
   status.textContent='Landing site selected: '+a.toFixed(2)+'° lat, '+b.toFixed(2)+'° lon.';
   flightButton.textContent='Descend to selected site';
  });
- canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+ canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});canvasEngaged=true;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(!drag||flight)return;
   const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
   if(isLocal()){nav.yaw-=dx*.004;nav.pitch=clamp(nav.pitch+dy*.004,-1.52,1.52);}
   else if(!landing){lon-=dx*.005;lat=clamp(lat+dy*.005,-1.55,1.55);}
   drag=[e.clientX,e.clientY];render();});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{drag=null;});
+ canvas.addEventListener('blur',()=>{canvasEngaged=false;});
  canvas.addEventListener('wheel',e=>{e.preventDefault();if(isLocal()){nav.speedScale=clamp(nav.speedScale*Math.exp(-e.deltaY*.0015),.2,6);return;}if(landing||flight)return;alt=clamp(alt*Math.exp(e.deltaY*.0015),400_000,ORBIT_ALTITUDE);render();},{passive:false});
  function reset(){
   if(contextLost||gl.isContextLost())return;
@@ -493,16 +503,18 @@ try {
   navFrame=requestAnimationFrame(navTick);
  }
  window.addEventListener('keydown',e=>{
-  if(contextLost||e.target instanceof HTMLInputElement)return;
+  if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;
   const key=e.key.toLowerCase();
+  if(key==='h'){document.body.classList.toggle('hud-hidden');return;}
+  if(contextLost)return;
   if(key==='r'){reset();return;}
   if(key==='c'){startTour();return;}
   if(key==='escape'&&tour){endTour();return;}
-  if(key==='h'){document.body.classList.toggle('hud-hidden');return;}
+  if(key==='escape'&&e.target===canvas&&!document.body.classList.contains('hud-hidden')){panelToggle.focus();return;}
   if(key==='f'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return;}
   if(key==='p'){if(flight||lastDirection!==null)startFlight();else {paused=!paused;render();}return;}
   if(key==='o'&&isLocal()&&globe){[lat,lon]=toGeo(globe.d);landing=globe=null;settled=false;lastDirection=null;stop();render();return;}
-  if(key==='tab'&&e.target===document.body&&(isLocal()||!landing)){
+  if(key==='tab'&&!e.shiftKey&&canvasEngaged&&e.target===canvas&&(isLocal()||(!landing&&!flight&&!tour))&&!document.body.classList.contains('hud-hidden')){
    e.preventDefault();
    if(!isLocal())startFlight();
    else if(nav.grounded){nav.grounded=false;alt=3;render();}

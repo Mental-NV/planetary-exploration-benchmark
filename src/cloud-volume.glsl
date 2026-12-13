@@ -12,29 +12,48 @@ float cloudDensity(vec3 p,float cover,bool budget){
  float lobes=budget?base:base*.67+noise(p*3800.,seed^770u)*.33;
  return shape*smoothstep(.43-.26*weather,.62-.26*weather,cover*.8+lobes*.2)*weather*2.7;
 }
-vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
- if(weather<.015) return vec4(0.);
+// x/y: visible outer interval; z/w: transparent gap inside it.
+vec4 cloudIntervals(vec3 camera,vec3 ray,float surface){
  const float inner=1.0002354,outer=1.0011301;
  vec2 a=hit(camera,ray,outer),b=hit(camera,ray,inner);
  if(a.y<=0.)return vec4(0.);
- bool budget=cloudSteps<=9;
  float start=max(a.x,0.),end=a.y;
  if(length(camera)<inner)start=max(start,b.y);
- else if(b.x>start)end=min(end,b.x);
+ else if(b.x>start&&surface>0.&&surface<=b.y)end=min(end,b.x);
  if(surface>0.)end=min(end,surface);
  if(end<=start)return vec4(0.);
+ return vec4(start,end,clamp(b.x,start,end),clamp(b.y,start,end));
+}
+vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
+ if(weather<.015) return vec4(0.);
+ vec4 limits=cloudIntervals(camera,ray,surface);
+ float start=limits.x,end=limits.y,gap=limits.w-limits.z;
+ float lengthInCloud=end-start-gap;
+ if(lengthInCloud<=0.)return vec4(0.);
+ bool budget=cloudSteps<=9;
  float steps=float(max(1,cloudSteps));
- float ds=(end-start)/steps;
+ float ds=lengthInCloud/steps;
+ float nearLength=limits.z-start;
  vec3 wind=vec3(.21,0.,-.29)*seconds*.000004*windScale;
- float macro=cloudCover(camera+ray*((start+end)*.5)+wind);
- if(macro<.19 && budget)return vec4(0.);
+ // At low presets use a cover estimate for each occupied segment, rather
+ // than one at the midpoint of the transparent cavity.
+ float macro=0.,backMacro=0.;
+ if(budget){
+  if(gap>0.){
+   macro=cloudCover(camera+ray*((start+limits.z)*.5)+wind);
+   backMacro=cloudCover(camera+ray*((limits.w+end)*.5)+wind);
+  } else macro=cloudCover(camera+ray*((start+end)*.5)+wind);
+  if(max(macro,backMacro)<.19)return vec4(0.);
+ }
  float trans=1.;
  vec3 lit=vec3(0.);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
  for(int i=0;i<20;i++){
   if(i>=cloudSteps)break;
-  vec3 p=camera+ray*(start+(float(i)+.5)*ds);
-  float cover=budget?macro:cloudCover(p+wind);
+  float distance=(float(i)+.5)*ds;
+  bool farSide=gap>0.&&distance>=nearLength;
+  vec3 p=camera+ray*(start+distance+(farSide?gap:0.));
+  float cover=budget?(farSide?backMacro:macro):cloudCover(p+wind);
   float den=cloudDensity(p+wind,cover,budget);
   if(den>.005){
    float cn=budget?den*.52:cloudDensity(p+sun*.00024+wind,cover,budget);
