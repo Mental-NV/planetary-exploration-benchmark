@@ -8,6 +8,7 @@ out vec4 outColor;
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds,exposure,waveScale;
 uniform uint seed;
+uniform bool depthOnly;
 uniform int cloudSteps;
 uniform float weather;
 uniform vec3 sun, worldCamera;
@@ -40,6 +41,7 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+ivec2(1,0)),t.x),mix(hash(i+ivec2(0,1)),hash(i+ivec2(1,1)),t.x),t.y);
 }
 void main(){
+ if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));

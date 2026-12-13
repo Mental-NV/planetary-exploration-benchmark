@@ -58,8 +58,8 @@ void main(){
 `;
 export function makeGroundRenderer(gl,makeProgram,frag){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan'].map(x=>[x,gl.getUniformLocation(program,x)]));
- let rings=[],frame,seed,lastCounts={rings:0,triangles:0},staging=null;
+ const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
  function dispose(list){
   for(const r of list){gl.deleteVertexArray(r.vao);gl.deleteBuffer(r.vbo);gl.deleteBuffer(r.ibo);}
@@ -108,7 +108,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   schedule(next);return true;
  }
  function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale,shadow}){
-  lastCounts={rings:0,triangles:0};
+  lastCounts={rings:0,draws:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
@@ -128,12 +128,25 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
-  if(opacity<1){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
-  // Outer rings first; intervals are contiguous and share stitched edges.
-  for(let l=lastVisibleRing(cameraLocal,rings.length);l>=0;l--){
-   const {vao,count}=rings[l];gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
-   lastCounts.rings++;lastCounts.triangles+=count/3;
+  const last=lastVisibleRing(cameraLocal,rings.length);
+  lastCounts.rings=last+1;
+  const submit=()=>{
+   for(let l=last;l>=0;l--){
+    const {vao,count}=rings[l];gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+    lastCounts.draws++;lastCounts.triangles+=count/3;
+   }
+  };
+  if(opacity<1){
+   // During the handoff the mesh is one translucent layer, not a stack
+   // of translucent triangles. Resolve the visible depth before blending
+   // it with the analytic pass; otherwise terrain behind the skyline
+   // can leak through the nearest fragments.
+   gl.uniform1i(u.depthOnly,1);gl.colorMask(false,false,false,false);submit();
+   gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   }
+  gl.uniform1i(u.depthOnly,0);submit();
+  if(opacity<1){gl.depthMask(true);gl.depthFunc(gl.LESS);}
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }

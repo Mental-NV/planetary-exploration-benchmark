@@ -5,6 +5,7 @@ out vec4 outColor;
 uniform vec2 viewport;
 uniform vec3 camera, rightDir, upDir, forwardDir;
 uniform uint seed;
+uniform bool hideSolid;
 uniform int cloudSteps, airSteps;
 uniform float lens, groundMix,seconds,weather,exposure,waveScale,windScale;
 uniform vec3 sun,lakeCenter,lakeEast,lakeNorth;
@@ -74,7 +75,7 @@ void main(){
  vec3 fromMoon=camera-moonCenter;
  vec2 lunar=hit(fromMoon,d,.2727);
  if(lunar.x>0.)c=moon(normalize(fromMoon+lunar.x*d));
- vec2 p=hit(camera,d,1.);
+ vec2 p=hideSolid?vec2(-1.):hit(camera,d,1.);
  if(p.x>0.){
    vec3 q=normalize(camera+p.x*d);
    float h=elevation(q),sunlit=worldDay(q,sun);

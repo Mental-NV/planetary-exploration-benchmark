@@ -29,3 +29,7 @@ Coordinate arithmetic uses meters on the CPU and normalized radius only in the o
 ## Quality and instrumentation
 
 The presets adjust framebuffer density with bounded dimensions and vary cloud/atmosphere sample counts. The overlay displays render-call cadence and draw submissions. It labels separately sampled GPU elapsed time if non-disjoint WebGL timer queries are supported. Neither represents browser-presented FPS. See [the verification method](test-method.md) and [acceptance tracker](acceptance.md) for what has actually been checked.
+
+## Terrain handoff
+
+The local mesh fades in from 16 km to 4.2 km. During this blend only, a depth-only draw resolves its nearest surface first. The color draw uses equality against that depth and does not change it. This keeps the local terrain as one layer when it blends over the orbital pass; rear triangles no longer add their own color to the same pixel. The opaque ground route still draws once. Cloud clipping and prop testing keep the resolved mesh depth. The mean-radius analytic globe and relief mesh still have different geometry, so there is no general claim of congruent silhouettes. The debug overlay distinguishes submitted draw calls and triangles (including prepass work) from unique terrain rings.

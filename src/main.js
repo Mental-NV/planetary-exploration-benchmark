@@ -33,7 +33,7 @@ try {
   return p;
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
- const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','lakeCenter','lakeEast','lakeNorth','lakeParams'].map(x=>[x,gl.getUniformLocation(p,x)]));
+ const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','lakeCenter','lakeEast','lakeNorth','lakeParams','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const ground=makeGroundRenderer(gl,program,expand(groundSource));
  const props=makePropsRenderer(gl,program);
  const clouds=makeCloudCompositor(gl,program,expand);
@@ -55,6 +55,7 @@ try {
  const currentSun=()=>sunAtHour(solarHours);
  const isLocal=()=>landing && settled && !flight && !tour;
  const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+ let viewIsolation=null; // Only set by the ?qa pose isolation probe.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;ground.prepare(landing,seed);
@@ -112,8 +113,10 @@ try {
   }else gl.uniform4f(u.lakeParams,0,0,0,0);
   gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
+  gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
-  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow});
+  const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
+  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),exposure:sceneExposure,wind,preset:quality.value});
   if(activeCloud)clouds.end({w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind});
@@ -141,7 +144,7 @@ try {
     lastMeasure=now;
     const median=percentile(frameTime,.5);
     const counts=ground.counts(),furn=props.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(activeCloud?2:0)+(opacity>0?counts.rings:0)+furn.draws)+' draws · '+(1+(opacity>0?counts.triangles:0)+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances';
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(activeCloud?2:0)+counts.draws+furn.draws)+' draws · '+(1+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
     const timing=gpu.stats();
     if(timing.samples)perfOutput.textContent+=' · GPU '+timing.p50Ms.toFixed(2)+' ms p50 / '+timing.p95Ms.toFixed(2)+' ms p95';
     else if(!timing.supported)perfOutput.textContent+=' · GPU timer unavailable';
@@ -272,6 +275,15 @@ try {
    if(!landing)setLanding();
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);stop();render();
    return {alt,lat,lon,landing:[...landing.d]};
+  }, horizonScene(a,mode='normal',phase='descent'){
+   if(!['normal','far','near','sky'].includes(mode))throw Error('Unknown horizon isolation mode');
+   stop();globe=null;if(!landing)setLanding();
+   settled=phase==='ascent';
+   [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);
+   if(phase==='ascent')flight={launch:false,t:.51};
+   viewIsolation=mode==='normal'?null:mode;render();
+   viewIsolation=null;flight=null;settled=false;
+   return {alt,camera:[...previousCamera],mode,phase,...ground.counts()};
   }, tourSample(t){
    paused=true;
    if(!tour)tour=makeTour();
