@@ -9,6 +9,15 @@ export function terrainClearance(alt,correction,fullAt=REBASE_MIN_ALTITUDE){
  const t=clamp((alt-EYE_HEIGHT)/Math.max(.001,fullAt-EYE_HEIGHT),0,1);
  return Math.max(EYE_HEIGHT,alt+correction*t*t*(3-2*t));
 }
+// A mesh swap may leave a substantial correction on a steep slope. Do
+// not let the exponential relaxation add a large uncommanded climb or fall.
+export function settleTerrainBias(bias,dt){
+ const step=Math.min(Math.abs(bias)*-Math.expm1(-1.6*dt),2*dt);
+ return bias-Math.sign(bias)*step;
+}
+export function streamRetryClearance(current,projected){
+ return current+Math.max(1,EYE_HEIGHT-projected+.1);
+}
 // Build closer to the eye in low flight, where sparse old triangles
 // otherwise disagree with the replacement's fine surface.
 export function streamRadius(alt){

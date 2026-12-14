@@ -10,7 +10,7 @@ import {PRESETS,resolution,percentile} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
-import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius} from './navigation.js';
+import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
@@ -73,6 +73,7 @@ try {
  let rejectedStream=null;
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
  const qa=new URLSearchParams(location.search).has('qa');
+ let streamTrace=null;
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
  const currentSun=()=>sunAtHour(solarHours);
@@ -89,7 +90,7 @@ try {
   if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
-  if(!paused){seconds+=dt;if(!preserveFirstEye)heightBias*=Math.exp(-dt*1.6);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
+  if(!paused){seconds+=dt;if(!preserveFirstEye)heightBias=settleTerrainBias(heightBias,dt);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
   preserveFirstEye=false;
   const sun=currentSun();
   const preset=PRESETS[quality.value]??PRESETS.high;
@@ -129,6 +130,8 @@ try {
   }
   const lens=lerp(.78,.44,ease(1.6,8.8,1+alt/RADIUS))*Number(tuning.fov.value);
   if(qa)lastView={eye:worldCamera,forward:f,right:r,up,lens};
+  if(streamTrace&&streamTrace.frames.length<1000&&isLocal()&&!globe)
+   streamTrace.frames.push({now,dt,site:[lat,lon],alt,bias:heightBias,clearance:clearance(),eye:worldCamera});
   const opacity=landing ? 1-ease(4200,16000,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=!!landing;
@@ -166,7 +169,8 @@ try {
    const climate=biomeClimate(direction,height,seed);
    terrainType=' · '+classifyBiome(height,climate.temperature,climate.moisture);
   }
-  telemetry.textContent=region+' · '+(alt>=1000?Math.round(alt/1000).toLocaleString()+' km':alt.toFixed(1)+' m')+' · '+(coords[0]*180/Math.PI).toFixed(3)+'° lat, '+(coords[1]*180/Math.PI).toFixed(3)+'° lon'+terrainType;
+  const displayedAltitude=isLocal()&&!globe?clearance():alt;
+  telemetry.textContent=region+' · '+(displayedAltitude>=1000?Math.round(displayedAltitude/1000).toLocaleString()+' km':displayedAltitude.toFixed(1)+' m')+' · '+(coords[0]*180/Math.PI).toFixed(3)+'° lat, '+(coords[1]*180/Math.PI).toFixed(3)+'° lon'+terrainType;
   hints.textContent=tour?'C / Esc stop tour':isLocal()?'WASD move · Drag look · Space / Ctrl altitude · Shift boost · Q/E roll':flight?'Flight in progress · R to reset':'Drag to orbit · Scroll to zoom · Double-click a destination · R reset';
   if(diagnostics.checked){
    if(dt>0&&now>lastMeasure){
@@ -190,6 +194,9 @@ try {
   if(tour){endTour();return;}
   if(flight){stop();return;}
   const launch=lastDirection??!settled;
+  if(!launch&&lastDirection===null&&isLocal()&&!globe){
+   alt=clearance();heightBias=0;rejectedStream=null;ground.cancel();
+  }
   if(globe){
    const keep={...nav},current=globe.d;[lat,lon]=toGeo(current);
    setLanding(current);nav={...keep,x:0,y:0};
@@ -324,7 +331,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
+  window.planetProbe={streamTrace(start=false){if(start)streamTrace={frames:[],refusals:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -494,7 +501,7 @@ try {
  function rebaseIfNeeded(){
   if(!isLocal()||globe||nav.grounded||alt<=EYE_HEIGHT||Math.hypot(nav.x,nav.y)<streamRadius(alt))return;
   if(rejectedStream&&rejectedStream.site===landing&&
-    Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<24&&alt<rejectedStream.alt+1)return;
+    Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<24&&clearance()<rejectedStream.retryClearance)return;
   const before=landing;
   const eye=()=>relativeToWorld(before,relief(before.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
   const target=landingFrame(unit(eye()));
@@ -504,7 +511,10 @@ try {
    const [x,y,z]=worldToSite(target,relief(target.d,seed),priorEye);
    const floor=newHeight(x,y);
    if(z-floor<EYE_HEIGHT){
-    rejectedStream={site:before,x:nav.x,y:nav.y,alt};
+    const retryClearance=streamRetryClearance(clearance(),z-floor);
+    rejectedStream={site:before,x:nav.x,y:nav.y,retryClearance};
+    if(streamTrace&&streamTrace.refusals.length<100)
+     streamTrace.refusals.push({alt,projected:z-floor,retryClearance});
     return;
    }
    commit();

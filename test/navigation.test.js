@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -87,4 +87,18 @@ test('near-ground streaming preserves a safe first-frame clearance, then settles
   assert.equal(terrainClearance(2,delta,8),2);
   assert.ok(terrainClearance(4,delta,8)>=2);
  }
+});
+
+test('large terrain corrections relax by at most 2 m per simulated second',()=>{
+ for(const b of [-20,20,.02,-.02,0]){
+  const n=settleTerrainBias(b,.15);
+  assert.ok(Math.abs(n-b)<=.30000001);
+  assert.ok(Math.abs(n)<=Math.abs(b));
+  if(b)assert.equal(Math.sign(n),Math.sign(b));
+ }
+ assert.equal(settleTerrainBias(-20,0),-20);
+});
+test('rejected terrain retries wait for the missing clearance, not just a one metre climb',()=>{
+ assert.equal(streamRetryClearance(8,-12.5),22.6);
+ assert.equal(streamRetryClearance(8,1.98),9);
 });
