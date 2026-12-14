@@ -43,3 +43,8 @@ The local mesh fades in from 16 km to 4.2 km. During this blend only, a depth-on
 ## Graphics-context lifecycle
 
 A WebGL context-loss event cancels flight, cinematic, navigation and idle updates and blocks further drawing. The interface preserves the last simulated position, marks the frame as lost, and offers a reload to allocate a fresh context. The app does not attempt to reuse invalidated GPU resources or resume the interrupted flight automatically.
+
+
+### Cloud bank structure
+
+The cloud layer computes horizontal cells in planet-fixed coordinates and derives a base and top height from each cell. A second, finer field shapes its edge. Rays originating in the layer spend more of the existing sample budget close to the camera. The shell still bounds the volume; surface clipping and the transparent inner gap are unchanged. This is a fixed-budget single-scattering approximation, not a meteorological simulation or a claim that deep overcast has visible structure.

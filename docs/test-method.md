@@ -115,3 +115,8 @@ The capture path was exercised in headless SwiftShader at 409×256 actual buffer
 ## Cinematic camera route
 
 `tooling/tour-smoke.mjs` uses the Aster seed, headless SwiftShader, the Low preset and a 640 × 400 CSS viewport (409 × 256 render buffer). It captures the actual renderer at 12 times on the production route, including the cloud shell, mountain glide, forest segment, low over ocean, ground sunset and wide lunar frame. It checks clearance over the ocean and the forest biome, and checks eye and all three view axes after Esc at nine positions. With `PLANET_REAL_TOUR=1` it also starts from the actual button, observes the low ocean phase and waits for the full wall-clock tour to return to orbit. Still previews at the scripted poses are not evidence of live cadence or motion smoothness.
+
+
+### Cloud base and interior comparison
+
+`tooling/cloud-structure.mjs` fixes the Aster camera, noon lighting and animation time, saves canvas-only images plus central premultiplied RGBA from the volume buffer. High at 640 × 400 CSS and render pixels, DPR 1, SwiftShader. Compare the same inside and offset cameras at 3.45 km, cloud-base views at 2.15 km with east offsets 2.1 km and 6.5 km, dense storm, above-cloud and ground controls. The new cells make the base boundaries visible in the two partly cloudy views; the storm interior remains relatively uniform. These are matched stills, not motion/performance evidence. `tooling/weather-smoke.mjs` checks that storm clouds obscure distant terrain but do not cover the near foreground below the shell.

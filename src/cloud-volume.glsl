@@ -7,10 +7,18 @@ float cloudCover(vec3 p){
 }
 float cloudDensity(vec3 p,float cover,bool budget){
  float altitude=(length(p)-1.)*6371000.;
- float shape=smoothstep(1500.,2400.,altitude)*(1.-smoothstep(5300.,7200.,altitude));
+ vec3 normal=p/length(p);
+ // Cloud columns keep a coherent footprint from below to above. Their
+ // tops depend on the local cell core rather than one planet-wide ceiling.
+ float core=.67*noise(normal*370.,seed^675u)+.33*noise(normal*1050.,seed^518u);
+ float tower=smoothstep(.35-.15*weather,.72-.12*weather,core);
+ float baseHeight=1750.+(1.-tower)*560.;
+ float topHeight=2850.+tower*4200.;
+ float shape=smoothstep(baseHeight,baseHeight+720.,altitude)*(1.-smoothstep(topHeight-850.,topHeight,altitude));
  float base=noise(p*1350.,seed^519u);
  float lobes=budget?base:base*.67+noise(p*3800.,seed^770u)*.33;
- return shape*smoothstep(.43-.26*weather,.62-.26*weather,cover*.8+lobes*.2)*weather*2.7;
+ float edge=cover*.48+core*.44+lobes*.08;
+ return shape*smoothstep(.50-.17*weather,.64-.17*weather,edge)*weather*2.7;
 }
 // x/y: visible outer interval; z/w: transparent gap inside it.
 vec4 cloudIntervals(vec3 camera,vec3 ray,float surface){
@@ -32,7 +40,10 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  if(lengthInCloud<=0.)return vec4(0.);
  bool budget=cloudSteps<=9;
  float steps=float(max(1,cloudSteps));
- float ds=lengthInCloud/steps;
+ float h=(length(camera)-1.)*6371000.;
+ float local=smoothstep(1500.,2400.,h)*(1.-smoothstep(5300.,7200.,h))*(1.-smoothstep(.0001,.004,start));
+ const float shortRange=.00037;
+ float growth=local>.001?log(1.+lengthInCloud/shortRange):0.;
  float nearLength=limits.z-start;
  vec3 wind=vec3(.21,0.,-.29)*seconds*.000004*windScale;
  // At low presets use a cover estimate for each occupied segment, rather
@@ -50,7 +61,12 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
  for(int i=0;i<20;i++){
   if(i>=cloudSteps)break;
-  float distance=(float(i)+.5)*ds;
+  float a=float(i)/steps,b=(float(i)+1.)/steps,lo=a*lengthInCloud,hi=b*lengthInCloud;
+  if(local>.001){
+   lo=mix(lo,shortRange*(exp(a*growth)-1.),local);
+   hi=mix(hi,shortRange*(exp(b*growth)-1.),local);
+  }
+  float ds=hi-lo,distance=(hi+lo)*.5;
   bool farSide=gap>0.&&distance>=nearLength;
   vec3 p=camera+ray*(start+distance+(farSide?gap:0.));
   float cover=budget?(farSide?backMacro:macro):cloudCover(p+wind);

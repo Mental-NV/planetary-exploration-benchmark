@@ -10,6 +10,8 @@ const scenes=[
  ['inside',3450,'sea',.22,0,'.38'],
  ['inside-offset',3450,'sea',.22,4800,'.38'],
  ['inside-storm',3450,'sea',.22,0,'1'],
+ ['base-edge',2150,'sea',.045,2100,'.38'],
+ ['base-edge-offset',2150,'sea',.045,6500,'.38'],
  ['ground-clear',2,'Temperate forest',.08,0,'0'],
  ['ground-storm',2,'Temperate forest',.08,0,'1'],
 ];
@@ -20,7 +22,7 @@ try {
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
- await page.goto('http://127.0.0.1:4173/?qa');
+ await page.goto((process.env.PLANET_URL??'http://127.0.0.1:4173')+'/?qa');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:30000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true');
  await page.keyboard.press('p');
@@ -32,7 +34,7 @@ try {
    const p=window.planetProbe,pose=p.galleryPose({...config,yaw:config.altitude===2?.85:Math.PI});
    const c=document.querySelector('canvas'),g=c.getContext('webgl2');
    const png=c.toDataURL('image/png').split(',')[1];
-   return {png,pose,stats:p.stats(),glError:g.getError(),lost:g.isContextLost()};
+   return {png,pose,stats:p.stats(),cloudCenter:Number(config.weather)>0?p.cloudCenter():null,glError:g.getError(),lost:g.isContextLost()};
   },{altitude,site,pitch,eastOffset,weather});
   assert.equal(view.glError,0,name);assert.equal(view.lost,false,name);
   if(name.startsWith('inside'))assert.ok(view.pose.worldAltitude>2400&&view.pose.worldAltitude<5300,name);
