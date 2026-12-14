@@ -331,7 +331,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={streamTrace(start=false){if(start)streamTrace={frames:[],refusals:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
+  window.planetProbe={streamTrace(start=false){if(start)streamTrace={frames:[],refusals:[],swaps:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -524,6 +524,7 @@ try {
      streamTrace.refusals.push({alt,projected,retryClearance,walking});
     return;
    }
+   const swapStart=streamTrace?performance.now():0;
    commit();
    rejectedStream=null;
    landing=target;[lat,lon]=toGeo(target.d);
@@ -535,10 +536,12 @@ try {
    // Install the foliage before drawing the first frame from this terrain.
    // This is an atomic visual update, not a guarantee of zero CPU hitch.
    props.setSite(landing,seed,ground.heightAt,[x,y]);
+   const propsDone=streamTrace?performance.now():0;
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
    const oldX=Math.hypot(...worldToSite(before,relief(before.d,seed),priorEye).slice(0,2));
    render();
    if(qa)lastSwap={correction,moving,oldX,walking,projected,firstProps:props.counts().instances,priorView,nextView:lastView};
+   if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
   });
  }
  function navTick(now){

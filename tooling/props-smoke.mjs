@@ -32,10 +32,10 @@ try {
  const off=await page.screenshot({path:dir+'/surface-without-props.png'});
  assert.notDeepEqual(on,off);
  await page.keyboard.press('r');
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:'Environment & telemetry'}).click();
  await page.locator('#destination').selectOption('Temperate forest');
  assert.match(await page.locator('#status').textContent(),/Temperate forest landing site/);
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:'Environment & telemetry'}).click();
  await page.evaluate(()=>{const el=document.querySelector('#vegetation');el.checked=true;el.dispatchEvent(new Event('change'));});
  for(const [name,file] of [['Temperate forest','forest'],['Desert','desert'],['Coastal','coast']]){
    const site=await page.evaluate(name=>window.planetProbe.biomeScene(2,name),name);

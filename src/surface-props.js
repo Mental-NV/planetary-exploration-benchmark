@@ -14,40 +14,61 @@ export const propBands={
  stone:{spacing:11,extent:640,step:180,kinds:['stone']}
 };
 export {shapes,visibleAt};
-export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands)){
+// Retain one footprint per band. Cache planet-fixed facts only; x/y, yaw,
+// and root height are recomputed against the current tangent frame and mesh.
+export function makePropCellCache(){
+ let seedKey=null;
+ const windows=new Map();
+ return (seed,band)=>{
+  if(seed!==seedKey){seedKey=seed;windows.clear();}
+  const previous=windows.get(band),current=new Map();
+  windows.set(band,current);
+  return {previous,current};
+ };
+}
+function plantForCell(dir,rnd,seed,level,band,basin){
+ if(level<Math.max(4,localWaterLevel(dir,basin)+1))return null;
+ const {temperature,moisture}=biomeClimate(dir,level,seed);
+ const biome=classifyBiome(level,temperature,moisture);
+ let kind,size,rate;
+ if(band==='forest'){
+  if(biome===BIOMES.ice||biome===BIOMES.desert)return null;
+  const cluster=noise(scale(dir,RADIUS/152),seed^0xb731);
+  const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
+  rate=forest ? .22+.46*cluster : biome===BIOMES.grass ? .12*clamp((cluster-.42)*2.8,0,1) : biome===BIOMES.coast ? .10 : .014;
+  kind=temperature>.72 && rnd(8)>.22?'broadleaf':'conifer';size=5+rnd(4)*10.2;
+ } else if(band==='grass'){
+  rate=biome===BIOMES.ice?.02:biome===BIOMES.desert?.08:.72;
+  kind='grass';size=.23+rnd(4)*.69;
+ } else {
+  rate=biome===BIOMES.alpine||biome===BIOMES.desert?.33:.12;
+  kind='stone';size=.22+rnd(4)**2*2.35;
+ }
+ if(rnd(3)>=rate)return null;
+ const cellFrame=landingFrame(dir);
+ const slope=Math.hypot(relief(localDirection(cellFrame,1.5,0),seed,basin)-level,relief(localDirection(cellFrame,0,1.5),seed,basin)-level)/1.5;
+ if(slope>(band==='forest'?.55:1.5))return null;
+ return {kind,size,cellFrame,heading:rnd(5)*6.28318,variation:rnd(6)};
+}
+export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
- const insert=(kind,x,y,h,s,yaw,variation)=>out[kind].push(x,y,h,s,yaw,variation);
  const [ax,ay]=anchor,aim=localDirection(frame,ax,ay),basin=basinForSeed(seed);
  for(const band of only){
   const {spacing,extent}=propBands[band],key=band==='forest'?10:band==='grass'?20:30;
-  for(const {direction:dir,rnd} of planetCells(aim,spacing,extent,seed,key)){
+  const window=cache?.(seed,band);
+  for(const {direction:dir,rnd,row,col} of planetCells(aim,spacing,extent,seed,key)){
    const east=dot(dir,frame.east),north=dot(dir,frame.north);
    if((east*RADIUS-ax)**2+(north*RADIUS-ay)**2>(extent+spacing+14)**2)continue;
-   const level=relief(dir,seed,basin);if(level<Math.max(4,localWaterLevel(dir,basin)+1))continue;
-   const x=east*(RADIUS+level),y=north*(RADIUS+level);
+   const id=window?row+','+col:null;
+   const cell=window?.previous?.get(id)??{level:relief(dir,seed,basin)};
+   window?.current.set(id,cell);
+   const x=east*(RADIUS+cell.level),y=north*(RADIUS+cell.level);
    if((x-ax)**2+(y-ay)**2>extent**2)continue;
-   const {temperature,moisture}=biomeClimate(dir,level,seed);
-   const biome=classifyBiome(level,temperature,moisture);
-   const cluster=noise(scale(dir,RADIUS/152),seed^0xb731);
-   let kind,size,rate;
-   if(band==='forest'){
-    const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
-    rate=forest ? .22+.46*cluster : biome===BIOMES.grass ? .12*clamp((cluster-.42)*2.8,0,1) : biome===BIOMES.coast ? .10 : .014;
-    if(biome===BIOMES.ice||biome===BIOMES.desert)continue;
-    kind=temperature>.72 && rnd(8)>.22?'broadleaf':'conifer';size=5+rnd(4)*10.2;
-   } else if(band==='grass'){
-    rate=biome===BIOMES.ice?.02:biome===BIOMES.desert?.08:.72;
-    kind='grass';size=.23+rnd(4)*.69;
-   } else {
-    rate=biome===BIOMES.alpine||biome===BIOMES.desert?.33:.12;
-    kind='stone';size=.22+rnd(4)**2*2.35;
-   }
-   if(rnd(3)>=rate)continue;
-   const cellFrame=landingFrame(dir);
-   const slope=Math.hypot(relief(localDirection(cellFrame,1.5,0),seed)-level,relief(localDirection(cellFrame,0,1.5),seed)-level)/1.5;
-   if(slope>(band==='forest'?.55:1.5))continue;
-   const terrain=meshHeight(x,y),yaw=rebaseHeading(cellFrame,frame,rnd(5)*6.28318);
-   insert(kind,x,y,terrain-.03,size,yaw,rnd(6));
+   if(cell.plant===undefined)cell.plant=plantForCell(dir,rnd,seed,cell.level,band,basin);
+   if(!cell.plant)continue;
+   const {kind,size,cellFrame,heading,variation}=cell.plant;
+   const terrain=meshHeight(x,y),yaw=rebaseHeading(cellFrame,frame,heading);
+   out[kind].push(x,y,terrain-.03,size,yaw,variation);
   }
  }
  return Object.fromEntries(shapes.map(k=>[k,out[k].length?new Float32Array(out[k]):EMPTY()]));

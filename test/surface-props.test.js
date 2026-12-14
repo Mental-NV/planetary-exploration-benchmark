@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fromGeo, seedFromText} from '../src/world.js';
-import {landingFrame,landingPoint} from '../src/landing.js';
-import {scatterSurface,makePropMesh,shapes} from '../src/surface-props.js';
+import {landingFrame,landingPoint,localDirection} from '../src/landing.js';
+import {scatterSurface,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
 
 test('procedural detail meshes contain finite interleaved vertices and outward unit normals',()=>{
  for(const k of shapes){
@@ -44,4 +44,18 @@ test('adjacent streamed windows reuse identical instance transforms',()=>{
   if(prior){overlap++;assert.deepEqual(prior,b.slice(k,k+6));}
  }
  assert.ok(overlap>300);
+});
+
+test('cached cell facts preserve exact transforms through rebases, band refresh and reseeding',()=>{
+ const seed=seedFromText('Aster'),other=seedFromText('Atlas'),d=fromGeo(.31,.53);
+ const site=landingFrame(landingPoint(d,seed)),cache=makePropCellCache();
+ const next=landingFrame(localDirection(site,37,12));
+ const scenarios=[
+  [site,seed,(x,y)=>x-y,[0,0],undefined],
+  [next,seed,(x,y)=>y-x,[1,2],undefined],
+  [next,seed,(x,y)=>x*.1,[65,-18],['grass']],
+  [next,other,(x,y)=>y*.1,[2,3],undefined],
+  [site,seed,()=>3,[0,0],undefined],
+ ];
+ for(const args of scenarios)assert.deepEqual(scatterSurface(...args,cache),scatterSurface(...args));
 });

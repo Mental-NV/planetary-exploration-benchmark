@@ -1,5 +1,5 @@
 import {dot,cross,unit} from './world.js';
-import {shapes,visibleAt,propBands,scatterSurface,makePropMesh} from './surface-props.js';
+import {shapes,visibleAt,propBands,scatterSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -91,7 +91,7 @@ export function makePropsRenderer(gl,makeProgram){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  let shadowCache=null;
  let prepared=null,siteSeed=0,sampleHeight=null;
- const anchors={},pending=new Map();
+ const anchors={},pending=new Map(),cells=makePropCellCache();
  let rendered={draws:0,triangles:0,instances:0};
  function upload(values,kinds){
   shadowCache=null;
@@ -115,7 +115,7 @@ export function makePropsRenderer(gl,makeProgram){
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
   pending.clear();
   for(const key of Object.keys(propBands))anchors[key]=[...anchor];
-  upload(scatterSurface(frame,seed,meshHeight,anchor),shapes);
+  upload(scatterSurface(frame,seed,meshHeight,anchor,undefined,cells),shapes);
  }
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){
@@ -127,7 +127,7 @@ export function makePropsRenderer(gl,makeProgram){
    const build=()=>{
     if(prepared!==label.frame||pending.get(key)!==label)return;
     pending.delete(key);anchors[key]=label.anchor;
-    upload(scatterSurface(frame,siteSeed,sampleHeight,label.anchor,[key]),def.kinds);
+    upload(scatterSurface(frame,siteSeed,sampleHeight,label.anchor,[key],cells),def.kinds);
    };
    if(window.requestIdleCallback)requestIdleCallback(build,{timeout:180});else setTimeout(build,0);
   }
