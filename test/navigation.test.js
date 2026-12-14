@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -69,5 +69,22 @@ test('rebase correction preserves cruise pose but yields exact eye height at tou
   assert.equal(terrainClearance(2,correction),2);
   assert.ok(terrainClearance(6,correction)>=2);
   assert.ok(Math.abs(terrainClearance(2.0001,correction)-2)<.0002);
+ }
+});
+
+test('low flight refreshes finer terrain before reaching the standard streaming boundary',()=>{
+ assert.equal(streamRadius(2),96);
+ assert.ok(streamRadius(8)<125);
+ assert.ok(streamRadius(12)<250);
+ for(let h=3;h<=30;h++)assert.ok(streamRadius(h)>streamRadius(h-1));
+ assert.equal(streamRadius(30),7600);
+ assert.equal(streamRadius(120),7600);
+});
+
+test('near-ground streaming preserves a safe first-frame clearance, then settles at eye height',()=>{
+ for(const delta of [-5,3]){
+  assert.equal(terrainClearance(8,delta,8),8+delta);
+  assert.equal(terrainClearance(2,delta,8),2);
+  assert.ok(terrainClearance(4,delta,8)>=2);
  }
 });

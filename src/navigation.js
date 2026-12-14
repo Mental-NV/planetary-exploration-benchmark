@@ -5,9 +5,15 @@ export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
 export const REBASE_MIN_ALTITUDE=30;
 // Keep the entire correction at swap altitude, ease it out during approach,
 // and never lower the eye into the rendered terrain.
-export function terrainClearance(alt,correction){
- const t=clamp((alt-EYE_HEIGHT)/(REBASE_MIN_ALTITUDE-EYE_HEIGHT),0,1);
+export function terrainClearance(alt,correction,fullAt=REBASE_MIN_ALTITUDE){
+ const t=clamp((alt-EYE_HEIGHT)/Math.max(.001,fullAt-EYE_HEIGHT),0,1);
  return Math.max(EYE_HEIGHT,alt+correction*t*t*(3-2*t));
+}
+// Build closer to the eye in low flight, where sparse old triangles
+// otherwise disagree with the replacement's fine surface.
+export function streamRadius(alt){
+ const t=clamp((alt-EYE_HEIGHT)/(REBASE_MIN_ALTITUDE-EYE_HEIGHT),0,1);
+ return 96+(7600-96)*t**4;
 }
 export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0});
 export function move(nav,controls,dt,alt,wide=false){

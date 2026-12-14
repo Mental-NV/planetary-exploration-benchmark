@@ -10,7 +10,7 @@ import {PRESETS,resolution,percentile} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
-import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance} from './navigation.js';
+import {makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
@@ -69,7 +69,9 @@ try {
  const solar=document.querySelector('#solar'),solarRate=document.querySelector('#solar-rate'),weather=document.querySelector('#weather'),quality=document.querySelector('#quality');
  const tuning=Object.fromEntries(['cloud-density','wind','waves','fov','exposure','terrain-detail','vegetation-density'].map(key=>[key,document.getElementById(key)]));
  const diagnostics=document.querySelector('#diagnostics'),perfOutput=document.querySelector('#perf'),flightData=document.querySelector('#flight-data');
- let previousCamera=null,speed=0,heightBias=0;
+ let previousCamera=null,speed=0,heightBias=0,biasFullAt=REBASE_MIN_ALTITUDE,preserveFirstEye=false;
+ let rejectedStream=null;
+ const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
  const qa=new URLSearchParams(location.search).has('qa');
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
@@ -80,14 +82,15 @@ try {
  let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null,qaCloudDiagnostic=0; // Only set by ?qa probes.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,canvasEngaged=false,landing=null,flight=null,lastDirection=null,job=0;
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
-  landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;ground.prepare(landing,seed);
+  landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;rejectedStream=null;ground.prepare(landing,seed);
   props.setSite(landing,seed,ground.heightAt);
  };
  const render=()=>{
   if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
-  if(!paused){seconds+=dt;heightBias*=Math.exp(-dt*1.6);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
+  if(!paused){seconds+=dt;if(!preserveFirstEye)heightBias*=Math.exp(-dt*1.6);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
+  preserveFirstEye=false;
   const sun=currentSun();
   const preset=PRESETS[quality.value]??PRESETS.high;
   const [w,h]=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
@@ -120,7 +123,7 @@ try {
    const x=nav.x*keep,y=nav.y*keep;
    const look=tour?.shot?cameraLook(landing,nav.yaw,nav.pitch):cameraLook(landing,lerp(Math.PI,nav.yaw,keep),lerp(pitch,nav.pitch,keep),nav.roll*keep);
    ({right:r,up,forward:f}=look);
-   localCamera=[x,y,ground.heightAt(x,y)+(isLocal()?terrainClearance(alt,heightBias):alt)];
+   localCamera=[x,y,ground.heightAt(x,y)+(isLocal()?clearance():alt)];
    const world=relativeToWorld(landing,relief(landing.d,seed),...localCamera);
    worldCamera=scale(world,1/RADIUS);coords=toGeo(world);
   }
@@ -484,25 +487,34 @@ try {
  function reset(){
   if(contextLost||gl.isContextLost())return;
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
-  lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;lastSwap=null;ground.cancel();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
+  lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.cancel();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
  window.addEventListener('resize',render);
  function rebaseIfNeeded(){
-  if(!isLocal()||globe||alt<REBASE_MIN_ALTITUDE||Math.hypot(nav.x,nav.y)<7600)return;
+  if(!isLocal()||globe||nav.grounded||alt<=EYE_HEIGHT||Math.hypot(nav.x,nav.y)<streamRadius(alt))return;
+  if(rejectedStream&&rejectedStream.site===landing&&
+    Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<24&&alt<rejectedStream.alt+1)return;
   const before=landing;
-  const eye=()=>relativeToWorld(before,relief(before.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+terrainClearance(alt,heightBias));
+  const eye=()=>relativeToWorld(before,relief(before.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
   const target=landingFrame(unit(eye()));
   ground.queue(target,seed,(newHeight,commit)=>{
-   if(!isLocal()||landing!==before||globe||alt<REBASE_MIN_ALTITUDE)return;
+   if(!isLocal()||landing!==before||globe||nav.grounded||alt<=EYE_HEIGHT||Math.hypot(nav.x,nav.y)<streamRadius(alt))return;
    const priorEye=eye(),priorView=lastView;
    const [x,y,z]=worldToSite(target,relief(target.d,seed),priorEye);
    const floor=newHeight(x,y);
-   if(z-floor<EYE_HEIGHT)return;
+   if(z-floor<EYE_HEIGHT){
+    rejectedStream={site:before,x:nav.x,y:nav.y,alt};
+    return;
+   }
    commit();
+   rejectedStream=null;
    landing=target;[lat,lon]=toGeo(target.d);
-   nav.x=x;nav.y=y;Object.assign(nav,rebaseView(before,target,nav));
-   heightBias=z-floor-alt;
+   const velocity=add(scale(before.east,nav.vx),scale(before.north,nav.vy));
+   nav.x=x;nav.y=y;nav.vx=dot(velocity,target.east);nav.vy=dot(velocity,target.north);
+   Object.assign(nav,rebaseView(before,target,nav));
+   heightBias=z-floor-alt;biasFullAt=Math.min(alt,REBASE_MIN_ALTITUDE);
+   preserveFirstEye=true;
    // Install the foliage before drawing the first frame from this terrain.
    // This is an atomic visual update, not a guarantee of zero CPU hitch.
    props.setSite(landing,seed,ground.heightAt,[x,y]);

@@ -12,7 +12,7 @@ Open http://127.0.0.1:4173/. No package install is required. The server serves s
 - Double-click the planet to select a nearby viable landing site, then click **Descend**. Without selection the site is seeded and chosen automatically. **Pause flight** freezes the view; **Resume flight** continues. At the bottom, **Return to orbit** takes you back out. Press **R** to reset.
 - Run `npm test` for deterministic terrain, shared-edge stitching, and flight interpolation checks.
 
-- After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Walking and flight below 30 m stay in the local landing area. At higher clearance, low flight can stream terrain beyond the original landing area. Above 23 km you can fly around the globe; descend below 18 km to return to a new local area. Press **O** in global flight to switch to orbital controls.
+- After landing, use **WASD** or the arrow keys to walk, drag to look, and **Space/Ctrl** to rise and lower. **Shift** boosts speed; **Q/E** rolls in flight. **H** hides the HUD and **F** toggles fullscreen. Walking stays in the local landing area. In free flight, terrain can stream even close to the ground; climb if a new mesh would intersect the camera. Above 23 km you can fly around the globe; descend below 18 km to return to a new local area. Press **O** in global flight to switch to orbital controls.
 
 - The **Cinematic tour** button (or **C**) starts a 116-second real-time tour through orbital sunrise, mountains, forest and ocean. Press **Esc** to resume manual control, or **H** for an unobstructed view.
 
