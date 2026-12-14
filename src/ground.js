@@ -1,6 +1,6 @@
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
-import {makeRing,ringIndex,RING_STRIDE} from './landing.js';
+import {makeRingSource,ringIndex,RING_STRIDE} from './landing.js';
  // Interpolate the same two triangles sent to the mesh, not a more
  // detailed analytic height that could put the camera below a coarse tile.
 export function meshHeight(rings,x,y,channel=2){
@@ -69,8 +69,8 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   if(!staging)return;
   dispose(staging.rings);staging=null;
  }
- function upload(target,s,l){
-  const {data,indices}=makeRing(target,s,l,levels);
+ function upload(source,l){
+  const {data,indices}=source(l);
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
@@ -87,15 +87,17 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   cancel();
   if(frame===target&&seed===s)return;
   dispose(rings);frame=target;seed=s;rings=[];
-  for(let l=0;l<levels;l++)rings.push(upload(target,s,l));
+  const source=makeRingSource(target,s,levels);
+  for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
  function queue(target,s,onReady){
   if(staging)return false;
   const job=staging={rings:[]};
+  const source=makeRingSource(target,s,levels);
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
   const next=()=>{
    if(staging!==job)return;
-   for(let i=0;i<3&&job.rings.length<levels;i++)job.rings.push(upload(target,s,job.rings.length));
+   for(let i=0;i<3&&job.rings.length<levels;i++)job.rings.push(upload(source,job.rings.length));
    if(job.rings.length<levels){schedule(next);return;}
    staging=null;
    // The caller can compute clearance against the staging mesh and atomically

@@ -120,3 +120,10 @@ The capture path was exercised in headless SwiftShader at 409×256 actual buffer
 ### Cloud base and interior comparison
 
 `tooling/cloud-structure.mjs` fixes the Aster camera, noon lighting and animation time, saves canvas-only images plus central premultiplied RGBA from the volume buffer. High at 640 × 400 CSS and render pixels, DPR 1, SwiftShader. Compare the same inside and offset cameras at 3.45 km, cloud-base views at 2.15 km with east offsets 2.1 km and 6.5 km, dense storm, above-cloud and ground controls. The new cells make the base boundaries visible in the two partly cloudy views; the storm interior remains relatively uniform. These are matched stills, not motion/performance evidence. `tooling/weather-smoke.mjs` checks that storm clouds obscure distant terrain but do not cover the near foreground below the shell.
+
+
+## Terrain sample reuse comparison
+
+Run `PLANET_BASE_CHECKOUT=/path/to/baseline node tooling/terrain-build-cost.mjs` with the pre-cache baseline (commit `af82d88`) checked out separately. The three Aster camera frames cover mid-latitude, highland and coast. It builds 21 rings per site, asserts exact equality of vertices, indices and reference centers against the baseline, and alternates 10 timed builds per version after the equality warmup. It reports process CPU and elapsed wall time separately. This isolates terrain construction; it excludes GPU upload, viewport drawing, browser frame pacing and macOS performance.
+
+One cloud Node 24.24 run with 10 builds per version measured median CPU time of 107 → 82 ms (mid-latitude), 360 → 209 ms (highland), and 101 → 60 ms (far shore), with exactly equal geometry in all three. Other concurrent work can affect wall-clock time; these numbers are not frame times or a native-device benchmark.

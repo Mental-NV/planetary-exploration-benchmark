@@ -54,3 +54,13 @@ test('horizon selection bounds distant terrain work conservatively',async()=>{
  assert.ok(lastVisibleRing([12000,12000,2],21)>=low);
  assert.equal(lastVisibleRing([0,0,2],0),-1);
 });
+
+test('one terrain source can build stitched rings in any order',async()=>{
+ const {makeRingSource,makeRing,landingFrame}=await import('../src/landing.js');
+ const {fromGeo,seedFromText}=await import('../src/world.js');
+ const seed=seedFromText('Aster'),frame=landingFrame(fromGeo(.21,1.52));
+ const cached=makeRingSource(frame,seed);
+ for(const l of [12,8,7,9,0,1,20,19,7]){
+  assert.deepEqual(cached(l),makeRing(frame,seed,l));
+ }
+});

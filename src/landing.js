@@ -56,11 +56,15 @@ export function ringIndex(i,j,l,levels=21){
  }
  return (j+8)*17+i+8;
 }
-export function makeRing(frame,seed,level,levels=21){
- const basin=basinForSeed(seed),s=2**level,r=8,center=scale(frame.d,RADIUS+relief(frame.d,seed,basin));
- const data=new Float32Array((r*2+1)**2*RING_STRIDE);
- const raw=(i,j)=>{
-  const d=localDirection(frame,i*s,j*s);
+// A landing site is generated once per frame. Co-located samples at the
+// 2:1 LOD boundaries, and neighbors used by stitching, share exact data.
+export function makeRingSource(frame,seed,levels=21){
+ const basin=basinForSeed(seed),r=8,center=scale(frame.d,RADIUS+relief(frame.d,seed,basin));
+ const samples=new Map();
+ const raw=(x,y)=>{
+  const key=levels<=21?x*33554432+y:x+","+y; // Default ±2^23 m axes pack exactly.
+  const previous=samples.get(key);if(previous)return previous;
+  const d=localDirection(frame,x,y);
   const h=relief(d,seed,basin),surface=localWaterLevel(d,basin);
   const waterline=waterlineFor(d,basin,h);
   const local=add(scale(d,RADIUS+Math.max(surface,h)),scale(center,-1));
@@ -71,27 +75,35 @@ export function makeRing(frame,seed,level,levels=21){
    const gradY=(relief(localDirection(cell,0,step),seed,basin)-relief(localDirection(cell,0,-step),seed,basin))/(2*step);
    n=unit(add(d,add(scale(cell.east,-gradX),scale(cell.north,-gradY))));
   }
-  return [dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),i*s,j*s,h,waterline,
+  const vertex=[dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),x,y,h,waterline,
     dot(n,frame.east),dot(n,frame.north),dot(n,frame.d)];
+  samples.set(key,vertex);return vertex;
  };
- let n=0;
- for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
-  // Adjacent rings have a 2:1 spacing ratio. Project odd outer edge
-  // samples onto the coarse ring's edge, including the radial component.
-  let p=raw(i,j);
-  if(level<levels-1 && Math.abs(i)===r && j%2)
-   p=add(scale(raw(i,j-1),.5),scale(raw(i,j+1),.5));
-  if(level<levels-1 && Math.abs(j)===r && i%2)
-   p=add(scale(raw(i-1,j),.5),scale(raw(i+1,j),.5));
-  data.set(p,n);n+=RING_STRIDE;
- }
- const faces=[];
- for(let j=-r;j<r;j++)for(let i=-r;i<r;i++){
-  if(level>0&&i>=-4&&i<4&&j>=-4&&j<4)continue;
-  const a=ringIndex(i,j,level,levels),b=ringIndex(i+1,j,level,levels);
-  const c=ringIndex(i,j+1,level,levels),d=ringIndex(i+1,j+1,level,levels);
-  if(a!==b&&b!==c&&c!==a)faces.push(a,b,c);
-  if(b!==d&&d!==c&&c!==b)faces.push(b,d,c);
- }
- return {data,indices:new Uint16Array(faces),center};
+ return level=>{
+  const s=2**level,data=new Float32Array((r*2+1)**2*RING_STRIDE);
+  const at=(i,j)=>raw(i*s,j*s);
+  let n=0;
+  for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++){
+   // Adjacent rings have a 2:1 spacing ratio. Project odd outer edge
+   // samples onto the coarse ring's edge, including the radial component.
+   let p=at(i,j);
+   if(level<levels-1 && Math.abs(i)===r && j%2)
+    p=add(scale(at(i,j-1),.5),scale(at(i,j+1),.5));
+   if(level<levels-1 && Math.abs(j)===r && i%2)
+    p=add(scale(at(i-1,j),.5),scale(at(i+1,j),.5));
+   data.set(p,n);n+=RING_STRIDE;
+  }
+  const faces=[];
+  for(let j=-r;j<r;j++)for(let i=-r;i<r;i++){
+   if(level>0&&i>=-4&&i<4&&j>=-4&&j<4)continue;
+   const a=ringIndex(i,j,level,levels),b=ringIndex(i+1,j,level,levels);
+   const c=ringIndex(i,j+1,level,levels),d=ringIndex(i+1,j+1,level,levels);
+   if(a!==b&&b!==c&&c!==a)faces.push(a,b,c);
+   if(b!==d&&d!==c&&c!==b)faces.push(b,d,c);
+  }
+  return {data,indices:new Uint16Array(faces),center};
+ };
+}
+export function makeRing(frame,seed,level,levels=21){
+ return makeRingSource(frame,seed,levels)(level);
 }
