@@ -499,22 +499,29 @@ try {
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
  window.addEventListener('resize',render);
  function rebaseIfNeeded(){
-  if(!isLocal()||globe||nav.grounded||alt<=EYE_HEIGHT||Math.hypot(nav.x,nav.y)<streamRadius(alt))return;
-  if(rejectedStream&&rejectedStream.site===landing&&
-    Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<24&&clearance()<rejectedStream.retryClearance)return;
+  const walking=nav.grounded;
+  const radius=walking?32:streamRadius(alt);
+  const canSwap=()=>isLocal()&&!globe&&nav.grounded===walking&&
+   (walking||alt>EYE_HEIGHT)&&Math.hypot(nav.x,nav.y)>=(walking?radius:streamRadius(alt));
+  if(!canSwap())return;
+  if(rejectedStream&&rejectedStream.site===landing&&rejectedStream.walking===walking&&
+    Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<(walking?12:24)&&
+    (walking||clearance()<rejectedStream.retryClearance))return;
   const before=landing;
   const eye=()=>relativeToWorld(before,relief(before.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
   const target=landingFrame(unit(eye()));
   ground.queue(target,seed,(newHeight,commit)=>{
-   if(!isLocal()||landing!==before||globe||nav.grounded||alt<=EYE_HEIGHT||Math.hypot(nav.x,nav.y)<streamRadius(alt))return;
+   if(landing!==before||!canSwap())return;
    const priorEye=eye(),priorView=lastView;
    const [x,y,z]=worldToSite(target,relief(target.d,seed),priorEye);
-   const floor=newHeight(x,y);
-   if(z-floor<EYE_HEIGHT){
-    const retryClearance=streamRetryClearance(clearance(),z-floor);
-    rejectedStream={site:before,x:nav.x,y:nav.y,retryClearance};
+   const floor=newHeight(x,y), projected=z-floor;
+   // A walking camera stays exactly two metres above the drawn surface.
+   // Defer a swap if the two meshes disagree enough to cause a footstep pop.
+   if(walking?Math.abs(projected-EYE_HEIGHT)>.12:projected<EYE_HEIGHT){
+    const retryClearance=walking?null:streamRetryClearance(clearance(),projected);
+    rejectedStream={site:before,x:nav.x,y:nav.y,retryClearance,walking};
     if(streamTrace&&streamTrace.refusals.length<100)
-     streamTrace.refusals.push({alt,projected:z-floor,retryClearance});
+     streamTrace.refusals.push({alt,projected,retryClearance,walking});
     return;
    }
    commit();
@@ -523,7 +530,7 @@ try {
    const velocity=add(scale(before.east,nav.vx),scale(before.north,nav.vy));
    nav.x=x;nav.y=y;nav.vx=dot(velocity,target.east);nav.vy=dot(velocity,target.north);
    Object.assign(nav,rebaseView(before,target,nav));
-   heightBias=z-floor-alt;biasFullAt=Math.min(alt,REBASE_MIN_ALTITUDE);
+   heightBias=walking?0:projected-alt;biasFullAt=Math.min(alt,REBASE_MIN_ALTITUDE);
    preserveFirstEye=true;
    // Install the foliage before drawing the first frame from this terrain.
    // This is an atomic visual update, not a guarantee of zero CPU hitch.
@@ -531,7 +538,7 @@ try {
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
    const oldX=Math.hypot(...worldToSite(before,relief(before.d,seed),priorEye).slice(0,2));
    render();
-   if(qa)lastSwap={correction,moving,oldX,firstProps:props.counts().instances,priorView,nextView:lastView};
+   if(qa)lastSwap={correction,moving,oldX,walking,projected,firstProps:props.counts().instances,priorView,nextView:lastView};
   });
  }
  function navTick(now){

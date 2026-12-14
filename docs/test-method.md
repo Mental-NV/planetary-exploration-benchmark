@@ -37,6 +37,10 @@ In headless Chromium SW rendering, with the simulation clock frozen, the test mo
 
 `tooling/terrain-recovery-smoke.mjs` leaves the renderer clock running at a rough Aster mountain location. Starting at 8 m, it confirms that a higher replacement mesh is refused, uses Shift+Space to climb, verifies the eventual swap preserves the first-frame eye, and checks at least 2.2 s of post-swap motion. The signed height correction is rate-limited to 2 m per second of accumulated renderer time and actual sampled clearance stays at or above 2 m. The final Ctrl+Shift landing checks 2 m against the current mesh. This is one software-rendered terrain fixture, not evidence of presented cadence or overall smoothness.
 
+## Grounded terrain streaming
+
+`tooling/ground-stream-smoke.mjs` starts the Aster camera one metre inside the 32 m request radius and holds the normal strafe and boost keys through two successive terrain swaps without resetting. It checks the full look basis and limits displacement caused by the swap to 12 cm. The test samples actual eye clearance against the current mesh after both swaps, then confirms normal Space lift-off. The renderer clock is paused for geometry verification; this is not a test of frame pacing or indefinite walking. Set `PLANET_WALK_MOUNTAIN=1` for the separate mountain route.
+
 ## Near-ground lighting
 Run `tooling/shadow-smoke.mjs` with headless Chromium. At a frozen forest waypoint it captures the same sun angle and visible vegetation with shadows on, off, and back on. It checks that the image differs only when changing the shadow state, that shadows are disabled beyond their altitude window and at the site's darkest hour, and that WebGL reports no error. This validates rendered contribution, not lighting realism or hardware performance.
 
