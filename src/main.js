@@ -72,7 +72,8 @@ try {
  let previousCamera=null,speed=0,heightBias=0,biasFullAt=REBASE_MIN_ALTITUDE,preserveFirstEye=false;
  let rejectedStream=null;
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
- const qa=new URLSearchParams(location.search).has('qa');
+ const query=new URLSearchParams(location.search);
+ const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
  let streamTrace=null;
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
@@ -94,7 +95,7 @@ try {
   preserveFirstEye=false;
   const sun=currentSun();
   const preset=PRESETS[quality.value]??PRESETS.high;
-  const [w,h]=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
+  const [w,h]=fixed1080?[1920,1080]:resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   const weatherAmount=clamp((tour?.shot?.weather??Number(weather.value))*Number(tuning['cloud-density'].value),0,1.3);
   const activeCloud=weatherAmount>.015;

@@ -5,6 +5,7 @@ import {blendCoverage} from './blend-coverage.mjs';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const traceMode=process.env.PLANET_TRACE==='1';
+const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const statsOnly=traceMode||process.env.PLANET_STATS_ONLY==='1';
 await mkdir(dir,{recursive:true});
 const nativeExecutable=process.env.PLANET_CHROMIUM;
@@ -24,7 +25,7 @@ try {
   window.contextLosses=0;
   document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);
  });
- await page.goto('http://127.0.0.1:4173/?qa');
+ await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':''));
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
  if(process.env.PLANET_WARMUP==='1'||traceMode){
@@ -38,10 +39,11 @@ try {
  const config=await page.evaluate(()=>{
   const g=document.querySelector('canvas').getContext('webgl2');
   const ext=g.getExtension('WEBGL_debug_renderer_info');
-  return {...window.planetProbe.stats(),viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+  return {...window.planetProbe.stats(),framebuffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
     renderer:ext?g.getParameter(ext.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER),
     browser:navigator.userAgent,visibility:document.visibilityState,seed:document.querySelector('#seed').value,weather:document.querySelector('#weather').value};
  });
+ if(fixed1080)assert.deepEqual(config.framebuffer,[1920,1080]);
  if(traceMode)assert.equal(config.visibility,'visible','the trace tab must be in the foreground');
  const cdp=traceMode?await browser.newBrowserCDPSession():null;
  if(cdp)await cdp.send('Tracing.start',{
@@ -110,13 +112,21 @@ try {
  await reached('Return to orbit');
  const groundPixels=traceMode?null:await rendered('landing');
  if(!traceMode)assert.ok(groundPixels.some((v,i)=>Math.abs(v-orbitPixels[i])>=12),'landing pixels must differ from orbital pixels');
- const ground=await page.evaluate(()=>({nav:window.planetProbe.nav(),clearance:window.planetProbe.eyeClearance()}));
+ const ground=await page.evaluate(()=>{
+  const g=document.querySelector('canvas').getContext('webgl2');
+  return {nav:window.planetProbe.nav(),clearance:window.planetProbe.eyeClearance(),framebuffer:[g.drawingBufferWidth,g.drawingBufferHeight]};
+ });
+ if(fixed1080)assert.deepEqual(ground.framebuffer,[1920,1080]);
  assert.ok(ground.nav.grounded&&Math.abs(ground.clearance-2)<.001,JSON.stringify(ground));
  await page.getByRole('button',{name:'Return to orbit',exact:true}).click({timeout:90000});
  await reached('Descend');
  const returnPixels=traceMode?null:await rendered('return to orbit');
  if(!traceMode)assert.ok(returnPixels.some((v,i)=>Math.abs(v-groundPixels[i])>=12),'return pixels must differ from landing pixels');
- const orbit=await page.evaluate(()=>window.planetProbe.nav());
+ const orbit=await page.evaluate(()=>{
+  const g=document.querySelector('canvas').getContext('webgl2');
+  return {...window.planetProbe.nav(),framebuffer:[g.drawingBufferWidth,g.drawingBufferHeight]};
+ });
+ if(fixed1080)assert.deepEqual(orbit.framebuffer,[1920,1080]);
  assert.ok(orbit.alt>=49_999_999,JSON.stringify(orbit));
  // Let the final ascent marker observe the settled phase before ending.
  if(traceMode)await page.waitForFunction(()=>performance.getEntriesByName('aster:ascent:end').length===1);
@@ -145,7 +155,7 @@ try {
   const pct=p=>delta.length?delta[Math.ceil(p*delta.length)-1]:null;
   return {frames:frames.length,p50Ms:pct(.50),p95Ms:pct(.95),p99Ms:pct(.99),over33ms:delta.filter(x=>x>33.4).length};
  }
- const result={revision,mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
+ const result={revision,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   blendCoverage:{descent:blendCoverage(samples,'descent'),ascent:blendCoverage(samples,'ascent')},
