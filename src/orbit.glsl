@@ -41,8 +41,14 @@ vec3 sky(vec3 d){
  float nebula=fbm(d,11.,5,314159u);
  float st=hash(ivec3(floor(d*820.)),5813u);
  float halo=pow(max(0.,dot(d,sun)),220.);
- vec3 c=vec3(.0011,.0018,.0043)+vec3(.033,.023,.039)*dust*nebula+vec3(1.,.55,.24)*halo*.25;
- return c+pow(smoothstep(.996,1.,st),9.)*mix(vec3(.6,.8,1.),vec3(1.,.77,.57),noise(d*71.,13u));
+ vec3 c=vec3(.0011,.0018,.0043)+vec3(.033,.023,.039)*dust*nebula;
+ // The eye cannot make out faint stars under a sunlit, low-altitude
+ // sky. Leave the Sun, Moon and atmospheric scattering independent.
+ float localSun=dot(normalize(camera),sun);
+ float daylightAdaptation=smoothstep(-.18,.03,localSun)*
+    (1.-smoothstep(19000.,85000.,max(0.,length(camera)-1.)*6371000.));
+ float starVisibility=1.-.997*daylightAdaptation;
+ return c*starVisibility+vec3(1.,.55,.24)*halo*.25+starVisibility*pow(smoothstep(.996,1.,st),9.)*mix(vec3(.6,.8,1.),vec3(1.,.77,.57),noise(d*71.,13u));
 }
 // The moon uses the same metric scale as the planet. A cellular crater
 // field gives rim lighting without textures or a mesh.
