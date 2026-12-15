@@ -62,11 +62,14 @@ export function makeGroundRenderer(gl,makeProgram,frag){
  const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail'].map(x=>[x,gl.getUniformLocation(program,x)]));
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
+ let worker=null,workerFailed=false;
+ function stopWorker(){worker?.terminate();worker=null;}
  function dispose(list){
   for(const r of list){gl.deleteVertexArray(r.vao);gl.deleteBuffer(r.vbo);gl.deleteBuffer(r.ibo);}
  }
  function cancel(){
   if(!staging)return;
+  if(staging.waiting){clearTimeout(staging.timeout);stopWorker();}
   dispose(staging.rings);staging=null;
  }
  function upload(source,l){
@@ -92,8 +95,8 @@ export function makeGroundRenderer(gl,makeProgram,frag){
  }
  function queue(target,s,onReady,{budgeted=false}={}){
   if(staging)return false;
-  const job=staging={rings:[]};
-  const source=makeRingSource(target,s,levels);
+  const job=staging={rings:[],waiting:false,timeout:null};
+  let source;
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
   const next=deadline=>{
    if(staging!==job)return;
@@ -113,7 +116,29 @@ export function makeGroundRenderer(gl,makeProgram,frag){
    });
    if(!committed)dispose(job.rings);
   };
-  schedule(next);return true;
+  const local=()=>{source=makeRingSource(target,s,levels);schedule(next);};
+  if(!budgeted||workerFailed||typeof Worker!=='function'){local();return true;}
+  const fallback=()=>{
+   if(staging!==job)return;
+   clearTimeout(job.timeout);job.waiting=false;
+   stopWorker();workerFailed=true;local();
+  };
+  try{
+   worker??=new Worker(new URL('./ground-worker.js',import.meta.url),{type:'module'});
+   job.waiting=true;
+   worker.onerror=e=>{e.preventDefault();fallback();};
+   worker.onmessageerror=fallback;
+   worker.onmessage=({data})=>{
+    if(staging!==job||!job.waiting)return;
+    if(!Array.isArray(data)||data.length!==levels){fallback();return;}
+    clearTimeout(job.timeout);job.waiting=false;
+    worker.onmessage=worker.onmessageerror=worker.onerror=null;
+    source=l=>data[l];schedule(next);
+   };
+   job.timeout=setTimeout(fallback,5000);
+   worker.postMessage({target,seed:s,levels});
+  }catch{fallback();}
+  return true;
  }
  function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};

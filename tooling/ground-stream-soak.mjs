@@ -13,6 +13,11 @@ try {
  page.on('pageerror', e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
  if(resources)await page.addInitScript(observeGL);
+ if(process.env.PLANET_WALK_NO_WORKER==="1")await page.addInitScript(()=>{window.Worker=undefined;});
+ if(process.env.PLANET_WALK_FAIL_WORKER==="module")await page.route("**/ground-worker.js",route=>route.fulfill({
+  contentType:"text/javascript",body:"throw new Error('QA worker module failure');"
+ }));
+ if(process.env.PLANET_WALK_FAIL_WORKER==="1")await page.addInitScript(()=>{window.Worker=class{constructor(){throw new Error("QA worker initialization failure");}};});
  await page.goto('http://127.0.0.1:4173/?qa'+(process.env.PLANET_WALK_MOUNTAIN==='1'?'#mountain':''));
  await page.waitForFunction(()=>document.documentElement.dataset.rendered==='true',null,{timeout:35000});
  await page.evaluate(()=>{
