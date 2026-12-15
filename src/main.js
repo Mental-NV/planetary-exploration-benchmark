@@ -75,6 +75,7 @@ try {
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
  const query=new URLSearchParams(location.search);
  const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
+ const markWalk=qa&&query.has('traceWalk');
  let streamTrace=null;
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
@@ -333,7 +334,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={streamTrace(start=false){if(start)streamTrace={frames:[],refusals:[],swaps:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
+  window.planetProbe={streamTrace(start=false){const current=streamTrace;if(start==='stop'){streamTrace=null;return current;}if(start)streamTrace={frames:[],refusals:[],swaps:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -527,6 +528,8 @@ try {
     return;
    }
    const swapStart=streamTrace?performance.now():0;
+   const swapMark=markWalk&&walking&&streamTrace?`aster:walk:swap:${streamTrace.swaps.length+1}`:null;
+   if(swapMark)performance.mark(swapMark+':start');
    commit();
    rejectedStream=null;
    landing=target;[lat,lon]=toGeo(target.d);
@@ -542,11 +545,13 @@ try {
    const useStaged=preparedProps&&Math.hypot(x,y)<=STAGED_PROPS_MAX_OFFSET;
    props.setSite(landing,seed,ground.heightAt,useStaged?[0,0]:[x,y],useStaged?preparedProps:null);
    const propsDone=streamTrace?performance.now():0;
+   if(swapMark)performance.mark(swapMark+(useStaged?':staged':':fallback'));
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
    const oldX=Math.hypot(...worldToSite(before,relief(before.d,seed),priorEye).slice(0,2));
    render();
    if(qa)lastSwap={correction,moving,oldX,walking,projected,stagedProps:!!useStaged,stagePropsAvailable:!!preparedProps,stageAnchorMeters:Math.hypot(x,y),firstProps:props.counts().instances,priorView,nextView:lastView};
    if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
+   if(swapMark)performance.mark(swapMark+':draw-submitted');
   },{budgeted:walking});
  }
  function navTick(now){

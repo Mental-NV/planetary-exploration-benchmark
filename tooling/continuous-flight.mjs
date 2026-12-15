@@ -17,6 +17,9 @@ try {
  const width=Number(process.env.PLANET_VIEWPORT_WIDTH??800);
  const height=Number(process.env.PLANET_VIEWPORT_HEIGHT??500);
  const quality=process.env.PLANET_QUALITY??'low';
+ const weather=process.env.PLANET_WEATHER;
+ assert.ok(['low','medium','high','ultra'].includes(quality),'Unknown graphics preset');
+ assert.ok(weather===undefined||['0','.38','.72','1'].includes(weather),'Unknown weather option; use 0, .38, .72, or 1');
  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:Number(process.env.PLANET_DPR??1)});
  const errors=[];
  page.on('pageerror', e=>errors.push(e.message));
@@ -32,8 +35,8 @@ try {
   await page.evaluate(()=>window.planetProbe.sample(2));
   await page.keyboard.press('r');
  }
- if(process.env.PLANET_WEATHER!==undefined){
-  await page.locator('#weather').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},process.env.PLANET_WEATHER);
+ if(weather!==undefined){
+  await page.locator('#weather').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},weather);
  }
  if(traceMode)await page.bringToFront();
  const config=await page.evaluate(()=>{
@@ -43,6 +46,8 @@ try {
     renderer:ext?g.getParameter(ext.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER),
     browser:navigator.userAgent,visibility:document.visibilityState,seed:document.querySelector('#seed').value,weather:document.querySelector('#weather').value};
  });
+ assert.equal(config.quality,quality);
+ if(weather!==undefined)assert.equal(config.weather,weather);
  if(fixed1080)assert.deepEqual(config.framebuffer,[1920,1080]);
  if(traceMode)assert.equal(config.visibility,'visible','the trace tab must be in the foreground');
  const cdp=traceMode?await browser.newBrowserCDPSession():null;
