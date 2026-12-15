@@ -110,12 +110,12 @@ export function makePropsRenderer(gl,makeProgram){
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
- function setSite(frame,seed,meshHeight,anchor=[0,0]){
+ function setSite(frame,seed,meshHeight,anchor=[0,0],staged=null){
   if(prepared===frame)return;
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
   pending.clear();
   for(const key of Object.keys(propBands))anchors[key]=[...anchor];
-  upload(scatterSurface(frame,seed,meshHeight,anchor,undefined,cells),shapes);
+  upload(staged??scatterSurface(frame,seed,meshHeight,anchor,undefined,cells),shapes);
  }
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){

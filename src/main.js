@@ -1,3 +1,4 @@
+import {STAGED_PROPS_MAX_OFFSET} from './surface-props.js';
 import {basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
@@ -511,7 +512,7 @@ try {
   const before=landing;
   const eye=()=>relativeToWorld(before,relief(before.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
   const target=landingFrame(unit(eye()));
-  ground.queue(target,seed,(newHeight,commit)=>{
+  ground.queue(target,seed,(newHeight,commit,preparedProps)=>{
    if(landing!==before||!canSwap())return;
    const priorEye=eye(),priorView=lastView;
    const [x,y,z]=worldToSite(target,relief(target.d,seed),priorEye);
@@ -536,12 +537,15 @@ try {
    preserveFirstEye=true;
    // Install the foliage before drawing the first frame from this terrain.
    // This is an atomic visual update, not a guarantee of zero CPU hitch.
-   props.setSite(landing,seed,ground.heightAt,[x,y]);
+   // The staged origin must still cover all visible geometry at commit.
+   // If it is late or the eye moved too far, place props synchronously.
+   const useStaged=preparedProps&&Math.hypot(x,y)<=STAGED_PROPS_MAX_OFFSET;
+   props.setSite(landing,seed,ground.heightAt,useStaged?[0,0]:[x,y],useStaged?preparedProps:null);
    const propsDone=streamTrace?performance.now():0;
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
    const oldX=Math.hypot(...worldToSite(before,relief(before.d,seed),priorEye).slice(0,2));
    render();
-   if(qa)lastSwap={correction,moving,oldX,walking,projected,firstProps:props.counts().instances,priorView,nextView:lastView};
+   if(qa)lastSwap={correction,moving,oldX,walking,projected,stagedProps:!!useStaged,stagePropsAvailable:!!preparedProps,stageAnchorMeters:Math.hypot(x,y),firstProps:props.counts().instances,priorView,nextView:lastView};
    if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
   },{budgeted:walking});
  }

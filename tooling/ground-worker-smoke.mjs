@@ -7,6 +7,8 @@ try{
  await page.goto('http://127.0.0.1:4173/');
  const cases=await page.evaluate(async()=>{
   const {fromGeo,seedFromText}=await import('/src/world.js');
+  const {meshHeight}=await import('/src/ground.js');
+  const {scatterSurface}=await import('/src/surface-props.js');
   const {landingFrame,landingPoint,makeRingSource}=await import('/src/landing.js');
   const worker=new Worker('/src/ground-worker.js',{type:'module'});
   try{
@@ -14,9 +16,10 @@ try{
    for(const [word,lat,lon] of [['Aster',.31,.53],['Voyager',-.73,1.48]]){
     const seed=seedFromText(word),target=landingFrame(landingPoint(fromGeo(lat,lon),seed));
     const expected=makeRingSource(target,seed,21);
-    const rings=await new Promise((resolve,reject)=>{
-     worker.onmessage=e=>resolve(e.data);worker.onerror=reject;
-     worker.postMessage({target,seed,levels:21});
+    const {rings,props}=await new Promise((resolve,reject)=>{
+     let rings;
+     worker.onmessage=({data})=>{if(data.rings)rings=data.rings;else if(Object.hasOwn(data,'props'))resolve({rings,props:data.props});};
+     worker.onerror=reject;worker.postMessage({id:seed,target,seed,levels:21});
     });
     let bytes=0,exact=rings.length===21;
     rings.forEach((r,l)=>{
@@ -27,12 +30,14 @@ try{
       exact&&=a.length===b.length&&a.every((v,i)=>v===b[i]);
      }
     });
-    rows.push({word,bytes,exact});
+    const control=scatterSurface(target,seed,(x,y)=>meshHeight(rings,x,y));
+    const propsExact=Object.entries(control).every(([k,a])=>a.length===props[k].length&&a.every((v,i)=>Object.is(v,props[k][i])));
+    rows.push({word,bytes,exact,propsExact});
    }
    return rows;
   }finally{worker.terminate();}
  });
  assert.equal(cases.length,2);
- assert.ok(cases.every(x=>x.exact&&x.bytes===288072),JSON.stringify(cases));
+ assert.ok(cases.every(x=>x.exact&&x.propsExact&&x.bytes===288072),JSON.stringify(cases));
  console.log(JSON.stringify(cases));
 }finally{await browser.close();}

@@ -14,6 +14,9 @@ export const propBands={
  stone:{spacing:11,extent:640,step:180,kinds:['stone']}
 };
 export {shapes,visibleAt};
+// The grass band has the tightest margin: 168 m extent versus 128 m
+// eye clip, leaving room for the mesh, wind, and a conservative offset.
+export const STAGED_PROPS_MAX_OFFSET=28;
 // Retain one footprint per band. Cache planet-fixed facts only; x/y, yaw,
 // and root height are recomputed against the current tangent frame and mesh.
 export function makePropCellCache(){
