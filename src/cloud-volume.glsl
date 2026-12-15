@@ -56,6 +56,7 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
   } else macro=cloudCover(camera+ray*((start+end)*.5)+wind);
   if(max(macro,backMacro)<.19)return vec4(0.);
  }
+ float stormLight=budget?0.:smoothstep(.50,.92,weather);
  float trans=1.;
  vec3 lit=vec3(0.);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
@@ -68,7 +69,8 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
   }
   float ds=hi-lo,distance=(hi+lo)*.5;
   bool farSide=gap>0.&&distance>=nearLength;
-  vec3 p=camera+ray*(start+distance+(farSide?gap:0.));
+  float fromEye=start+distance+(farSide?gap:0.);
+  vec3 p=camera+ray*fromEye;
   float cover=budget?(farSide?backMacro:macro):cloudCover(p+wind);
   float den=cloudDensity(p+wind,cover,budget);
   if(den>.005){
@@ -76,7 +78,18 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
    float illum=smoothstep(-.16,.16,dot(normalize(p),sun));
    float shadow=exp(-cn*.58);
    float opacity=1.-exp(-den*ds*1350.);
-   vec3 tint=mix(vec3(.021,.036,.066),vec3(.91,.97,1.04)*(.54+scatter*shadow*.68),illum);
+   float light=.54+scatter*shadow*.68;
+   float detailLight=stormLight*(1.-smoothstep(.00038,.00155,fromEye));
+   if(detailLight>0.){
+    // Approximate patchy sunward occlusion using one wind-advected light
+    // field. Evaluate it in the cloud, not at camera coordinates.
+    vec3 lamp=p+wind+sun*.00052;
+    float skyGap=smoothstep(.24,.76,noise(lamp*9200.,seed^904u));
+    float hSample=(length(p)-1.)*6371000.;
+    float interior=smoothstep(2200.,3200.,hSample)*(1.-smoothstep(5100.,6900.,hSample));
+    light*=mix(1.,.44+.81*skyGap,.86*detailLight*interior);
+   }
+   vec3 tint=mix(vec3(.021,.036,.066),vec3(.91,.97,1.04)*light,illum);
    lit+=trans*opacity*tint;
    trans*=1.-opacity;
   }

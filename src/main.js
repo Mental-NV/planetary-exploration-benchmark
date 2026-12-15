@@ -133,8 +133,12 @@ try {
   }
   const lens=lerp(.78,.44,ease(1.6,8.8,1+alt/RADIUS))*Number(tuning.fov.value);
   if(qa)lastView={eye:worldCamera,forward:f,right:r,up,lens};
-  if(streamTrace&&streamTrace.frames.length<1000&&isLocal()&&!globe)
-   streamTrace.frames.push({now,dt,site:[lat,lon],alt,bias:heightBias,clearance:clearance(),eye:worldCamera});
+  if(streamTrace&&isLocal()&&!globe){
+   if(streamTrace.frames.length<streamTrace.frameLimit)
+    streamTrace.frames.push({now,dt,site:[lat,lon],alt,bias:heightBias,clearance:clearance(),eye:worldCamera,
+     tangentSpeedMps:Math.hypot(nav.vx,nav.vy)});
+   else streamTrace.droppedSamples++;
+  }
   const opacity=landing ? 1-ease(4200,16000,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=!!landing;
@@ -334,7 +338,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={streamTrace(start=false){const current=streamTrace;if(start==='stop'){streamTrace=null;return current;}if(start)streamTrace={frames:[],refusals:[],swaps:[]};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
+  window.planetProbe={streamTrace(start=false){const current=streamTrace;if(start==='stop'){streamTrace=null;return current;}if(start)streamTrace={frames:[],refusals:[],swaps:[],frameLimit:markWalk?6000:1000,droppedSamples:0};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -473,7 +477,7 @@ try {
    }
    seconds=s;render();
    return {terrain:ground.heightAt(0,0),height:alt};
-  }, nav(){return {x:nav.x,y:nav.y,alt,global:!!globe,geo:toGeo(globe?.d??landing?.d??fromGeo(lat,lon)),phase:flight?(flight.launch?'descent':'ascent'):'idle',grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y)};}};
+  }, nav(){return {x:nav.x,y:nav.y,alt,global:!!globe,geo:toGeo(globe?.d??landing?.d??fromGeo(lat,lon)),phase:flight?(flight.launch?'descent':'ascent'):'idle',grounded:nav.grounded,terrain:ground.heightAt(nav.x,nav.y),speedScale:nav.speedScale};}};
  }
  canvas.addEventListener('dblclick',e=>{
   if(landing||flight||!orbitView)return;

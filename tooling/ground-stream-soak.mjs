@@ -5,6 +5,9 @@ import {mkdir,open,writeFile} from 'node:fs/promises';
 import {swapGapOverlap} from './stream-gap.mjs';
 import {observeGL} from './gl-observer.mjs';
 const resources=process.env.PLANET_WALK_RESOURCES==='1';
+const pace=process.env.PLANET_WALK_PACE??'stress';
+assert.ok(['normal','stress'].includes(pace),'Unknown walking pace; use normal or stress');
+const stress=pace==='stress';
 const traceMode=process.env.PLANET_TRACE==='1';
 const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const out=process.env.PLANET_EVIDENCE??'/tmp/aster-walk';
@@ -41,7 +44,9 @@ try {
  const initial=resources?await page.evaluate(()=>window.resourceSnapshot()):null;
  await page.keyboard.press('h');
  await page.mouse.move(Math.floor(width/2),Math.floor(height/2));
- await page.mouse.wheel(0,-1200);
+ if(stress)await page.mouse.wheel(0,-1200);
+ const speedScale=stress?6:1;
+ await page.waitForFunction(expected=>window.planetProbe.nav().speedScale===expected,speedScale,{timeout:5000});
  const config=await page.evaluate(()=>{
   const g=document.querySelector('canvas').getContext('webgl2'), ext=g.getExtension('WEBGL_debug_renderer_info');
   return {framebuffer:[g.drawingBufferWidth,g.drawingBufferHeight],
@@ -60,7 +65,7 @@ try {
    'blink.user_timing','devtools.timeline','disabled-by-default-devtools.timeline.frame','cc','viz'] }});
   await page.evaluate(()=>{performance.mark('aster:walk:start');window.planetProbe.streamTrace(true);});
  }
- await page.keyboard.down('Shift');
+ if(stress)await page.keyboard.down('Shift');
  await page.keyboard.down('a');
  const swaps=[], allocations=[];
  for(let i=0;i<count;i++){
@@ -86,7 +91,7 @@ try {
   }
  }
  await page.keyboard.up('a');
- await page.keyboard.up('Shift');
+ if(stress)await page.keyboard.up('Shift');
  let measuredWalk=null;
  if(cdp){
   measuredWalk=await page.evaluate(()=>{
@@ -158,9 +163,10 @@ try {
  if(traceMode){
   assert.equal(marks.filter(m=>m.name.endsWith(':draw-submitted')).length,trace.swaps.length);
   assert.equal(marks.length,2+3*trace.swaps.length);
-  assert.ok(trace.frames.length<1000,'frame sample buffer was full; shorten the walking run');
+  assert.equal(trace.droppedSamples,0,'walk trace incomplete: render-entry sample limit exceeded');
  }
- const result={config,marks,revision:process.env.PLANET_REVISION??'working-tree',swaps,framesAt2m:trace.frames.length,refusals:trace.refusals,lift:true,errors,stopped,initial,allocations,gaps:{swap:stats(gaps.swap),other:stats(gaps.other),swapOverlap:stats(gaps.swapOverlap),commitAndProps:stats(trace.swaps.map(s=>s.propsDone-s.start)),swapAndDraw:stats(trace.swaps.map(s=>s.done-s.start))}};
+ const result={config,marks,pace,speedScale,boost:stress,nominalSpeedMps:4.7*speedScale*(stress?2.3:1),
+  measuredTangentSpeedMps:stats(trace.frames.map(f=>f.tangentSpeedMps)),framesOmitted:trace.droppedSamples,revision:process.env.PLANET_REVISION??'working-tree',swaps,framesAt2m:trace.frames.length,refusals:trace.refusals,lift:true,errors,stopped,initial,allocations,gaps:{swap:stats(gaps.swap),other:stats(gaps.other),swapOverlap:stats(gaps.swapOverlap),commitAndProps:stats(trace.swaps.map(s=>s.propsDone-s.start)),swapAndDraw:stats(trace.swaps.map(s=>s.done-s.start))}};
  if(cdp)await writeFile(out+'/walk-timing.json',JSON.stringify({...result,trace},null,2));
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }
