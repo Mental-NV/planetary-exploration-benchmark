@@ -542,7 +542,7 @@ try {
    render();
    if(qa)lastSwap={correction,moving,oldX,walking,projected,firstProps:props.counts().instances,priorView,nextView:lastView};
    if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
-  });
+  },{budgeted:walking});
  }
  function navTick(now){
   navFrame=0;

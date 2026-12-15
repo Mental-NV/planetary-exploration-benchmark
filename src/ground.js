@@ -90,14 +90,19 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   const source=makeRingSource(target,s,levels);
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
- function queue(target,s,onReady){
+ function queue(target,s,onReady,{budgeted=false}={}){
   if(staging)return false;
   const job=staging={rings:[]};
   const source=makeRingSource(target,s,levels);
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
-  const next=()=>{
+  const next=deadline=>{
    if(staging!==job)return;
-   for(let i=0;i<3&&job.rings.length<levels;i++)job.rings.push(upload(source,job.rings.length));
+   const first=job.rings.length,start=budgeted?performance.now():0;
+   // One ring always makes progress. Walking fills the rest of this batch
+   // only if the browser still has idle time and the slice stayed short.
+   do { job.rings.push(upload(source,job.rings.length)); }
+   while(job.rings.length<levels&&job.rings.length-first<3&&
+    (!budgeted||(performance.now()-start<4&&(deadline?.timeRemaining()??0)>3)));
    if(job.rings.length<levels){schedule(next);return;}
    staging=null;
    // The caller can compute clearance against the staging mesh and atomically

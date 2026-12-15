@@ -1,6 +1,7 @@
 import chromium from '@sparticuz/chromium';
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {swapGapOverlap} from './stream-gap.mjs';
 import {observeGL} from './gl-observer.mjs';
 const resources=process.env.PLANET_WALK_RESOURCES==='1';
 const count=Number(process.env.PLANET_WALK_SWAPS??12);
@@ -60,12 +61,13 @@ try {
  assert.equal(stopped.error,0);assert.equal(stopped.lost,false);
  assert.ok(trace.swaps.length>=count&&trace.swaps.every(x=>x.walking));
  // Adjacent frame callbacks may be separated by CPU work or software rendering.
- // Separate callbacks around a swap from other callbacks; do not call these FPS.
- const gaps={swap:[],other:[]};
+ // Include the first draw in the swap window even though its entry splits a gap.
+ const gaps={swap:[],other:[],swapOverlap:[]};
  for(let i=1;i<trace.frames.length;i++){
   const lo=trace.frames[i-1].now,hi=trace.frames[i].now;
-  const key=trace.swaps.some(s=>s.start>=lo&&s.start<=hi)?'swap':'other';
-  if(hi>lo)gaps[key].push(hi-lo);
+  const overlap=swapGapOverlap(lo,hi,trace.swaps);
+  if(hi>lo)gaps[overlap?'swap':'other'].push(hi-lo);
+  if(overlap)gaps.swapOverlap.push(overlap);
  }
  function stats(values){
   const v=[...values].sort((a,b)=>a-b);
@@ -98,5 +100,5 @@ try {
  assert.ok(trace.frames.length>10);
  assert.ok(trace.frames.every(frame=>frame.clearance===2));
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({swaps,framesAt2m:trace.frames.length,refusals:trace.refusals,lift:true,errors,stopped,initial,allocations,gaps:{swap:stats(gaps.swap),other:stats(gaps.other),commitAndProps:stats(trace.swaps.map(s=>s.propsDone-s.start)),swapAndDraw:stats(trace.swaps.map(s=>s.done-s.start))}}));
+ console.log(JSON.stringify({swaps,framesAt2m:trace.frames.length,refusals:trace.refusals,lift:true,errors,stopped,initial,allocations,gaps:{swap:stats(gaps.swap),other:stats(gaps.other),swapOverlap:stats(gaps.swapOverlap),commitAndProps:stats(trace.swaps.map(s=>s.propsDone-s.start)),swapAndDraw:stats(trace.swaps.map(s=>s.done-s.start))}}));
 } finally { await browser.close(); }
