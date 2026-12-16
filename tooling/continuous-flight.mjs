@@ -11,6 +11,7 @@ const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const walk=process.env.PLANET_FLIGHT_WALK==='1';
 const launchDelay=Number(process.env.PLANET_LAUNCH_DELAY??0);
 const launchFallback=process.env.PLANET_LAUNCH_FALLBACK==='1';
+const requireUnimpeded=process.env.PLANET_REQUIRE_UNIMPEDED==='1'||launchDelay===0;
 assert.ok(Number.isInteger(launchDelay)&&launchDelay>=0&&launchDelay<=18000);
 assert.ok(!(launchFallback||launchDelay)||traceMode,'Fault cases require a launch trace');
 const reentry=process.env.PLANET_VERIFY_REENTRY==='1';
@@ -75,7 +76,7 @@ try {
  });
  await page.evaluate(({statsOnly,traceMode})=>{
   const canvas=document.querySelector('canvas'), samples=[];
-  let moving=true,recorder=null,ready=null,phaseWas='idle';
+  let moving=true,recorder=null,ready=null,recordingStartedMs=null,phaseWas='idle';
   const marks=new Set();
   function mark(name){if(!marks.has(name)){performance.mark('aster:'+name);marks.add(name);}}
   function collect(now){
@@ -110,9 +111,10 @@ try {
      const r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.readAsDataURL(new Blob(parts,{type:recorder.mimeType}));
     },{once:true});
    });
+   recordingStartedMs=performance.now();
    recorder.start(1000);
   }
-  window.flightEvidence=async()=>{moving=false;recorder?.stop();return {samples,video:ready?await ready:null,marks:performance.getEntriesByType('mark').filter(x=>x.name.startsWith('aster:')).map(x=>({name:x.name,ms:x.startTime}))};};
+  window.flightEvidence=async()=>{moving=false;recorder?.stop();return {samples,recordingStartedMs,video:ready?await ready:null,marks:performance.getEntriesByType('mark').filter(x=>x.name.startsWith('aster:')).map(x=>({name:x.name,ms:x.startTime}))};};
  },{statsOnly,traceMode});
  const rendered=async(button)=>page.evaluate(name=>{
   const c=document.querySelector('canvas'),g=c.getContext('webgl2');
@@ -192,7 +194,12 @@ try {
   return {swaps,samples:trace.frames.length,refusals:trace.refusals.length,droppedSamples:trace.droppedSamples,
    medianMps:speeds[Math.floor(speeds.length/2)]??0};
  }
- const {samples,video,marks}=await page.evaluate(()=>window.flightEvidence());
+ const {samples,video,marks,recordingStartedMs}=await page.evaluate(()=>window.flightEvidence());
+ // Preserve expensive evidence even if a later acceptance gate fails.
+ const raw={revision,config,ground,orbit,errors,marks,samples,recordingStartedMs,
+  mode:{traceMode,warmup,fixed1080,walk,reentry,statsOnly,launchDelay,launchFallback,requireUnimpeded}};
+ await writeFile(dir+'/flight-raw.json',JSON.stringify(raw,null,2));
+ if(video)await writeFile(dir+'/continuous-flight.webm',Buffer.from(video,'base64'));
  let verifiedReentry=false;
  if(reentry){
   await page.getByRole('button',{name:'Descend',exact:true}).click({timeout:90000});
@@ -252,7 +259,7 @@ try {
    // let the first resumed frame jump over the terrain blend.
    assert.ok(blend-ready>=100,'Descent skipped the flight path just below the guard');
   }
-  if(!launchDelay)assert.equal(hold,undefined,'Expected unimpeded descent on this run');
+  if(requireUnimpeded)assert.equal(hold,undefined,'Expected unimpeded descent on this run');
   launchTiming={warmup,launchDelay,launchFallback,siteReadyMs:ready-click,readyBeforeBlendMs:blend-ready,guardHeld:hold!==undefined,clickToSetupMs:start-click,setupMs:end-start,setupEndToMotionSubmissionMs:draw-end,clickToMotionSubmissionMs:draw-click};
  }
  const result={revision,launchTiming,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
@@ -269,7 +276,6 @@ try {
  }
  assert.deepEqual(errors,[]);
  assert.ok(result.descent.frames>15&&result.ascent.frames>15);
- await writeFile(dir+'/flight-timing.json',JSON.stringify({...result,samples},null,2));
- if(video)await writeFile(dir+'/continuous-flight.webm',Buffer.from(video,'base64'));
+ await writeFile(dir+'/flight-timing.json',JSON.stringify({...result,samples,recordingStartedMs},null,2));
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }

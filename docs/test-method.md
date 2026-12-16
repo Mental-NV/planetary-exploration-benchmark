@@ -143,3 +143,15 @@ One cloud Node 24.24 run with 10 builds per version measured median CPU time of 
 ## Matched highland material checks
 
 At the same viewport, seed and settings, run `PLANET_DETAIL_BASELINE=1 PLANET_EVIDENCE=/tmp/aster-mountain-before node tooling/terrain-detail-smoke.mjs` on the baseline source with the current harness and QA pose helper. Then run without `PLANET_DETAIL_BASELINE` against the candidate. Compare unlike material only at matched camera poses; inspect the forest, desert, ocean and 19.5 km neutral controls for unintentional changes. The after run also checks the terrain-detail slider. Run `PLANET_REAL_MOUNTAIN=1 node tooling/mountain-smoke.mjs` separately for the real destination control and landing. These checks do not substitute for live native playback across altitude bands.
+
+
+## Live transition review, High/Clear and High/Storm
+
+Recorded two actual control-driven 50,000 km → 2 m → 50,000 km round trips of the M34 renderer with the raw-save harness change, default Aster seed, and a 360 × 225 CSS viewport and drawing buffer. Both passed the 25-pixel endpoint check and reported no browser errors. The [contact sheet](preview-flight-transition.jpg) uses five nearby decoded video frames per direction and weather; approximate altitudes come from the nearest sampled callback, not synchronized frame metadata. The sampled Clear frames show the pale distant coastline during descent; in Storm the cloud veil gives way to the surface on the way down and to the cloud tops on the way up. No obvious duplicate horizon appears in the selected scenes. Neither the contact sheet nor the WebM is a display-level cadence measurement.
+
+| Condition | Descent: in-band callbacks / largest overlapping gap | Ascent: in-band callbacks / largest overlapping gap |
+|---|---:|---:|
+| High/Clear | 16 / 267 ms | 16 / 83 ms |
+| High/Storm | 10 / 317 ms | 8 / 183 ms |
+
+Three traversals were too sparse for live visual sign-off under the harness's 100 ms evidence rule. The denser Clear ascent is a reference, not a native FPS or scene-cut pass. Compare hardware playback and compositor presentation before making either claim. A separate Low/Clear trace deliberately injected a 16-second launch delay with the normal no-hold gate enabled. It reached both endpoints safely and exited nonzero on that gate, preserving the raw settings, hold and readiness marks, samples and Chrome trace, while writing no success JSON.

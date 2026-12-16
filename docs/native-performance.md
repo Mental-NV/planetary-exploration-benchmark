@@ -29,6 +29,12 @@ PLANET_TRACE=1 PLANET_WARMUP=0 PLANET_FIXED_1080=1 PLANET_EVIDENCE="$RUN_DIR/fli
 
 Compare `launchTiming` against the `flight-native1080` pass. Each trace uses the real Descend button click, then marks the beginning and end of synchronous flight setup and the first draw submission after camera motion. `clickToMotionSubmissionMs` is a CPU-side response proxy, not a GPU completion, presentation, or input-to-photon time. The descent cadence starts after setup and must not be used to infer click latency. The no-warm-up pass still loads and renders the initial orbital view, and does not clear OS or driver caches; it is not a machine-cold benchmark. Keep the first descent separate from later runs or shader warm-up.
 
+## Keep evidence when the flight fails a review gate
+
+After both endpoints are reached, the harness saves `flight-raw.json` (settings, endpoints, marks and callback samples) and any requested video before final acceptance checks. A successful run also produces `flight-timing.json`; do not mistake a raw file or Chrome trace for a pass. An unexpected 18 km hold fails the normal traced run even if touchdown and return were safe. Look at `aster:launch:guard-hold`, `site-ready` and the blend marks to separate those outcomes. If navigation fails before both endpoints, the harness may exit before collecting full evidence.
+
+To validate artifact retention deliberately, run the deferred-fallback command below with `PLANET_REQUIRE_UNIMPEDED=1`. Expect a nonzero exit, raw JSON and Chrome trace, and no success JSON in that fresh output directory. This is a QA control, not an example native run.
+
 ## Ground streaming is a separate run
 
 The flight harness lands and returns to orbit without walking. Use the same Chrome, seed, preset, power/display state and resolution mode to test walking separately:
