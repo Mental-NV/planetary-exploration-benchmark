@@ -87,6 +87,9 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.bindVertexArray(null);
   return {vao,vbo,ibo,count:indices.length,data};
  }
+ function releaseSite(){
+  cancel();dispose(rings);rings=[];frame=null;seed=undefined;
+ }
  function prepare(target,s){
   cancel();
   if(frame===target&&seed===s)return;
@@ -193,5 +196,5 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {prepare,queue,cancel,draw,heightAt:(x,y)=>meshHeight(rings,x,y),waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};
+ return {prepare,queue,cancel,releaseSite,draw,heightAt:(x,y)=>meshHeight(rings,x,y),waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};
 }

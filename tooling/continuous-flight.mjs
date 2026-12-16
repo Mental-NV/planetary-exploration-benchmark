@@ -1,11 +1,18 @@
 import chromium from '@sparticuz/chromium';
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {observeGL} from './gl-observer.mjs';
 import {blendCoverage} from './blend-coverage.mjs';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const traceMode=process.env.PLANET_TRACE==='1';
 const fixed1080=process.env.PLANET_FIXED_1080==='1';
+const walk=process.env.PLANET_FLIGHT_WALK==='1';
+const reentry=process.env.PLANET_VERIFY_REENTRY==='1';
+assert.ok(!reentry||walk,'reentry check requires the composite walk mode');
+// This composite route is a functional check, not an uncontaminated timing run.
+assert.ok(!walk||(!traceMode&&process.env.PLANET_WARMUP!=='1'),
+ 'The composite walk uses allocation tracking and no reset; use a separate native timing run');
 const statsOnly=traceMode||process.env.PLANET_STATS_ONLY==='1';
 await mkdir(dir,{recursive:true});
 const nativeExecutable=process.env.PLANET_CHROMIUM;
@@ -28,7 +35,8 @@ try {
   window.contextLosses=0;
   document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);
  });
- await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':''));
+ if(walk)await page.addInitScript(observeGL);
+ await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':''));
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
  if(process.env.PLANET_WARMUP==='1'||traceMode){
@@ -113,6 +121,7 @@ try {
  const reached=async(name)=>page.waitForFunction(text=>window.contextLosses||
   document.querySelector('#flight').textContent===text,name,{timeout:90000});
  const orbitPixels=traceMode?null:await rendered('start');
+ const resourceBefore=walk?await page.evaluate(()=>window.resourceSnapshot()):null;
  await page.getByRole('button',{name:'Descend',exact:true}).click({timeout:90000});
  await reached('Return to orbit');
  const groundPixels=traceMode?null:await rendered('landing');
@@ -123,6 +132,8 @@ try {
  });
  if(fixed1080)assert.deepEqual(ground.framebuffer,[1920,1080]);
  assert.ok(ground.nav.grounded&&Math.abs(ground.clearance-2)<.001,JSON.stringify(ground));
+ if(walk)console.error('Landed at 2 m');
+ const groundWalk=walk?await walkingSegment():null;
  await page.getByRole('button',{name:'Return to orbit',exact:true}).click({timeout:90000});
  await reached('Descend');
  const returnPixels=traceMode?null:await rendered('return to orbit');
@@ -135,7 +146,58 @@ try {
  assert.ok(orbit.alt>=49_999_999,JSON.stringify(orbit));
  // Let the final ascent marker observe the settled phase before ending.
  if(traceMode)await page.waitForFunction(()=>performance.getEntriesByName('aster:ascent:end').length===1);
+ const resourceAfter=walk?await page.evaluate(()=>window.resourceSnapshot()):null;
+ if(walk)checkOrbitResources(resourceAfter);
+ function checkOrbitResources(snapshot){
+  assert.equal(snapshot.incomplete,0);
+  assert.equal(snapshot.losses,0);
+  assert.deepEqual(snapshot.live,resourceBefore.live,'return did not settle to the initial handle counts');
+  assert.deepEqual(snapshot.bytes,resourceBefore.bytes,'tracked bytes grew after the return');
+ }
+ async function walkingSegment(){
+  const swaps=[];
+  await page.evaluate(()=>window.planetProbe.streamTrace(true));
+  // No staged position, reset, seed change, mouse-wheel speed change or Shift.
+  await page.keyboard.down('a');
+  try{
+   for(let i=0;i<3;i++){
+    const count=i+1;
+    await page.waitForFunction(n=>window.planetProbe.streamTrace().swaps.filter(s=>s.walking).length>=n,
+     count,{timeout:60000});
+    const snap=await page.evaluate(()=>({swap:window.planetProbe.lastSwap(),clearance:window.planetProbe.eyeClearance()}));
+    assert.ok(snap.swap.walking&&snap.swap.moving);
+    assert.ok(Math.abs(snap.clearance-2)<.001,JSON.stringify(snap));
+    const {eye:before}=snap.swap.priorView,{eye:after}=snap.swap.nextView;
+    const eyeDelta=Math.hypot(...before.map((v,j)=>v-after[j]))*6371000;
+    assert.ok(eyeDelta<=.12001,JSON.stringify({eyeDelta,snap}));
+    for(const basis of ['forward','right','up'])
+     assert.ok(Math.hypot(...snap.swap.priorView[basis].map((v,j)=>v-snap.swap.nextView[basis][j]))<1e-6);
+    console.error('Walking swap '+count+' at 2 m');
+    swaps.push({eyeDelta,clearance:snap.clearance,stagedProps:snap.swap.stagedProps});
+   }
+  }finally{await page.keyboard.up('a');}
+  const trace=await page.evaluate(()=>window.planetProbe.streamTrace('stop'));
+  assert.equal(trace.droppedSamples,0);
+  assert.ok(trace.frames.length>10&&trace.frames.every(f=>Math.abs(f.clearance-2)<.001));
+  const speeds=trace.frames.map(f=>f.tangentSpeedMps).filter(v=>v>.04).sort((a,b)=>a-b);
+  return {swaps,samples:trace.frames.length,refusals:trace.refusals.length,droppedSamples:trace.droppedSamples,
+   medianMps:speeds[Math.floor(speeds.length/2)]??0};
+ }
  const {samples,video,marks}=await page.evaluate(()=>window.flightEvidence());
+ let verifiedReentry=false;
+ if(reentry){
+  await page.getByRole('button',{name:'Descend',exact:true}).click({timeout:90000});
+  await reached('Return to orbit');
+  assert.ok((await rendered('reentry')).some((v,i)=>Math.abs(v-returnPixels[i])>=12));
+  const again=await page.evaluate(()=>({nav:window.planetProbe.nav(),clearance:window.planetProbe.eyeClearance()}));
+  assert.ok(again.nav.grounded&&Math.abs(again.clearance-2)<.001,JSON.stringify(again));
+  await page.getByRole('button',{name:'Return to orbit',exact:true}).click({timeout:90000});
+  await reached('Descend');
+  await rendered('second orbit');
+  assert.ok(await page.evaluate(()=>window.planetProbe.nav().alt>=49_999_999));
+  checkOrbitResources(await page.evaluate(()=>window.resourceSnapshot()));
+  verifiedReentry=true;
+ }
  if(cdp){
   const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
   await cdp.send('Tracing.end');
@@ -164,8 +226,14 @@ try {
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   blendCoverage:{descent:blendCoverage(samples,'descent'),ascent:blendCoverage(samples,'ascent')},
+  daylightBand:{descent:summarize('descent',19000,85000),ascent:summarize('ascent',19000,85000)},
+  groundWalk,resourceBefore,resourceAfter,verifiedReentry,
   // rAF callback cadence is not browser presentation or GPU timing.
   metric:'requestAnimationFrame callback cadence'};
+ if(walk)for(const phase of ['descent','ascent']){
+  assert.ok(result.daylightBand[phase].frames>=1,'No sample inside the daylight band on '+phase);
+  assert.ok(samples.some(s=>s.phase===phase&&s.alt>=4200&&s.alt<=16000),'No sample inside the terrain blend on '+phase);
+ }
  assert.deepEqual(errors,[]);
  assert.ok(result.descent.frames>15&&result.ascent.frames>15);
  await writeFile(dir+'/flight-timing.json',JSON.stringify({...result,samples},null,2));

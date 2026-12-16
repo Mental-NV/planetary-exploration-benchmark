@@ -110,6 +110,16 @@ export function makePropsRenderer(gl,makeProgram){
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
+ function releaseSite(){
+  if(!prepared)return;
+  prepared=null;sampleHeight=null;pending.clear();shadowCache=null;
+  for(const key of Object.keys(anchors))delete anchors[key];
+  for(const item of items){
+   item.count=item.lowCount=item.midCount=0;
+   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW);
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER,null);
+ }
  function setSite(frame,seed,meshHeight,anchor=[0,0],staged=null){
   if(prepared===frame)return;
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
@@ -183,5 +193,5 @@ export function makePropsRenderer(gl,makeProgram){
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
  }
- return {setSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ return {setSite,releaseSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

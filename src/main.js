@@ -222,7 +222,14 @@ try {
    [lat,lon]=toGeo(unit(add(scale(startDir,1-shift),scale(target,shift))));
    alt=flightAltitude(startAlt,endAlt,t);render();
    if(t<1)requestAnimationFrame(tick);
-   else {settled=launch;if(!launch)landing=null;lastDirection=null;stop();render();}
+   else {
+    settled=launch;
+    if(!launch){
+     // Local assets are invisible in orbit and the next descent builds a new site.
+     landing=null;ground.releaseSite();props.releaseSite();lastSwap=null;
+    }
+    lastDirection=null;stop();render();
+   }
   }
   requestAnimationFrame(tick);
  }
