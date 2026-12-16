@@ -6,6 +6,7 @@ import {blendCoverage} from './blend-coverage.mjs';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const traceMode=process.env.PLANET_TRACE==='1';
+const warmup=process.env.PLANET_WARMUP===undefined?traceMode:process.env.PLANET_WARMUP==='1';
 const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const walk=process.env.PLANET_FLIGHT_WALK==='1';
 const reentry=process.env.PLANET_VERIFY_REENTRY==='1';
@@ -36,10 +37,10 @@ try {
   document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);
  });
  if(walk)await page.addInitScript(observeGL);
- await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':''));
+ await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':'')+(traceMode?'&traceLaunch=1':''));
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
- if(process.env.PLANET_WARMUP==='1'||traceMode){
+ if(warmup){
   await page.evaluate(()=>window.planetProbe.sample(2));
   await page.keyboard.press('r');
  }
@@ -92,6 +93,7 @@ try {
    requestAnimationFrame(collect);
   }
   requestAnimationFrame(collect);
+  if(traceMode)document.querySelector('#flight').addEventListener('click',()=>mark('launch:click'),{capture:true,once:true});
   if(!statsOnly){
    const parts=[];
    recorder=new MediaRecorder(canvas.captureStream(30),{mimeType:'video/webm;codecs=vp8',videoBitsPerSecond:1800000});
@@ -212,7 +214,7 @@ try {
    }
   }finally{await file.close();await cdp.send('IO.close',{handle:stream});}
   assert.equal(!!dataLossOccurred,false,'tracing buffer overflow');
-  assert.equal(marks.length,8,'trace needs the four blend boundaries and both flight phases');
+  assert.equal(marks.filter(x=>!x.name.startsWith('aster:launch:')).length,8,'trace needs the four blend boundaries and both flight phases');
   assert.equal(await page.evaluate(()=>window.contextLosses),0);
  }
 
@@ -222,7 +224,18 @@ try {
   const pct=p=>delta.length?delta[Math.ceil(p*delta.length)-1]:null;
   return {frames:frames.length,p50Ms:pct(.50),p95Ms:pct(.95),p99Ms:pct(.99),over33ms:delta.filter(x=>x>33.4).length};
  }
- const result={revision,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
+ let launchTiming=null;
+ if(traceMode){
+  const names=['click','setup-start','setup-end','first-motion-submitted'];
+  const [click,start,end,draw]=names.map(name=>{
+   const hits=marks.filter(x=>x.name==='aster:launch:'+name);
+   assert.equal(hits.length,1,'Expected one launch marker: '+name);
+   return hits[0].ms;
+  });
+  assert.ok(click<=start&&start<=end&&end<=draw,'Launch markers out of order');
+  launchTiming={warmup,clickToSetupMs:start-click,setupMs:end-start,setupEndToMotionSubmissionMs:draw-end,clickToMotionSubmissionMs:draw-click};
+ }
+ const result={revision,launchTiming,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   blendCoverage:{descent:blendCoverage(samples,'descent'),ascent:blendCoverage(samples,'ascent')},

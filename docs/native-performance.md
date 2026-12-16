@@ -19,6 +19,16 @@ Both traces use the original Aster seed and ordinary flight controls, same shade
 
 Open each trace in Chrome DevTools Performance. Review Frames between terrain handoff marks and across the rest of moving flight. Separate completely presented, partially presented and dropped frames; don’t count compositor-only updates as timely canvas frames. Do not double count Chrome pipeline fragments with the same frame sequence. Report actual motion cadence and render-call timings separately. Idle display cadence and optional GPU queries need separate runs, not pooled with the flight trace. Repeat an untraced run if trace overhead is material. One M5 outcome can inform Low on integrated hardware, not Medium and High device tiers.
 
+## Descent launch is separate from flight cadence
+
+At the fixed buffer size, repeat with a fresh browser process and no explicit harness warm-up:
+
+```sh
+PLANET_TRACE=1 PLANET_WARMUP=0 PLANET_FIXED_1080=1 PLANET_EVIDENCE="$RUN_DIR/flight-native1080-no-warmup" node tooling/continuous-flight.mjs
+```
+
+Compare `launchTiming` against the `flight-native1080` pass. Each trace uses the real Descend button click, then marks the beginning and end of synchronous flight setup and the first draw submission after camera motion. `clickToMotionSubmissionMs` is a CPU-side response proxy, not a GPU completion, presentation, or input-to-photon time. The descent cadence starts after setup and must not be used to infer click latency. The no-warm-up pass still loads and renders the initial orbital view, and does not clear OS or driver caches; it is not a machine-cold benchmark. Keep the first descent separate from later runs or shader warm-up.
+
 ## Ground streaming is a separate run
 
 The flight harness lands and returns to orbit without walking. Use the same Chrome, seed, preset, power/display state and resolution mode to test walking separately:
@@ -39,3 +49,7 @@ PLANET_TRACE=0 PLANET_STATS_ONLY=1 PLANET_FIXED_1080=1 PLANET_EVIDENCE="$RUN_DIR
 ```
 
 This reads 25 pixels at each key pose to reject missing or blank frames. Trace mode deliberately skips readback; the functional check does not validate presented frame rate or visual continuity. Run a separate valid Storm pass (`PLANET_WEATHER=1`) when assessing the cloud crossing.
+
+## Software smoke for launch markers
+
+One sequential pair with Low/Clear, 360×225 CSS and a 230×144 SwiftShader buffer verified all four launch marks in the Chrome trace. Without explicit warm-up the click-to-motion submission was 865 ms, including 861 ms in synchronous setup; with warm-up it was 221 ms, including 217 ms in setup. Both reached 2 m and returned to 50,000 km without browser errors. These are individual Linux software runs, not estimates of hardware latency, a controlled attribution of the warm-up difference, or a frame-rate result.

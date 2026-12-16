@@ -76,6 +76,7 @@ try {
  const query=new URLSearchParams(location.search);
  const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
  const markWalk=qa&&query.has('traceWalk');
+ const markLaunch=qa&&query.has('traceLaunch');
  let streamTrace=null;
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
@@ -200,6 +201,8 @@ try {
   if(contextLost||gl.isContextLost())return;
   if(tour){endTour();return;}
   if(flight){stop();return;}
+  const freshLaunch=markLaunch&&lastDirection===null&&!settled;
+  if(freshLaunch)performance.mark('aster:launch:setup-start');
   const launch=lastDirection??!settled;
   if(!launch&&lastDirection===null&&isLocal()&&!globe){
    alt=clearance();heightBias=0;rejectedStream=null;ground.cancel();
@@ -211,9 +214,11 @@ try {
   if(!landing)setLanding(targetPoint??undefined);
   status.textContent='';
   const startDir=fromGeo(lat,lon),target=landing.d,startAlt=alt,endAlt=launch?2:ORBIT_ALTITUDE;
+  if(freshLaunch)performance.mark('aster:launch:setup-end');
   const start=performance.now(),duration=launch?27000:23000,id=++job;
   keys.clear();
   flight={launch,t:0};lastDirection=launch;flightButton.textContent='Pause flight';
+  let motionSubmitted=false;
   function tick(now){
    if(contextLost||gl.isContextLost()||id!==job)return;
    const t=clamp((now-start)/duration,0,1);
@@ -221,6 +226,10 @@ try {
    const shift=ease(0,.35,t);
    [lat,lon]=toGeo(unit(add(scale(startDir,1-shift),scale(target,shift))));
    alt=flightAltitude(startAlt,endAlt,t);render();
+   if(freshLaunch&&!motionSubmitted&&(alt!==startAlt||shift>0)){
+    performance.mark('aster:launch:first-motion-submitted');
+    motionSubmitted=true;
+   }
    if(t<1)requestAnimationFrame(tick);
    else {
     settled=launch;
