@@ -97,10 +97,10 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   const source=makeRingSource(target,s,levels);
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
- function queue(target,s,onReady,{budgeted=false}={}){
+ function queue(target,s,onReady,{budgeted=false,waitForProps=false}={}){
   if(staging)return false;
   const job=staging={id:++sequence,rings:[],waiting:false,timeout:null};
-  let source,preparedProps=null;
+  let source,preparedProps=null,queuedRings=null;
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
   const next=deadline=>{
    if(staging!==job)return;
@@ -132,18 +132,24 @@ export function makeGroundRenderer(gl,makeProgram,frag){
    const instance=worker??=new Worker(new URL('./ground-worker.js',import.meta.url),{type:'module'});
    instance.onerror=e=>{e.preventDefault();if(worker===instance)fallback();};
    instance.onmessageerror=()=>{if(worker===instance)fallback();};
+   const accept=rings=>{
+    clearTimeout(job.timeout);job.waiting=false;
+    source=l=>rings[l];schedule(next);
+   };
    instance.onmessage=({data})=>{
     if(worker!==instance||data?.id!==job.id)return;
     if(Object.hasOwn(data,'props')){
      busy=false;
-     if(staging===job)preparedProps=data.props;
+     if(staging===job){
+      preparedProps=data.props;
+      if(waitForProps&&job.waiting&&queuedRings){accept(queuedRings);queuedRings=null;}
+     }
      instance.onmessage=instance.onmessageerror=instance.onerror=null;
      return;
     }
     if(staging!==job||!job.waiting)return;
     if(!Array.isArray(data.rings)||data.rings.length!==levels){fallback();return;}
-    clearTimeout(job.timeout);job.waiting=false;
-    source=l=>data.rings[l];schedule(next);
+    if(waitForProps)queuedRings=data.rings;else accept(data.rings);
    };
    job.timeout=setTimeout(fallback,5000);
    busy=true;instance.postMessage({id:job.id,target,seed:s,levels});

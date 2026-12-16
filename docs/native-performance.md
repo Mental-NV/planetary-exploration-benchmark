@@ -53,3 +53,20 @@ This reads 25 pixels at each key pose to reject missing or blank frames. Trace m
 ## Software smoke for launch markers
 
 One sequential pair with Low/Clear, 360×225 CSS and a 230×144 SwiftShader buffer verified all four launch marks in the Chrome trace. Without explicit warm-up the click-to-motion submission was 865 ms, including 861 ms in synchronous setup; with warm-up it was 221 ms, including 217 ms in setup. Both reached 2 m and returned to 50,000 km without browser errors. These are individual Linux software runs, not estimates of hardware latency, a controlled attribution of the warm-up difference, or a frame-rate result.
+
+## Deferred preparation during standard descent
+
+For a fresh descent starting at 1,000 km or higher, the destination frame is computed on click. The local mesh and foliage are prepared after the first moving draw submission. The trace's `site-ready` mark means the app has submitted mesh and foliage uploads, not that display hardware presented them. The flight waits above the terrain blend at 18 km if preparation is late; a shorter start below the threshold keeps synchronous preparation. Compare `siteReadyMs`, `readyBeforeBlendMs`, and frame gaps separately from click latency.
+
+To exercise the guard and the existing local-build fallback together in a separate software trace, run:
+
+```sh
+PLANET_TRACE=1 PLANET_WARMUP=0 PLANET_LAUNCH_DELAY=16000 PLANET_LAUNCH_FALLBACK=1 \
+ PLANET_EVIDENCE="$RUN_DIR/deferred-fallback" node tooling/continuous-flight.mjs
+```
+
+The injected delay and worker failure are QA-only. Do not compare those flight times to a normal case. `node tooling/launch-controls-smoke.mjs` exercises pause/resume, reseeding before delayed prep starts, and a lower orbit reached using the zoom control.
+
+In one no-warm-up SwiftShader pair (230×144 buffer, Low/Clear), the earlier synchronous launch took 865 ms to submit its first moving frame; the deferred candidate took 11 ms. The site was ready 2.93 s after click and 10.39 s before the observed terrain blend. In the deferred trace, the largest descent callback gap was still 567 ms at roughly 6.3 km, well after preparation. Faster startup does not establish smooth flight or native performance.
+
+A second ordinary trace reproduced the 11 ms submission and kept 10.58 s of preparation margin. In the injected delay/worker failure trace, 84 observed waiting samples stayed at 18 km. When preparation completed, the flight clock restarted at that same pose rather than counting time blocked in the fallback; the observed blend entry followed 147 ms later. Touchdown and orbital return both passed. These guard and fallback results do not mean the fallback was smooth.

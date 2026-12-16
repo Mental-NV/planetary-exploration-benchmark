@@ -86,9 +86,28 @@ try {
  let orbitAttitude=null;
  let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null,qaCloudDiagnostic=0; // Only set by ?qa probes.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,canvasEngaged=false,landing=null,flight=null,lastDirection=null,job=0;
- const setLanding=(d=landingPoint(fromGeo(lat,lon),seed))=>{
-  landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;rejectedStream=null;ground.prepare(landing,seed);
-  props.setSite(landing,seed,ground.heightAt);
+ let pendingLanding=null;
+ const setLanding=(d=landingPoint(fromGeo(lat,lon),seed),deferred=false)=>{
+  pendingLanding=null;
+  landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;rejectedStream=null;
+  if(deferred){
+   const site=landing,siteSeed=seed,work={site,scheduled:false};
+   pendingLanding=work;
+   work.begin=()=>{
+    if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
+    // No previous site can be drawn while waiting at the orbital guard.
+    ground.releaseSite();props.releaseSite();
+    ground.queue(site,siteSeed,(_height,commit,staged)=>{
+     if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
+     commit();
+     props.setSite(site,siteSeed,ground.heightAt,undefined,staged);
+     pendingLanding=null;
+     if(markLaunch)performance.mark('aster:launch:site-ready');
+    },{budgeted:true,waitForProps:true});
+   };
+   return;
+  }
+  ground.prepare(landing,seed);props.setSite(landing,seed,ground.heightAt);
  };
  const render=()=>{
   if(contextLost||gl.isContextLost())return;
@@ -211,17 +230,35 @@ try {
    const keep={...nav},current=globe.d;[lat,lon]=toGeo(current);
    setLanding(current);nav={...keep,x:0,y:0};
   }
-  if(!landing)setLanding(targetPoint??undefined);
+  if(!landing)setLanding(targetPoint??undefined,launch&&lastDirection===null&&alt>=1_000_000);
   status.textContent='';
   const startDir=fromGeo(lat,lon),target=landing.d,startAlt=alt,endAlt=launch?2:ORBIT_ALTITUDE;
   if(freshLaunch)performance.mark('aster:launch:setup-end');
-  const start=performance.now(),duration=launch?27000:23000,id=++job;
+  let start=performance.now();
+  const duration=launch?27000:23000,id=++job,preparing=pendingLanding;
+  let guard=1,held=false,released=false;
+  if(preparing){
+   let lo=0,hi=1;
+   for(let i=0;i<36;i++){
+    const mid=(lo+hi)/2;
+    if(flightAltitude(startAlt,endAlt,mid)>=18000)lo=mid;else hi=mid;
+   }
+   guard=lo;
+  }
   keys.clear();
   flight={launch,t:0};lastDirection=launch;flightButton.textContent='Pause flight';
   let motionSubmitted=false;
   function tick(now){
    if(contextLost||gl.isContextLost()||id!==job)return;
-   const t=clamp((now-start)/duration,0,1);
+   let t=clamp((now-start)/duration,released?guard:0,1);
+   if(preparing&&pendingLanding===preparing&&t>=guard){
+    if(!held&&markLaunch)performance.mark('aster:launch:guard-hold');
+    held=true;t=guard;
+   }else if(held){
+    // Restart the clock at the exact held pose; a blocking fallback may
+    // have prevented callbacks for a substantial part of the hold.
+    start=performance.now()-guard*duration;t=guard;held=false;released=true;
+   }
    flight.t=t;
    const shift=ease(0,.35,t);
    [lat,lon]=toGeo(unit(add(scale(startDir,1-shift),scale(target,shift))));
@@ -229,6 +266,11 @@ try {
    if(freshLaunch&&!motionSubmitted&&(alt!==startAlt||shift>0)){
     performance.mark('aster:launch:first-motion-submitted');
     motionSubmitted=true;
+   }
+   if(preparing&&!preparing.scheduled){
+    preparing.scheduled=true;
+    // Yield past first motion submission even on a synchronous fallback.
+    setTimeout(preparing.begin,qa?Math.min(18000,Math.max(0,Number(query.get('launchDelay'))||0)):0);
    }
    if(t<1)requestAnimationFrame(tick);
    else {
@@ -517,7 +559,7 @@ try {
  function reset(){
   if(contextLost||gl.isContextLost())return;
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
-  lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.cancel();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
+  pendingLanding=null;lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.cancel();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
  window.addEventListener('resize',render);
@@ -620,7 +662,7 @@ try {
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
  window.addEventListener('blur',()=>keys.clear());
  haltUpdates=()=>{
-  job++;lastDirection=null;flight=null;tour=null;
+  pendingLanding=null;job++;lastDirection=null;flight=null;tour=null;
   cancelAnimationFrame(tourFrame);cancelAnimationFrame(navFrame);keys.clear();ground.cancel();
  };
 

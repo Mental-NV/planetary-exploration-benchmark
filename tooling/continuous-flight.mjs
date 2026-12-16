@@ -9,6 +9,10 @@ const traceMode=process.env.PLANET_TRACE==='1';
 const warmup=process.env.PLANET_WARMUP===undefined?traceMode:process.env.PLANET_WARMUP==='1';
 const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const walk=process.env.PLANET_FLIGHT_WALK==='1';
+const launchDelay=Number(process.env.PLANET_LAUNCH_DELAY??0);
+const launchFallback=process.env.PLANET_LAUNCH_FALLBACK==='1';
+assert.ok(Number.isInteger(launchDelay)&&launchDelay>=0&&launchDelay<=18000);
+assert.ok(!(launchFallback||launchDelay)||traceMode,'Fault cases require a launch trace');
 const reentry=process.env.PLANET_VERIFY_REENTRY==='1';
 assert.ok(!reentry||walk,'reentry check requires the composite walk mode');
 // This composite route is a functional check, not an uncontaminated timing run.
@@ -37,7 +41,10 @@ try {
   document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);
  });
  if(walk)await page.addInitScript(observeGL);
- await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':'')+(traceMode?'&traceLaunch=1':''));
+ if(launchFallback)await page.addInitScript(()=>{
+  window.Worker=class {constructor(){throw Error('QA: worker constructor unavailable');}};
+ });
+ await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':'')+(traceMode?'&traceLaunch=1':'')+(launchDelay?'&launchDelay='+launchDelay:''));
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
  if(warmup){
@@ -74,7 +81,7 @@ try {
   function collect(now){
    if(!moving)return;
    const nav=window.planetProbe.nav();
-   samples.push({ms:now,alt:nav.alt,phase:nav.phase});
+   samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase});
    if(traceMode){
     const {phase,alt}=nav;
     if(phase!==phaseWas){
@@ -233,7 +240,20 @@ try {
    return hits[0].ms;
   });
   assert.ok(click<=start&&start<=end&&end<=draw,'Launch markers out of order');
-  launchTiming={warmup,clickToSetupMs:start-click,setupMs:end-start,setupEndToMotionSubmissionMs:draw-end,clickToMotionSubmissionMs:draw-click};
+  const ready=marks.find(x=>x.name==='aster:launch:site-ready')?.ms;
+  const hold=marks.find(x=>x.name==='aster:launch:guard-hold')?.ms;
+  const blend=marks.find(x=>x.name==='aster:descent:enter-terrain-blend')?.ms;
+  assert.ok(draw<=ready&&ready<=blend,'Expected terrain to be ready after first motion, before the blend');
+  if(launchDelay>=16000){
+   assert.ok(draw<=hold&&hold<=ready,'Expected a safe hold before the forced delayed build');
+   const waiting=samples.filter(s=>s.phase==='descent'&&s.observed>=hold&&s.observed<ready);
+   assert.ok(waiting.length>1&&waiting.every(s=>s.alt>=17_999),'Expected multiple samples at or above the pre-blend guard: '+JSON.stringify(waiting.slice(-3)));
+   // A callback timestamp deferred by a blocked main thread must not
+   // let the first resumed frame jump over the terrain blend.
+   assert.ok(blend-ready>=100,'Descent skipped the flight path just below the guard');
+  }
+  if(!launchDelay)assert.equal(hold,undefined,'Expected unimpeded descent on this run');
+  launchTiming={warmup,launchDelay,launchFallback,siteReadyMs:ready-click,readyBeforeBlendMs:blend-ready,guardHeld:hold!==undefined,clickToSetupMs:start-click,setupMs:end-start,setupEndToMotionSubmissionMs:draw-end,clickToMotionSubmissionMs:draw-click};
  }
  const result={revision,launchTiming,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
