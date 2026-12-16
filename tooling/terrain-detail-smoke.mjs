@@ -18,7 +18,9 @@ try {
  const scenes=[
   ['forest',{altitude:2,site:'Temperate forest',pitch:.39,yaw:.85}],
   ['desert',{altitude:2,site:'Desert',pitch:.31,yaw:2.4}],
-  ['mountain',{altitude:80,site:'mountain',pitch:.16,yaw:3.37}],
+  ['mountain',{altitude:80,site:'mountain',pitch:.52,yaw:.64,eastOffset:500,northOffset:-7000}],
+  ['mountain-ground',{altitude:2,site:'mountain',pitch:.16,yaw:-2.50,eastOffset:500,northOffset:-7000}],
+  ['mountain-approach',{altitude:6700,site:'mountain',pitch:.99,yaw:-2.65,eastOffset:500,northOffset:-4000}],
   ['ocean',{altitude:7,site:'sea',pitch:.18,yaw:2.6}],
   ['above',{altitude:19500,site:'land',pitch:.62,yaw:Math.PI}],
  ];
@@ -40,14 +42,14 @@ try {
    },amount);
    assert.ok(png.length>1000);
    assert.equal(info.error,0);assert.equal(info.lost,false);
-   if(name==='forest'||name==='desert')assert.ok(Math.abs(info.clearance-2)<.001,info.clearance);
+   if(name==='forest'||name==='desert'||name==='mountain-ground')assert.ok(Math.abs(info.clearance-2)<.001,info.clearance);
    variants.push({png,info});
    await writeFile(dir+'/'+name+'-'+tag+'.png',Buffer.from(png,'base64'));
   }
   if(!baseline){
    assert.deepEqual(variants[0].info,variants[1].info);
    if(name==='above'||name==='ocean')assert.equal(variants[0].png,variants[1].png,name+' control is unchanged by local terrain detail');
-   if(['forest','desert','mountain'].includes(name))assert.notEqual(variants[0].png,variants[1].png,name+' should react to the detail slider');
+   if(['forest','desert','mountain','mountain-ground','mountain-approach'].includes(name))assert.notEqual(variants[0].png,variants[1].png,name+' should react to the detail slider');
   }
   results.push({name,baseline,pose:variants[0].info});
  }

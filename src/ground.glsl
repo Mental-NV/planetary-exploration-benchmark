@@ -69,6 +69,7 @@ void main(){
  // Use the world-space pixel footprint (including foreshortening) to fade
  // each band before it becomes subpixel. Texture settings never move mesh.
  float pixel=max(length(dFdx(relativeWorld)),length(dFdy(relativeWorld)));
+ float reliefPixel=max(abs(dFdx(reliefM)),abs(dFdy(reliefM)));
  float wavePixel=max(length(dFdx(coords)),length(dFdy(coords)));
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
@@ -88,8 +89,20 @@ void main(){
   vec3 soil=mix(vec3(.79,.74,.66),vec3(.78,.93,.69),lush);
   vec3 stone=mix(vec3(1.34,1.24,1.08),vec3(1.28,1.19,.98),lush);
   vec3 surface=base*mix(soil,stone,smoothstep(.25,.74,mineral));
-  float ravine=highland*smoothstep(.03,.30,1.-dot(n,normalize(vec3(wNormal*tangentToWorld))));
-  surface=mix(surface,mix(vec3(.145,.108,.085),vec3(.30,.248,.199),mineral),ravine*.72);
+  if(highland>0.){
+   float incline=1.-clamp(dot(n,normalize(vec3(wNormal*tangentToWorld))),0.,1.);
+   // Rock breaks through steeper faces; gentler benches retain soil and scree.
+   // Warp the exposed layers using the existing world-space noise bands.
+   float exposed=highland*smoothstep(.022,.23,incline+(patches-.5)*.07);
+   float bed=(reliefM+95.*(patches-.5)+27.*(ribs-.5))/76.;
+   float bedGain=(1.-smoothstep(.20,.78,max(reliefPixel,pixel*.55)/76.))
+    *(1.-smoothstep(700.,6500.,height));
+   float seam=(1.-smoothstep(.07,.26,abs(fract(bed)-.5)))*bedGain;
+   vec3 rock=mix(vec3(.122,.105,.095),vec3(.302,.264,.228),smoothstep(.27,.75,mineral));
+   float broken=smoothstep(.34,.65,.64*patches+.36*ribs);
+   rock=mix(rock,rock*vec3(.59,.64,.68),seam*broken*.41);
+   surface=mix(surface,rock,exposed*.85);
+  }
   ground=mix(base,surface,textures);
  }
  float daylight=worldDay(wNormal,sun);

@@ -14,7 +14,7 @@ try {
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('p');
- await page.locator('summary').click();
+ await page.getByText('Environment & telemetry',{exact:true}).click();
  await page.locator('#destination').selectOption('Mountain range');
  assert.match(await page.locator('#status').textContent(),/Mountain range landing site/);
  await page.locator('#weather').selectOption('0');

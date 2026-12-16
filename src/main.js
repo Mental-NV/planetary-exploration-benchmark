@@ -345,7 +345,7 @@ try {
  destination.addEventListener('change',()=>chooseBiome(destination.value));
  diagnostics.addEventListener('change',()=>{perfOutput.hidden=!diagnostics.checked;frameTime=[];lastMeasure=0;gpu.clear();render();});
  if(qa){
-  window.planetProbe={streamTrace(start=false){const current=streamTrace;if(start==='stop'){streamTrace=null;return current;}if(start)streamTrace={frames:[],refusals:[],swaps:[],frameLimit:markWalk?6000:1000,droppedSamples:0};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,cloudDiagnostic=0}){
+  window.planetProbe={streamTrace(start=false){const current=streamTrace;if(start==='stop'){streamTrace=null;return current;}if(start)streamTrace={frames:[],refusals:[],swaps:[],frameLimit:markWalk?6000:1000,droppedSamples:0};return streamTrace;},redraw:render,view:()=>lastView,galleryPose({altitude,site='land',pitch=.07,yaw=Math.PI,light='noon',eastOffset=0,northOffset=0,cloudDiagnostic=0}){
    if(tour)endTour();
    stop();lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
@@ -353,7 +353,7 @@ try {
    const anchor=site==='mountain'?findMountainVista(start,noon,seed)?.direction:
     site==='sea'||site==='land'?landingPoint(start,seed,site):orbital?start:findDestination(start,noon,seed,site)?.direction;
    if(!anchor)throw Error('Missing gallery site '+site);
-   const choose=eastOffset?localDirection(landingFrame(anchor),eastOffset,0):anchor;
+   const choose=eastOffset||northOffset?localDirection(landingFrame(anchor),eastOffset,northOffset):anchor;
    if(orbital){landing=null;orbitAttitude=null;settled=false;nav=makeNavigation();}
    else {setLanding(choose);settled=true;}
    [lat,lon]=toGeo(choose);alt=altitude;
