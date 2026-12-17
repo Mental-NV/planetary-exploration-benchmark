@@ -1,5 +1,36 @@
 import {dot,cross,unit} from './world.js';
 import {shapes,visibleAt,propBands,scatterSurface,makePropCellCache,makePropMesh} from './surface-props.js';
+// Keep each preset as a prefix so shadows can still draw it in one call.
+export function packPropBatches(data,kind){
+ const lower=kind==='grass'?.32:.48,mid=.72;
+ const ordered=new Float32Array(data.length);
+ const size=kind==='grass'?64:kind==='stone'?128:256;
+ const groups=[new Map(),new Map(),new Map()];
+ for(let i=0;i<data.length;i+=6){
+  const lane=data[i+5]<lower?0:data[i+5]<mid?1:2,bins=groups[lane];
+  const x=data[i],y=data[i+1],z=data[i+2];
+  const key=Math.floor(x/size)+','+Math.floor(y/size);
+  let group=bins.get(key);
+  if(!group)bins.set(key,group={offsets:[],min:[x,y,z],max:[x,y,z],size:0});
+  group.offsets.push(i);group.size=Math.max(group.size,data[i+3]);
+  group.min[0]=Math.min(group.min[0],x);group.min[1]=Math.min(group.min[1],y);group.min[2]=Math.min(group.min[2],z);
+  group.max[0]=Math.max(group.max[0],x);group.max[1]=Math.max(group.max[1],y);group.max[2]=Math.max(group.max[2],z);
+ }
+ let pos=0,lowCount=0,midCount=0;
+ const batches=[];
+ for(let lane=0;lane<groups.length;lane++){
+  for(const group of groups[lane].values()){
+   const center=group.min.map((x,j)=>(x+group.max[j])*.5);
+   // Maximum current mesh radius with wind set to the UI limit of 4.
+   const radius=Math.hypot(...group.max.map((x,j)=>x-center[j]))+group.size*1.31+.03;
+   batches.push({center,radius,offset:pos/6,count:group.offsets.length});
+   for(const i of group.offsets){ordered.set(data.subarray(i,i+6),pos);pos+=6;}
+  }
+  if(lane===0)lowCount=pos/6;
+  if(lane===1)midCount=pos/6;
+ }
+ return {ordered,batches,lowCount,midCount};
+}
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -73,7 +104,7 @@ export function makePropsRenderer(gl,makeProgram){
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);
   for(let i=3;i<5;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*(i-3));gl.vertexAttribDivisor(i,1);}
   gl.bindVertexArray(null);
-  return {k,vao,instances,vertices:mesh.length/9,count:0};
+  return {k,vao,instances,vertices:mesh.length/9,count:0,groups:[]};
  });
  const shadowProgram=makeProgram(shadowVS,shadowFS);
  const shadowU=Object.fromEntries(['lightBasis','origin','span','density'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
@@ -99,14 +130,8 @@ export function makePropsRenderer(gl,makeProgram){
   for(const item of items){
    if(!kinds.includes(item.k))continue;
    const data=values[item.k];item.count=data.length/6;
-   const lower=item.k==='grass'?.32:.48,mid=.72;
-   const ordered=new Float32Array(data.length);
-   let pos=0;
-   for(const [lo,hi] of [[-1,lower],[lower,mid],[mid,2]]){
-    for(let i=0;i<data.length;i+=6)if(data[i+5]>=lo&&data[i+5]<hi){ordered.set(data.subarray(i,i+6),pos);pos+=6;}
-    if(hi===lower)item.lowCount=pos/6;
-    if(hi===mid)item.midCount=pos/6;
-   }
+   const {ordered,batches,lowCount,midCount}=packPropBatches(data,item.k);
+   item.groups=batches;item.lowCount=lowCount;item.midCount=midCount;
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);gl.bufferData(gl.ARRAY_BUFFER,ordered,gl.STATIC_DRAW);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
@@ -116,7 +141,7 @@ export function makePropsRenderer(gl,makeProgram){
   prepared=null;sampleHeight=null;pending.clear();shadowCache=null;
   for(const key of Object.keys(anchors))delete anchors[key];
   for(const item of items){
-   item.count=item.lowCount=item.midCount=0;
+   item.count=item.lowCount=item.midCount=0;item.groups=[];
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW);
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
@@ -181,7 +206,9 @@ export function makePropsRenderer(gl,makeProgram){
   gl.useProgram(p);gl.enable(gl.DEPTH_TEST);
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [k,v] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[k],local(v));
-  gl.uniform2f(u.projection,2*h/(w*lens),2/lens);gl.uniform1f(u.time,seconds);
+  const px=2*h/(w*lens),py=2/lens,nx=Math.hypot(1,px),ny=Math.hypot(1,py);
+  const forwardLocal=local(forward), rightLocal=local(right), upLocal=local(up);
+  gl.uniform2f(u.projection,px,py);gl.uniform1f(u.time,seconds);
   gl.uniform1f(u.density,density);gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.windScale,wind);
   for(const item of items){
    const range=visibleAt[item.k];
@@ -189,10 +216,36 @@ export function makePropsRenderer(gl,makeProgram){
    if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
    gl.uniform1i(u.organic,item.k==='stone'?0:1);gl.uniform1f(u.maxRange,range);
-   gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,count);
-   rendered.draws++;rendered.triangles+=item.vertices*count/3;rendered.instances+=count;
+   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
+   let start=-1,length=0;
+   const flush=()=>{
+    if(!length)return;
+    for(let i=3;i<5;i++)gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,24*start+12*(i-3));
+    gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,length);
+    rendered.draws++;rendered.triangles+=item.vertices*length/3;rendered.instances+=length;
+    length=0;
+   };
+   for(const {center,radius,offset,count:batch} of item.groups){
+    if(offset>=count)break;
+    const x=center[0]-cameraLocal[0],y=center[1]-cameraLocal[1],z=center[2]-cameraLocal[2];
+    const d2=x*x+y*y+z*z;
+    if(d2>(range+radius)**2)continue;
+    // Preserve the existing transition for meshes straddling the vertex range cutoff.
+    if(d2<Math.max(0,range-radius)**2){
+     const depth=x*forwardLocal[0]+y*forwardLocal[1]+z*forwardLocal[2];
+     const sideways=x*rightLocal[0]+y*rightLocal[1]+z*rightLocal[2];
+     const vertical=x*upLocal[0]+y*upLocal[1]+z*upLocal[2];
+     if(depth<=-radius||Math.abs(sideways*px)>depth+radius*nx||Math.abs(vertical*py)>depth+radius*ny)continue;
+    }
+    if(length&&offset!==start+length)flush();
+    if(!length)start=offset;
+    length+=batch;
+   }
+   flush();
+   // The cached shadow pass uses the full preset prefix on this VAO.
+   for(let i=3;i<5;i++)gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,12*(i-3));
   }
-  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);
+  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
  return {setSite,releaseSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }
