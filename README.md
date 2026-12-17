@@ -16,7 +16,7 @@ Open http://127.0.0.1:4173/. There is no install or build step, and the app does
 
 **Environment** contains weather, time of day, graphics quality and destinations. Try **Mountain range** at **Sunset**, or switch to **Storm** before a descent. Press **H** to hide the HUD, **F** for fullscreen, and **R** to reset. The **Controls reference** lists the full keyboard controls. Change **Planet seed** and click **Regenerate** for a different world.
 
-`npm test` runs the deterministic terrain, stitching, flight and other logic checks. See the [acceptance tracker](docs/acceptance.md) for verified behavior and remaining limits. The software-rendered QA does not verify 1080p/60 on native hardware.
+`npm test` runs the deterministic terrain, stitching, flight and other logic checks. See the [acceptance tracker](docs/acceptance.md) for verified behavior and remaining limits. The [cloud-verified demo candidate](docs/release-candidate.md) summarizes what passed and what is not signed off, including native 1080p/60.
 
 ## Implementation and current limits
 
