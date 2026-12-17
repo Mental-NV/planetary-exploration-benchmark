@@ -21,3 +21,22 @@ The longest render callback gaps overlapping the terrain blend were approximatel
 [Revision 4f603dd](https://github.com/Mental-NV/planetary-exploration-benchmark/commit/4f603dd84e48938f3fd6a6760834c34703cda69d) passed a Low/Clear round trip with a true 1920 × 1080 WebGL buffer (1280 × 720 CSS viewport, DPR 1). It reached 2 m and returned to 50,000 km, with 25 sample pixels at each key pose and no browser errors. At this buffer size, the largest software render callback gaps overlapping the terrain blend were 1.23 s on descent and 1.17 s on ascent. This is a resolution and navigation check, not a smoothness pass.
 
 A separate High/Storm round trip at 420 × 260 actual pixels passed the same functional checks; the largest overlapping callback gaps were 350/183 ms. An injected WebGL context loss froze the camera; a reload restored the orbital view and a nonblank WebGL readback with no error. This verifies recovery via reload, not continuation of the interrupted scene. No native hardware measurements were made.
+
+## Paused cloud diagnostic: terrain blend cost
+
+Run `node tooling/cloud-blend-cost.mjs` with the app on port 4173 and the optional Linux browser harness packages installed as described in the README. The script emits one JSON line per buffer size.
+
+The M40 renderer was sampled in the Clear/Low descent camera at a 1280 × 720 CSS viewport (DPR 1), with its usual 819 × 460 buffer and then a QA-only fixed 1920 × 1080 buffer. At each altitude, the six samples per mode alternate mode order, after a warm-up. Numbers are median wall time for a render call followed by synchronous WebGL readback of one pixel, on SwiftShader. The browser reported no GL or JavaScript errors. These are paused diagnostics, not frame cadence.
+
+| Altitude and buffer | Normal | Far pass only (no near mesh) | Sky without far solid or near mesh |
+|---|---:|---:|---:|
+| 20 km, 819 × 460 | 149 ms | 157 ms | 111 ms |
+| 12 km, 819 × 460 | 288 ms | 182 ms | 152 ms |
+| 6.5 km, 819 × 460 | 258 ms | 190 ms | 133 ms |
+| 4 km, 819 × 460 | 215 ms | 151 ms | 123 ms |
+| 20 km, 1920 × 1080 | 941 ms | 974 ms | 706 ms |
+| 12 km, 1920 × 1080 | 1,410 ms | 920 ms | 680 ms |
+| 6.5 km, 1920 × 1080 | 1,338 ms | 923 ms | 665 ms |
+| 4 km, 1920 × 1080 | 1,189 ms | 885 ms | 692 ms |
+
+The full-screen pass is expensive even without the local mesh. The blended terrain adds substantial work at the two in-band poses, where the normal renderer submits geometry twice to resolve visible depth before blending. Neither comparison is an additive GPU timing split: the sky-only variant also changes where the atmosphere ray stops, and the renderer is software. The 20 km normal and far-only paths are effectively the same; their difference shows measurement variation. This diagnostic does not establish a cause for any individual live callback gap or support a native FPS claim. Keep the depth prepass unless a replacement also passes the horizon and ocean clipping regressions.
