@@ -28,7 +28,7 @@ void main(){
  float light=.06+day*(.39+.61*max(0.,dot(n,sunLocal)));
  litColor=material*material*light*(.74+.48*rnd);
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
-                 (2.*log2(max(.01,z)+1.)/25.-1.)*z,z);
+                 z-.02,z);
  if(distanceToEye>maxRange||rnd>density)gl_Position=vec4(3.,3.,3.,1.);
 }`;
 const fs=`#version 300 es
@@ -38,6 +38,7 @@ in float distanceToEye;
 out vec4 outColor;
 uniform float maxRange,exposure;
 void main(){
+ gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
  vec3 c=mix(litColor,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
  float fade=1.-smoothstep(maxRange*.76,maxRange,distanceToEye);
  float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));

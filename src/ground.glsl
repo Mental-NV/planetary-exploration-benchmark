@@ -61,6 +61,8 @@ float terrainBand(vec3 meters,float pixel,float cell,uint salt){
  return mix(.5,terrainNoise(meters,cell,salt),gain);
 }
 void main(){
+ // clip.w is forward distance in metres; reciprocal clip.w is perspective-correct.
+ gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
  if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);

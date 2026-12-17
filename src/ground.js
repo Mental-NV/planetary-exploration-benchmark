@@ -53,8 +53,8 @@ out float reliefM, waterline;
 void main(){
  localPos=local;coords=tileCoords;reliefM=terrainHeight;waterline=signedWaterline;smoothNormal=localNormal;cameraRelative=local-cameraLocal;
  float z=dot(forwardLocal,cameraRelative);
- float k=log2(max(.01,z)+1.)/25.;
- gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,(2.*k-1.)*z,z);
+ // Keep near-plane clipping linear, even for coarse triangles crossing the eye.
+ gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
 }
 `;
 export function makeGroundRenderer(gl,makeProgram,frag){

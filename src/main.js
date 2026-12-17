@@ -436,10 +436,12 @@ try {
    viewIsolation=mode==='normal'?null:mode;qaAirSteps=airSteps;
    try{render();}finally{viewIsolation=null;qaAirSteps=null;flight=null;settled=false;}
    return {alt,camera:[...previousCamera],mode,phase,...ground.counts()};
-  }, tourSample(t){
+  }, tourSample(t, mode='normal'){
+   if(!['normal','near','sky'].includes(mode))throw Error('Unknown tour isolation mode');
    paused=true;
    if(!tour)tour=makeTour();
-   const pose=renderTourAt(t);
+   viewIsolation=mode==='normal'?null:mode;
+   let pose;try{pose=renderTourAt(t);}finally{viewIsolation=null;}
    return {...pose,scenes:tour.plan.scenes,hasMountain:tour.plan.hasMountain,hasForest:tour.plan.hasForest};
   }, biomeScene(a,label){
    stop();status.textContent='';
