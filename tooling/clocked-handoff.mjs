@@ -25,12 +25,20 @@ try {
  page.on('console', e=>{if(e.type()==='error')errors.push(e.text())});
  await page.addInitScript(()=>{window.contextLosses=0;document.addEventListener('webglcontextlost',()=>window.contextLosses++,true);});
  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
- await page.goto('http://127.0.0.1:4173/?qa');
+ await page.goto('http://127.0.0.1:4173/?qa&traceLaunch=1');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:30000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true');
  const time=await page.evaluate(()=>Date.now());
  await page.clock.pauseAt(new Date(time+1000));
  const config=await page.evaluate(({weather,quality})=>{
+  // Playwright's mocked Performance Timeline does not retain entries.
+  // Observe the app's existing marker without changing runtime code.
+  const mark=performance.mark.bind(performance);
+  window.handoffLaunchReady=false;
+  performance.mark=(name,...args)=>{
+   if(name==='aster:launch:site-ready')window.handoffLaunchReady=true;
+   return mark(name,...args);
+  };
   document.querySelector('#weather').value=weather;
   document.querySelector('#quality').value=quality;
   const g=document.querySelector('canvas').getContext('webgl2');
@@ -46,7 +54,17 @@ try {
    if(button.textContent!==expected)throw Error('Unexpected flight button: '+button.textContent);
    const start=performance.now();button.click();return start;
   },button);
-  await page.clock.fastForward(lo);
+  if(phase==='descent'){
+   // Let worker, idle callbacks and normal rendering progress before
+   // jumping the simulation clock into the blend review.
+   await page.clock.resume();
+   await page.waitForFunction(()=>window.handoffLaunchReady===true,
+    null,{polling:100,timeout:10000});
+   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+750)));
+  }
+  const elapsed=await page.evaluate(start=>performance.now()-start,t0);
+  assert.ok(elapsed<lo,'Terrain preparation overtook the blend capture window');
+  await page.clock.fastForward(lo-elapsed);
   const frames=[], hashes=new Set();
   for(let offset=lo;offset<=hi;offset+=step){
    if(offset>lo)await page.clock.runFor(step);
