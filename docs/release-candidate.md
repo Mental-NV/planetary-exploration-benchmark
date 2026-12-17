@@ -21,7 +21,7 @@ The [pinned source](https://github.com/Mental-NV/planetary-exploration-benchmark
 
 ## What this candidate does not certify
 
-- A flight reaching its endpoints is not proof of smooth presentation. Software Chromium still showed long callback gaps in the 4.2–16 km blend, including at a true 1920 × 1080 drawing buffer. Neither native GPU playback nor 1080p/60 has been measured.
+- A flight reaching its endpoints is not proof of smooth presentation. Software Chromium still showed long callback gaps in the 4.2–16 km blend, including at a true 1920 × 1080 drawing buffer. A separate [MacBook Pro M5 run](m5-flight-benchmark.md) completed the same flight at a true 1920 × 1080 in Low/Clear. Its callback and compositor feedback measurements do not establish locked 60 displayed frames per second.
 - Terrain forms are stitched and stream across tested local routes. The renderer does not implement a global adaptive quadtree, and unlimited surface coverage and moving seam quality are not signed off.
 - Water, atmosphere, clouds, and shadowing are approximations; one seeded lake and tributary do not constitute a drainage network. The six-cycle stability run measured tracked WebGL allocations, not browser/driver memory or an extended soak.
 
