@@ -15,3 +15,9 @@ Renderer revision: [M37](https://github.com/Mental-NV/planetary-exploration-benc
 The High/Clear tour recording covered the repaired offshore shot (~92–97 seconds). The missing-foreground band did not reappear in the sampled frames; 46 video frames decoded in that window, with a largest video timestamp gap of 300 ms. Video timestamps are only approximately aligned to tour time. This shows the repaired shot in motion, not smooth presentation. At the following shoreline turn the existing route crosses both wet and dry shoals at low height, producing a quick change in foreground material.
 
 The longest render callback gaps overlapping the terrain blend were approximately 250/117 ms (Clear descent/ascent) and 317/183 ms (Storm). Render callbacks are not displayed frames. The full near/far handoff and 1080p target still require [native review](native-performance.md).
+
+## Cloud-only recheck after vegetation batching
+
+[Revision 4f603dd](https://github.com/Mental-NV/planetary-exploration-benchmark/commit/4f603dd84e48938f3fd6a6760834c34703cda69d) passed a Low/Clear round trip with a true 1920 × 1080 WebGL buffer (1280 × 720 CSS viewport, DPR 1). It reached 2 m and returned to 50,000 km, with 25 sample pixels at each key pose and no browser errors. At this buffer size, the largest software render callback gaps overlapping the terrain blend were 1.23 s on descent and 1.17 s on ascent. This is a resolution and navigation check, not a smoothness pass.
+
+A separate High/Storm round trip at 420 × 260 actual pixels passed the same functional checks; the largest overlapping callback gaps were 350/183 ms. An injected WebGL context loss froze the camera; a reload restored the orbital view and a nonblank WebGL readback with no error. This verifies recovery via reload, not continuation of the interrupted scene. No native hardware measurements were made.

@@ -48,4 +48,4 @@ The [early orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) shots ar
 
 [Terrain texture comparison](preview-terrain-texture.jpg): same forest, desert and highland-slope cameras, previous build, full texture, and texture off.
 
-[Native-resolution QA procedure](native-performance.md): an opt-in test fixes the actual WebGL drawing buffer at 1920×1080 without changing its quality preset. Software Chromium completed the 2 m landing and return at that buffer size. It does not establish smoothness or native hardware FPS.
+[Native-resolution QA procedure](native-performance.md): an opt-in test fixes the actual WebGL drawing buffer at 1920×1080 without changing its quality preset. The [M39 cloud recheck](release-verification.md#cloud-only-recheck-after-vegetation-batching) completed the 2 m landing and return at that buffer size. It does not establish smoothness or native hardware FPS.
