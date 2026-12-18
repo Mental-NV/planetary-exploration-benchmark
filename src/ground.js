@@ -1,3 +1,4 @@
+import {makeTerrainShadow} from './terrain-shadow.js';
 import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
 import {smoothRange} from './flight.js';
@@ -74,7 +75,8 @@ export function visibleBatch({min,max},eye,planes){
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
  const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
- const u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const shadowMap=makeTerrainShadow(gl,makeProgram);
+ const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);
  gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
@@ -188,7 +190,11 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   }catch{fallback();}
   return true;
  }
- function draw({right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,exposure,waveScale,shadow,terrainDetail}){
+ function shadow(sun,camera,alt){
+  if(!frame||alt>=6500||quality()==='low')return null;
+  return shadowMap(rings,[frame.east,frame.north,frame.d].map(axis=>dot(axis,sun)),camera,previousWeight());
+ }
+ function draw({ridge,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
@@ -202,6 +208,14 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   const surface=detailOrigin(worldCamera);
   gl.uniform3iv(u.detailBlock,surface.block);gl.uniform3fv(u.detailOffset,surface.offset);
   gl.uniform1f(u.terrainDetail,terrainDetail);
+  gl.uniform1f(u.windScale,wind);
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ridge?.texture??null);
+  gl.uniform1i(u.ridgeDepth,3);gl.uniform1i(u.ridgeEnabled,!!ridge);
+  if(ridge){
+   gl.uniformMatrix3fv(u.ridgeBasis,false,ridge.basis);
+   gl.uniform3fv(u.ridgeOrigin,ridge.anchor);
+   lastCounts.draws+=ridge.draws;lastCounts.triangles+=ridge.triangles;
+  }
   gl.uniform1f(u.shadowSpan,shadow?.span??0);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,shadow?.depth??null);gl.uniform1i(u.shadowDepth,2);
   if(shadow){
@@ -209,7 +223,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
    gl.uniform3fv(u.shadowOrigin,shadow.origin);
   }
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.waveScale,waveScale);
+  gl.uniform1f(u.waveScale,waveScale);
   gl.uniform3fv(u.wavePhase,waterWavePhases(worldCamera,seconds));
   gl.uniform1f(u.weather,weather);gl.uniform1i(u.cloudSteps,cloudSteps);
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
@@ -255,7 +269,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
+ return {shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
   stats:()=>({lastBuild,pending:!!staging,workerBusy:busy,previousWeight:previousWeight(),
    bytes:rings.reduce((n,r)=>n+r.data.byteLength+r.indices.byteLength+(r.tree?.byteLength??0),0)}),
   waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};

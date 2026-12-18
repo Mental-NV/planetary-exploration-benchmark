@@ -1,4 +1,4 @@
-import chromium from '@sparticuz/chromium';
+const chromium=process.env.PLANET_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {observeGL} from './gl-observer.mjs';

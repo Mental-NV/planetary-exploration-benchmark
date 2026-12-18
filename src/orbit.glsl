@@ -2,12 +2,13 @@
 precision highp float;
 precision highp int;
 out vec4 outColor;
+#include <scene-output>
 uniform vec2 viewport;
 uniform vec3 camera, rightDir, upDir, forwardDir;
 uniform uint seed;
 uniform bool hideSolid;
 uniform int cloudSteps, airSteps;
-uniform float lens, groundMix,seconds,weather,exposure,waveScale,windScale;
+uniform float lens, groundMix,seconds,weather,waveScale,windScale;
 uniform vec3 sun;
 #include <planet-noise>
 #include <planet-material>
@@ -85,9 +86,10 @@ void main(){
    vec3 albedo=mix(water,landAlbedo(q,h),smoothstep(-1.5,1.5,wet));
    vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
-   c=albedo*(.035+1.1*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*sunlit;
+   float cloudLight=1.-.53*cloudOcclusion(q,sun);
+   c=albedo*(.035+1.1*cloudLight*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*sunlit*cloudLight;
  }
  c=atmosphericLight(c,camera,d,p.x,sun,airSteps);
- c*=max(.001,exposure);
- outColor=vec4(pow(clamp(c/(1.+c),0.,1.),vec3(1./2.2)),1.);
+
+ outColor=vec4(sceneOutput(c),1.);
 }

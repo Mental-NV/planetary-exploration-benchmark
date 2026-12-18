@@ -42,7 +42,7 @@ def shader(kind,source):
 vertex=b"#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}"
 root=Path(__file__).parent.parent/"src"
 fragment=(root/"orbit.glsl").read_text()
-for include in ("planet-noise","cloud-volume","planet-material","atmosphere"):
+for include in ("planet-noise","cloud-volume","planet-material","atmosphere","scene-output"):
     fragment=fragment.replace(f"#include <{include}>",(root/(include+".glsl")).read_text())
 fragment=fragment.encode()
 program=bind(gl,"glCreateProgram",U)()

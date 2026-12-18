@@ -1,19 +1,19 @@
 // Frozen diagnostic: preserve the world camera and light while changing terrain frames.
 // Compare the wave-only signal (wave on less wave off), not the whole mesh image.
-import chromium from '@sparticuz/chromium';
+const chromium=process.env.PLANET_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-water-rebase';
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await playwright.launch({executablePath:process.env.PLANET_CHROMIUM??await chromium.executablePath(),args:chromium?.args,headless:true});
 try{
  const page=await browser.newPage({viewport:{width:480,height:300}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
- const start='window.planetProbe={streamTrace';
+ const start='window.planetProbe={';
  assert.ok(source.includes(start));
  await page.route('**/src/main.js',route=>route.fulfill({contentType:'text/javascript',
   body:source.replace(start,`window.planetProbe={
@@ -31,7 +31,7 @@ try{
     gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
     if(gl.getError()!==0)throw Error('water readback failed');
     return {w:canvas.width,h:canvas.height,bytes:Array.from(bytes)};
-   },streamTrace`)}));
+   },`)}));
  await page.goto('http://127.0.0.1:4173/?qa');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error');
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true');

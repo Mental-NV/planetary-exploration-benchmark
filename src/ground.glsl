@@ -5,14 +5,15 @@ in vec3 localPos,cameraRelative,smoothNormal;
 
 in float reliefM,waterline;
 out vec4 outColor;
+#include <scene-output>
 uniform vec3 sunLocal;
-uniform float height,opacity,seconds,exposure,waveScale,terrainDetail;
+uniform float height,opacity,seconds,waveScale,terrainDetail;
 uniform vec3 detailOffset;
 uniform ivec3 detailBlock;
 uniform uint seed;
 uniform bool depthOnly;
 uniform int cloudSteps;
-uniform float weather;
+uniform float weather,windScale;
 uniform vec3 sun, worldCamera;
 uniform mat3 tangentToWorld, shadowBasis, waveVectors;
 uniform vec3 wavePhase;
@@ -31,7 +32,27 @@ float foliageShadow(vec3 p){
  }
  return blocked*.25*rim;
 }
+uniform highp sampler2D ridgeDepth;
+uniform mat3 ridgeBasis;
+uniform vec3 ridgeOrigin;
+uniform bool ridgeEnabled;
+float ridgeShade(vec3 p,vec3 n){
+ if(!ridgeEnabled)return 0.;
+ vec3 q=transpose(ridgeBasis)*(p-ridgeOrigin)/vec3(14400.,14400.,48000.)+.5;
+ float fade=1.-smoothstep(.36,.495,max(abs(q.x-.5),abs(q.y-.5)));
+ if(fade<=0.)return 0.;
+ float blocked=0.;
+ float cosine=clamp(dot(n,sunLocal),.065,1.);
+ // Bound depth variation across the diagonal of one light-map texel.
+ float bias=(4.+21.*sqrt(1.-cosine*cosine)/cosine)/48000.;
+ for(int i=0;i<4;i++){
+  vec2 offset=(vec2(i&1,i>>1)-.5)/1024.;
+  blocked+=step(texture(ridgeDepth,q.xy+offset).r+bias,q.z);
+ }
+ return blocked*.25*fade*smoothstep(.0,.08,sunLocal.z)*(1.-smoothstep(3800.,6500.,height));
+}
 #include <planet-noise>
+#include <cloud-volume>
 #include <planet-material>
 #include <atmosphere>
 // The integer block survives a landing-frame rebase. Only bounded floats
@@ -100,11 +121,12 @@ void main(){
   ground=mix(base,surface,textures);
  }
  float daylight=worldDay(wNormal,sun);
- float lit=.035+1.1*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
+ float shadowLight=(1.-.53*cloudOcclusion(worldFragment,sun))*(1.-.62*ridgeShade(localPos,n));
+ float lit=.035+1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float ocean=1.-smoothstep(-1.5,1.5,waterline);
  vec3 sea=waterAlbedo(waterline);
- float freshwater=step(250.,reliefM);
+ float freshwater=step(.1,drainage(wNormal).y);
  sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
  // The camera-relative term is interpolated at mesh precision; the
  // planet-scale origin phase was reduced on the CPU before upload.
@@ -112,19 +134,33 @@ void main(){
  vec3 waveSpan=max(abs(dFdx(phase)),abs(dFdy(phase)));
  vec3 wavePixel=waveSpan/vec3(length(waveVectors[0]),length(waveVectors[1]),length(waveVectors[2]));
  vec3 gain=1.-smoothstep(vec3(.6,.18,.07),vec3(4.,1.,.55),wavePixel);
- vec3 worldSlope=waveVectors*(vec3(.24,.06,.016)*cos(phase)*gain);
+ // Break up parallel wave fronts with planet-fixed noise. The two
+ // shorter waves lose coherence first as the pixel footprint grows.
+ vec3 meters=detailOffset+relativeWorld;
+ vec3 warp=vec3(terrainBand(meters,pixel,8.,735u),terrainBand(meters,pixel,2.,314u),
+                terrainBand(meters,pixel,1.,173u))-.5;
+ phase+=warp*vec3(5.,4.,3.);
+ vec3 worldSlope=waveVectors*(vec3(.17,.055,.022)*cos(phase)*gain);
+ worldSlope+=vec3(warp.z,warp.x,warp.y)*.12;
  vec3 localSlope=worldSlope*tangentToWorld;
  vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale*mix(1.,.55,freshwater),0.));
  vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
- float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
+ if(ocean>0.&&detail>0.){
+  vec3 reflected=tangentToWorld*reflect(-eye,normalize(mix(n,waterN,.42)));
+  reflected=normalize(reflected+wNormal*max(0.,.045-dot(wNormal,reflected)));
+  float clouds=cloudOcclusion(worldFragment,reflected);
+  skyReflection=mix(skyReflection,vec3(.66,.69,.72),clouds*.84);
+ }
+ float spec=shadowLight*pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
  float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+terrainBand(detailOffset+relativeWorld,pixel,4.,946u));
+ sea*=mix(.47,1.,shadowLight);
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
- c*=max(.001,exposure);
- outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),opacity);
+
+ outColor=vec4(sceneOutput(c),opacity);
 }

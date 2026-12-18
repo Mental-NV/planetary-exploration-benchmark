@@ -50,7 +50,9 @@ void main(){
  mat2 rotate=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
  vec3 model=vec3(rotate*position.xy,position.z);
  if(organic!=0){
-  float wind=sin(time*2.7+center.x*.009+center.y*.02)+.26*sin(time*5.7+center.y*.013);
+  // Variation is seeded from the persistent planet cell, unlike local
+  // instance positions which change with every terrain replacement.
+  float wind=sin(time*2.7+rnd*15.)+.26*sin(time*5.7+rnd*5.);
   model.xy+=vec2(.042,.023)*model.z*model.z*wind*windScale;
  }
  vec3 p=center+vec3(0.,0.,previousWeight*rootDelta)+model*len-cameraLocal;
@@ -69,15 +71,16 @@ precision highp float;
 in vec3 litColor;
 in float distanceToEye;
 out vec4 outColor;
-uniform float maxRange,exposure;
+#include <scene-output>
+uniform float maxRange;
 void main(){
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
  vec3 c=mix(litColor,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
  float fade=1.-smoothstep(maxRange*.76,maxRange,distanceToEye);
  float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  if(fade<threshold)discard;
- c*=max(.001,exposure);
- outColor=vec4(pow(c/(1.+c),vec3(1./2.2)),1.);
+
+ outColor=vec4(sceneOutput(c),1.);
 }`;
 const shadowVS=`#version 300 es
 layout(location=0) in vec3 position;
@@ -100,7 +103,7 @@ void main(){}
 `;
 const SHADOW_SIZE=512, SHADOW_SPAN=160;
 export function makePropsRenderer(gl,makeProgram,terrain){
- const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','exposure','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
+ const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
  function pointInstances(start){
   for(let i=3;i<=5;i++)gl.vertexAttribPointer(i,i===5?1:3,gl.FLOAT,false,28,28*start+12*(i-3));
  }
@@ -214,7 +217,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   return shadowCache={key,depth,basis,origin,span:SHADOW_SPAN,casters};
  }
- function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,exposure,wind,preset}){
+ function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset}){
   rendered={draws:0,triangles:0,instances:0};
   if(!enabled||prepared!==frame||!frame||alt>1400)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
@@ -226,7 +229,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   const px=2*h/(w*lens),py=2/lens,nx=Math.hypot(1,px),ny=Math.hypot(1,py);
   const forwardLocal=local(forward), rightLocal=local(right), upLocal=local(up);
   gl.uniform2f(u.projection,px,py);gl.uniform1f(u.time,seconds);
-  gl.uniform1f(u.density,density);gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.windScale,wind);
+  gl.uniform1f(u.density,density);gl.uniform1f(u.windScale,wind);
   for(const item of items){
    const range=visibleAt[item.k];
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;

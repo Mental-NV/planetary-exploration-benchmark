@@ -49,13 +49,20 @@ try{
  await page.locator('#quality').evaluate(el=>{el.value='low';el.dispatchEvent(new Event('change'));});
  report.takeovers=[];
  for(const t of [44,61.99,62.01,72,84.49,84.51,94,101]){
-  const before=await page.evaluate(t=>({pose:planetProbe.tourSample(t).view,env:planetProbe.environment()}),t);
+  const before=await page.evaluate(t=>{
+   // Observe synchronously after the controller's own key handler. A
+   // subsequent animation callback may already include coasting motion.
+   window.addEventListener('keydown',()=>{
+    window.atTakeover={pose:planetProbe.view(),env:planetProbe.environment()};
+   },{once:true});
+   return {pose:planetProbe.tourSample(t).view,env:planetProbe.environment()};
+  },t);
   await page.keyboard.press('Escape');
-  const after=await page.evaluate(()=>({pose:planetProbe.view(),env:planetProbe.environment()}));
+  const after=await page.evaluate(()=>window.atTakeover);
   assert.deepEqual(before.env,after.env);
   const delta=k=>Math.hypot(...before.pose[k].map((v,i)=>v-after.pose[k][i]));
   const m=delta('eye')*6371000,axis=Math.max(...['forward','right','up'].map(delta));
-  assert.ok(m<.01&&axis<1e-6);
+  assert.ok(m<.01&&axis<1e-6,JSON.stringify({t,m,axis}));
   report.takeovers.push({t,m,axis});
  }
  await page.keyboard.press('r');
@@ -82,6 +89,15 @@ try{
  assert.ok(report.swap.trace.frames.every(f=>Math.abs(f.clearance-2)<.001));
  assert.equal(await page.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError()),0);
  console.log(report.swap.stats.terrain);
+ await page.goto('http://127.0.0.1:4173/?qa&ldr');
+ await page.waitForFunction(()=>document.documentElement.dataset.rendered);
+ assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
+ assert.equal(await page.evaluate(()=>planetProbe.stats().hdr),false);
+ await page.evaluate(()=>{
+  document.querySelector('#quality').value='low';
+  planetProbe.galleryPose({site:'sea',altitude:7});
+ });
+ await capture('fallback');
  assert.deepEqual(errors,[]);
 }finally{
  await writeFile(dir+'/report.json',JSON.stringify(report,null,2));

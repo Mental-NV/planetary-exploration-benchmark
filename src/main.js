@@ -40,8 +40,10 @@ try {
  });
 
  const gpu=makeGpuTimer(gl);
+ const hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))&&
+  !new URLSearchParams(location.search).has('ldr');
  const fetchShader=name=>fetch(new URL('./'+name+'.glsl',import.meta.url)).then(r=>{if(!r.ok)throw Error('Missing shader: '+name);return r.text();});
- const [orbitSource,groundSource,noiseSource,cloudSource,materialSource,airSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material','atmosphere'].map(fetchShader));
+ const [orbitSource,groundSource,noiseSource,cloudSource,materialSource,airSource,outputSource]=await Promise.all(['orbit','ground','planet-noise','cloud-volume','planet-material','atmosphere','scene-output'].map(fetchShader));
  const expand=source=>source.replace('#include <planet-noise>',noiseSource).replace('#include <cloud-volume>',cloudSource).replace('#include <planet-material>',materialSource).replace('#include <atmosphere>',airSource);
  const fragment=expand(orbitSource);
  const shader=(type,source)=>{
@@ -50,13 +52,15 @@ try {
   return s;
  };
  const program=(vertex,fragment)=>{
+  fragment=fragment.replace('#include <scene-output>',outputSource);
+  if(hdr)fragment=fragment.replace('#version 300 es','#version 300 es\n#define LINEAR_HDR');
   const p=gl.createProgram(),v=shader(gl.VERTEX_SHADER,vertex),f=shader(gl.FRAGMENT_SHADER,fragment);
   gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);gl.deleteShader(v);gl.deleteShader(f);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   return p;
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
- const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
+ const u=Object.fromEntries(['cloudFootprint','viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','windScale','weather','cloudSteps','airSteps','waveScale','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const bindWater=waterUniforms(gl,p);
  const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,frame=>{
   if(!lastView)return null;
@@ -65,7 +69,7 @@ try {
    eye:alt,focal:canvas.height/lens,diagonal:Math.hypot(1,lens*.5,lens*.5*canvas.width/canvas.height)};
  });
  const props=makePropsRenderer(gl,program,ground);
- const clouds=makeCloudCompositor(gl,program,expand);
+ const clouds=makeCloudCompositor(gl,program,expand,hdr);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
  const mouths=['Reed river mouth','Vale river mouth'];
  const LAKE_SITE='Lake shore',RIVER_SITE='River valley';
@@ -81,6 +85,8 @@ try {
  const diagnostics=document.querySelector('#diagnostics'),perfOutput=document.querySelector('#perf'),flightData=document.querySelector('#flight-data');
  const horizon=document.querySelector('#horizon');
  let restore=null,lastEnvironment=null;
+ const adapt=document.querySelector('#adapt');
+ let adaptation=1;
  let previousCamera=null,speed=0,heightBias=0,biasFullAt=REBASE_MIN_ALTITUDE,preserveFirstEye=false;
  let rejectedStream=null;
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
@@ -146,7 +152,11 @@ try {
   if(qa)lastEnvironment={weatherAmount,solarHours,seconds,sun};
   const activeCloud=weatherAmount>.015;
   const wind=Number(tuning.wind.value),waveScale=Number(tuning.waves.value);
-  const exposure=Number(tuning.exposure.value),sceneExposure=activeCloud?1:exposure;
+  const daylight=ease(-.18,.38,dot(fromGeo(lat,lon),sun));
+  const desired=1+(1-ease(16000,105000,alt))*(1.1*(1-daylight)+.22*weatherAmount);
+  if(!paused)adaptation=lerp(adaptation,desired,1-Math.exp(-dt*.85));
+  const exposure=Number(tuning.exposure.value)*(adapt.checked?adaptation:1);
+  if(qa)lastEnvironment.exposure=exposure;
   const position=fromGeo(lat,lon);
   const pitch=landing?approachPitch(alt):(scenicOrbitPitch??Math.PI/2);
   const automatic={yaw:0,pitch,roll:0};
@@ -199,17 +209,18 @@ try {
   const shadow=props.shadow({frame:landing,cameraLocal:localCamera,sun,alt,
    enabled:shadowEnabled&&vegetation.checked,density:Number(tuning['vegetation-density'].value),preset:quality.value});
   shadowCasters=shadow?.casters??0;
-  const [cw,ch]=activeCloud?clouds.begin(w,h,preset.volume):[0,0];
+  const ridge=shadowEnabled?ground.shadow(sun,localCamera,alt):null;
+  const [cw,ch]=clouds.begin(w,h,preset.volume);
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
   bindWater(seed);
-  gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
+  gl.uniform1f(u.cloudFootprint,alt*lens/h);gl.uniform1f(u.windScale,wind);gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
-  ground.draw({right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,exposure:sceneExposure,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
-  props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),exposure:sceneExposure,wind,preset:quality.value});
-  if(activeCloud)clouds.end({w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
+  ground.draw({ridge,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
+  props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),wind,preset:quality.value});
+  clouds.end({alt,w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});
   if(diagnostics.checked)gpu.end();
   const instant=frameVelocity(previousCamera,worldCamera,gap/1000);
@@ -234,7 +245,7 @@ try {
     lastMeasure=now;
     const median=percentile(frameTime,.5);
     const counts=ground.counts(),furn=props.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(1+(activeCloud?2:0)+counts.draws+furn.draws)+' draws · '+(1+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(2+(activeCloud?1:0)+counts.draws+furn.draws)+' draws · '+(1+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
     const timing=gpu.stats();
     if(timing.samples)perfOutput.textContent+=' · GPU '+timing.p50Ms.toFixed(2)+' ms p50 / '+timing.p95Ms.toFixed(2)+' ms p95';
     else if(!timing.supported)perfOutput.textContent+=' · GPU timer unavailable';
@@ -327,6 +338,7 @@ try {
  }
  function endTour(){
   if(!tour)return;
+  cancelAnimationFrame(navFrame);navFrame=0;
   cancelAnimationFrame(tourFrame);
   const {shot,plan,elapsed}=tour;
   tour=null;
@@ -353,8 +365,8 @@ try {
     ground.releaseSite();props.releaseSite();landing=globe=null;settled=false;
    }
   }
-  lastDirection=null;stop();render();
-  if(isLocal())scheduleMotion();
+  lastDirection=null;stop();lastRender=performance.now();render();
+  if(!paused&&isLocal())scheduleMotion();
  }
  function makeTour(){
   const initial=fromGeo(lat,lon);
@@ -410,6 +422,7 @@ try {
   if(target===null){status.textContent='The sun does not cross this elevation here.';return;}
   restore=null;solarHours=target;solar.value=String(target);solarRate.value='0';render();
  });
+ adapt.addEventListener('change',render);
  weather.addEventListener('change',render);
  quality.addEventListener('change',render);
  vegetation.addEventListener('change',render);
@@ -613,7 +626,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {hdr,worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;
@@ -645,7 +658,7 @@ try {
  function reset(){
   if(contextLost||gl.isContextLost())return;
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
-  paused=false;restore=null;nav=makeNavigation();pendingLanding=null;lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.releaseSite();props.releaseSite();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
+  paused=false;restore=null;adaptation=1;nav=makeNavigation();pendingLanding=null;lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.releaseSite();props.releaseSite();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
  window.addEventListener('resize',render);

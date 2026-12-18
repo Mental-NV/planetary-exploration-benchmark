@@ -31,7 +31,7 @@ export function observeGL(){
  });
  function texSize(g,target,level,format,w,h){
   if(target!==g.TEXTURE_2D||level!==0)return;
-  const bpp=format===g.RGBA8?4:format===g.DEPTH_COMPONENT24?3:0;
+  const bpp=format===g.RGBA16F?8:format===g.RGBA8?4:format===g.DEPTH_COMPONENT24?3:0;
   if(bpp)size('texture',g.getParameter(g.TEXTURE_BINDING_2D),bpp*w*h);
  }
  tap('texImage2D',(g,[target,level,format,w,h])=>texSize(g,target,level,format,w,h));
