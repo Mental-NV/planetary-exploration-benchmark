@@ -16,3 +16,16 @@ test('surface conditions cover eight land biomes and ocean',()=>{
  [500,.79,.62,'tropical'],[900,.57,.52,'temperate'],[800,.6,.45,'grass']
  ])assert.equal(classifyBiome(alt,temp,moist),BIOMES[key]);
 });
+
+import {ridgeMoisture} from '../src/biomes.js';
+import {fromGeo} from '../src/world.js';
+
+test('ridge exposure wets and dries high slopes while leaving the lowlands unchanged',()=>{
+ const exposure=[];
+ for(let i=0;i<360;i++){
+  const d=fromGeo(.22,i*Math.PI/180);
+  assert.equal(Math.abs(ridgeMoisture(d,400,31)),0);
+  exposure.push(ridgeMoisture(d,2800,31));
+ }
+ assert.ok(Math.min(...exposure)<-.04&&Math.max(...exposure)>.04);
+});

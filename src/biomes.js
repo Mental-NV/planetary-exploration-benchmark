@@ -1,12 +1,21 @@
 import {bankMoisture} from './inland-water.js';
-import {clamp,fbm} from './world.js';
+import {clamp,fbm,noise,scale,add} from './world.js';
 export const BIOMES=Object.freeze({
  sea:'Ocean',coast:'Coastal',desert:'Desert',tropical:'Tropical forest',temperate:'Temperate forest',
  grass:'Grassland',alpine:'Alpine',tundra:'Tundra',ice:'Snow & ice'
 });
+// Sample the same ridge field as continental elevation on either side
+// of a site along the prevailing wind. Rising air moistens the windward
+// slope while descending air dries the lee.
+export function ridgeMoisture(normal,h,seed){
+ if(h<=1200)return 0;
+ const p=scale(normal,36),offset=[.063,0,-.087];
+ const ridge=v=>(1-Math.abs(2*noise(v,seed^77)-1))**4;
+ return .22*clamp((h-1200)/1000,0,1)*(ridge(add(p,scale(offset,-1)))-ridge(add(p,offset)));
+}
 export function biomeClimate(normal,elevation,seed){
  const temperature=clamp(1.05-Math.abs(normal[1])*.92-Math.max(0,elevation)*.000105,0,1);
- const moisture=clamp(fbm(normal,7.7,5,seed^753)+bankMoisture(normal,seed),0,1);
+ const moisture=clamp(fbm(normal,7.7,5,seed^753)+bankMoisture(normal,seed)+ridgeMoisture(normal,elevation,seed),0,1);
  return {temperature,moisture};
 }
 export function classifyBiome(elevation,temperature,moisture){

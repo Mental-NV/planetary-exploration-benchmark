@@ -31,17 +31,25 @@ vec3 drainage(vec3 d){
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);
 }
+float ridgeMoisture(vec3 normal,float h){
+ if(h<=1200.)return 0.;
+ vec3 p=normal*36.,offset=vec3(.063,0.,-.087);
+ float lee=pow(1.-abs(2.*noise(p-offset,seed^77u)-1.),4.);
+ float upstream=pow(1.-abs(2.*noise(p+offset,seed^77u)-1.),4.);
+ return .22*clamp((h-1200.)/1000.,0.,1.)*(lee-upstream);
+}
 vec3 landAlbedo(vec3 normal,float h){
  float t=surfaceHeat(normal,h);
  float bank=drainage(normal).z;
- float wet=fbm(normal,7.7,5,seed^753u)+bank;
+ float exposure= ridgeMoisture(normal,h);
+ float wet=fbm(normal,7.7,5,seed^753u)+bank+exposure;
  float coast=(1.-smoothstep(24.,94.,h))*smoothstep(.15,.43,t);
  float desert=smoothstep(.57,.74,t)*(1.-smoothstep(.33,.43,wet));
  float forest=smoothstep(.41,.54,wet)*smoothstep(.25,.42,t);
  float tropical=forest*smoothstep(.68,.81,t)*smoothstep(.47,.59,wet);
  float alpine=smoothstep(2300.,3800.,h);
  float tundra=(1.-smoothstep(.22,.31,t))*smoothstep(.1,.18,t);
- float snow=1.-smoothstep(.12,.20,t);
+ float snow=1.-smoothstep(.12,.20,t-.25*exposure);
  vec3 c=mix(vec3(.107,.20,.067),vec3(.039,.124,.050),forest);
  c=mix(c,vec3(.026,.109,.043),tropical);
  c=mix(c,vec3(.30,.193,.105),desert);
