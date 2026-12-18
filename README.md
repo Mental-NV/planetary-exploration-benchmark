@@ -16,7 +16,11 @@ Open http://127.0.0.1:4173/. There is no install or build step, and the app does
 
 **Environment** contains weather, time of day, graphics quality and destinations. Try **Mountain range** at **Sunset**, or switch to **Storm** before a descent. Press **H** to hide the HUD, **F** for fullscreen, and **R** to reset. The **Controls reference** lists the full keyboard controls. Change **Planet seed** and click **Regenerate** for a different world.
 
-Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches camera mode. **Esc** returns focus to the console outside the tour.
+To explore a watershed, choose **Reed river mouth** or **Vale river mouth** under **Destination**. The pilot lands on a bank about 6.5 km upstream of the outlet. **River valley** and **Lake shore** visit Reed’s headwaters. The aster-3 generator changes inland water and planting, so save the generator version along with the seed and coordinates when comparing visits.
+
+**Auto exposure** adapts to light and weather. Leave it off for manual exposure. **Adaptive resolution** adjusts the drawing buffer when rendering slows down. **Frame diagnostics** reports the active scale and terrain array size. All three options start off.
+
+Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn. **Esc** returns focus to the console outside the tour.
 
 ## Benchmark
 
