@@ -1,3 +1,4 @@
+import {localWaterLevel,basinForSeed} from './inland-water.js';
 import {dot,hash} from './world.js';
 import {relief,landingFrame,localDirection} from './landing.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
@@ -11,7 +12,7 @@ export function findDestination(from,sun,seed,type,maxSamples=1536){
   const y=1-2*(i+.5)/maxSamples,a=offset+i*goldenAngle,r=Math.sqrt(1-y*y);
   const direction=[r*Math.cos(a),y,r*Math.sin(a)];
   const h=relief(direction,seed);
-  if(h<3)continue;
+  if(h<3||h<localWaterLevel(direction,basinForSeed(seed)))continue;
   const climate=biomeClimate(direction,h,seed);
   if(classifyBiome(h,climate.temperature,climate.moisture)!==type)continue;
   const light=dot(direction,sun);

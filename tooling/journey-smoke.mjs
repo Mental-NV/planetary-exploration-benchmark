@@ -41,6 +41,10 @@ try{
   await page.evaluate(p=>planetProbe.galleryPose(p),pose);
   await capture(name);
  }
+ for(const [name,y,h] of [['network',-24000,148000],['confluence',-42000,12000],['bank',-65500,250]]){
+  await page.evaluate(([y,h])=>planetProbe.watershedScene('Reed',y,h),[y,h]);
+  await capture(name);
+ }
  await page.keyboard.press('r');
  await page.locator('#quality').evaluate(el=>{el.value='low';el.dispatchEvent(new Event('change'));});
  report.takeovers=[];

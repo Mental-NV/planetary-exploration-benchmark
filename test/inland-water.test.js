@@ -65,3 +65,60 @@ test('the rendered tributary stays wet at a common world point after a patch cha
  for(const [center] of samples)assert.ok(Math.abs(center-level)<4,JSON.stringify({samples,level}));
  assert.ok(Math.abs(samples[0][0]-samples[1][0])<4,JSON.stringify(samples));
 });
+
+import {forkCenter,watershedDirection,waterlineFor,bankMoisture} from '../src/inland-water.js';
+import {terrainSource} from '../src/refinement.js';
+
+for(const name of ['Aster','Voyager','Night','123']){
+ test(name+' has two independent, continuously wet catchments with downhill outlets',()=>{
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  assert.ok(primary?.secondary);
+  for(const b of [primary,primary.secondary]){
+   const prefix=b.id+'/';
+   const junction=b.graph.filter(e=>e.next===prefix+'junction');
+   assert.equal(junction.length,2);
+   assert.equal(b.graph.find(e=>e.id===prefix+'junction').flow,junction.reduce((s,e)=>s+e.flow,0));
+   for(const [i,node] of b.graph.entries()){
+    if(node.next)assert.ok(b.graph.findIndex(e=>e.id===node.next)>i);
+   }
+   const check=(y,x)=>{
+    const d=watershedDirection(b,x,y),level=localWaterLevel(d,primary),bed=relief(d,seed);
+    assert.ok(Math.abs(level-riverSurface(b,y))<.05,JSON.stringify({name,id:b.id,y,x,level}));
+    assert.ok(bed<level&&waterlineFor(d,primary,bed)<0,JSON.stringify({name,id:b.id,y,x,level,bed}));
+    return level;
+   };
+   let prior=Infinity;
+   for(let y=Math.floor(b.length*2.25/100)*100;y>=-85000;y-=100){
+    const x=y<0?riverCenter(b,y):riverCenter(b,y)*Math.min(1,y/(.62*b.length));
+    const level=check(y,x);
+    assert.ok(level<=prior+.05);
+    prior=level;
+   }
+   assert.equal(prior,0);
+   for(let y=-24000;y>=b.junction;y-=50)check(y,forkCenter(b,y));
+   assert.equal(forkCenter(b,b.junction),riverCenter(b,b.junction));
+   const y=b.mouth+6500,x=riverCenter(b,y)+riverHalfWidth(b,y)+145;
+   const bank=watershedDirection(b,x,y);
+   assert.ok(relief(bank,seed)>riverSurface(b,y));
+   assert.ok(bankMoisture(bank,seed)>.1);
+  }
+ });
+}
+
+test('lake, confluence, fork and outlet agree within 5 cm after High terrain replacement',()=>{
+ for(const y of [0,-42000,-31000,-68000]){
+  const x=y===0?0:y===-31000?forkCenter(basin,y):riverCenter(basin,y);
+  const d=watershedDirection(basin,x,y),level=riverSurface(basin,y);
+  const heights=[-350,1120].map(offset=>{
+   const frame=landingFrame(watershedDirection(basin,x+offset,y));
+   const datum=relief(frame.d,seed);
+   const [u,v]=worldToSite(frame,datum,scale(d,RADIUS+level));
+   const source=terrainSource(frame,seed,21,'high'),rings=[];
+   for(let i=9;i>=0;i--)rings[i]=source(i);
+   assert.ok(meshHeight(rings,u,v,6)<0);
+   return Math.hypot(...relativeToWorld(frame,datum,u,v,meshHeight(rings,u,v)))-RADIUS;
+  });
+  assert.ok(Math.abs(heights[0]-heights[1])<.05,JSON.stringify({heights,level}));
+  for(const h of heights)assert.ok(Math.abs(h-level)<.05);
+ }
+});

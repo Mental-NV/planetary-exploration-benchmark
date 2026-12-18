@@ -1,6 +1,6 @@
 import {approachPitch,routeDirection,transferLook,smoothRange as ease} from './flight.js';
 import {STAGED_PROPS_MAX_OFFSET} from './surface-props.js';
-import {basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
+import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
@@ -56,7 +56,8 @@ try {
   return p;
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
- const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','lakeCenter','lakeEast','lakeNorth','lakeParams','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
+ const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
+ const bindWater=waterUniforms(gl,p);
  const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,frame=>{
   if(!lastView)return null;
   const {forward,lens}=lastView;
@@ -66,8 +67,9 @@ try {
  const props=makePropsRenderer(gl,program,ground);
  const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
+ const mouths=['Reed river mouth','Vale river mouth'];
  const LAKE_SITE='Lake shore',RIVER_SITE='River valley';
- for(const label of [...Object.values(BIOMES),LAKE_SITE,RIVER_SITE,MOUNTAIN_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
+ for(const label of [...Object.values(BIOMES),LAKE_SITE,RIVER_SITE,...mouths,MOUNTAIN_SITE]){if(label===BIOMES.sea)continue;const option=document.createElement('option');option.value=label;option.textContent=label;destination.append(option);}
  const flightButton=document.querySelector('#flight'),tourButton=document.querySelector('#tour'),hints=document.querySelector('#hints');
  const marker=document.querySelector('#marker'),coordinateInput=document.querySelector('#coordinates'),locate=document.querySelector('#locate');
  const keys=new Set();
@@ -199,11 +201,7 @@ try {
   shadowCasters=shadow?.casters??0;
   const [cw,ch]=activeCloud?clouds.begin(w,h,preset.volume):[0,0];
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
-  const basin=basinForSeed(seed);
-  if(basin){
-   gl.uniform3fv(u.lakeCenter,basin.d);gl.uniform3fv(u.lakeEast,basin.east);gl.uniform3fv(u.lakeNorth,basin.north);
-   gl.uniform4f(u.lakeParams,basin.width,basin.length,basin.depth,basin.level);
-  }else gl.uniform4f(u.lakeParams,0,0,0,0);
+  bindWater(seed);
   gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.exposure,sceneExposure);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
@@ -458,6 +456,12 @@ try {
    if(!point)return clearPick('Enter latitude (±90), longitude (±180).');
    destination.value='pin';return selectPoint(point);
   }
+  if(mouths.includes(value)){
+   const primary=basinForSeed(seed),b=value===mouths[0]?primary:primary?.secondary;
+   if(!b)return clearPick('No '+value+' found for this seed.');
+   const y=b.mouth+6500,x=riverCenter(b,y)+riverHalfWidth(b,y)+145;
+   return selectPoint(watershedDirection(b,x,y),value+' bank');
+  }
   const shore=value===LAKE_SITE?lakeShore():value===RIVER_SITE?riverBank():null;
   const here=fromGeo(lat,lon);
   const site=shore?{direction:shore}:value===MOUNTAIN_SITE?findMountainVista(here,currentSun(),seed):findDestination(here,currentSun(),seed,value);
@@ -542,6 +546,16 @@ try {
    stop();status.textContent='';setLanding(region==='water'?b.d:region==='dry'?localDirection(b,0,b.length*2):lakeShore());
    settled=true;nav.grounded=false;alt=a;nav.pitch=a>3000?1.28:.07;[lat,lon]=toGeo(landing.d);render();
    return {geo:[lat,lon],level:b.level,local:localWaterLevel(landing.d,b),wet:basinShape(landing.d,b)<1};
+  }, watershedScene(id,y,altitude){
+   const primary=basinForSeed(seed),b=id==='Reed'?primary:primary?.secondary;
+   if(!b||id!==b.id)throw Error('Unavailable catchment '+id);
+   const x=riverCenter(b,y)+(altitude<2000?riverHalfWidth(b,y)+145:0);
+   stop();restore=null;paused=true;seconds=35;
+   setLanding(watershedDirection(b,x,y));settled=true;nav.grounded=false;alt=altitude;
+   [lat,lon]=toGeo(landing.d);solarHours=solarViewHours(landing.d).noon;
+   const aim=altitude<2000?add(b.north,scale(b.east,-.7)):b.north;
+   nav.yaw=Math.atan2(dot(aim,landing.east),dot(aim,landing.north));
+   nav.pitch=altitude<2000?.26:Math.PI/2;render();
   }, riverScene(a,regional=false){
    const b=basinForSeed(seed),y=b.length*1.65;
    stop();status.textContent='';
@@ -599,7 +613,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;

@@ -1,57 +1,110 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,scale,unit} from './world.js';
 
+export const WORLD_VERSION='aster-3';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const MOUTH=-72000,JUNCTION=-42000;
+export function watershedDirection(b,x,y){
+ // Inverse orthographic projection. A station keeps its exact coordinates
+ // even eighty kilometres away from the lake.
+ return add(scale(b.d,Math.sqrt(1-(x*x+y*y)/RADIUS**2)),
+  add(scale(b.east,x/RADIUS),scale(b.north,y/RADIUS)));
+}
+
+// Find moderate uplands draining to an actual stretch of ocean. Test the
+// downstream slope before cutting a valley. Fit two disjoint local frames.
+function outlets(seed){
+ const sites=[],center=fromGeo(.31,.53),golden=Math.PI*(3-Math.sqrt(5));
+ const phase=hash(2,7,10,seed)*2*Math.PI;
+ for(let k=0;k<4096;k++){
+  const y=1-2*(k+.5)/4096,r=Math.sqrt(1-y*y),a=golden*k+phase;
+  const d=[r*Math.cos(a),y,r*Math.sin(a)],h=elevation(d,seed);
+  if(h<320||h>1500||Math.abs(y)>.92)continue;
+  const e=unit(cross([0,1,0],d)),n=cross(d,e);
+  for(let i=0;i<8;i++){
+   const theta=i*Math.PI/4;
+   const north=add(scale(e,Math.sin(theta)),scale(n,Math.cos(theta)));
+   const frame={d,east:cross(north,d),north};
+   const at=km=>elevation(watershedDirection(frame,0,-km*1000),seed);
+   if(at(84)>-125||at(90)>-120||at(54)<30||at(25)<120)continue;
+   const rank=dot(center,d)+.9*dot(d,[.271,.739,.617])-.0003*(Math.abs(at(72))+Math.abs(at(40)-h*.6));
+   sites.push({...frame,level:Math.max(300,h-36),rank});
+  }
+ }
+ sites.sort((a,b)=>b.rank-a.rank);
+ const one=sites[0],two=sites.find(s=>dot(s.d,one.d)<.98);
+ return [one,two].filter(Boolean);
+}
+
+// Accumulate relative runoff upstream to downstream. Each node has at
+// most one successor and the supplied order must be topological.
+export function drainage(id){
+ const nodes=[
+  ['head','lake',3],['lake','spill',1],['spill','junction',1],
+  ['fork','junction',2],['junction','mouth',0],['mouth',null,1]
+ ];
+ const flow=new Map();
+ return nodes.map(([key,next,rain])=>{
+  const amount=rain+(flow.get(key)??0);
+  if(next)flow.set(next,(flow.get(next)??0)+amount);
+  return {id:id+'/'+key,next:next&&id+'/'+next,flow:amount};
+ });
+}
 export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
- // Select a moderate-elevation inland location close to the default hemisphere.
- // This is a deliberately bounded scenic basin, not a drainage simulation.
- let best=null,score=-Infinity;
- const center=fromGeo(.31,.53),golden=Math.PI*(3-Math.sqrt(5));
- for(let k=0;k<256;k++){
-  const y=1-2*(k+.5)/256,r=Math.sqrt(1-y*y),a=golden*k+hash(2,7,10,seed)*6.28318530718;
-  const d=[r*Math.cos(a),y,r*Math.sin(a)],h=elevation(d,seed);
-  if(h<450||h>4200||Math.abs(y)>.92)continue;
-  const east=unit(cross([0,1,0],d)),north=unit(cross(d,east));
-  const neighbors=[east,north].flatMap(v=>[-1,1].map(s=>elevation(unit(add(d,scale(v,s*.008))),seed)));
-  if(Math.min(...neighbors)<320)continue;
-  const rank=dot(center,d)-.00013*(Math.max(h,...neighbors)-Math.min(h,...neighbors));
-  if(rank>score){best={d,east,north,level:Math.max(300,h-36)};score=rank;}
- }
- const state=best?{...best,width:14500+8500*hash(11,7,19,seed),length:9500+7000*hash(7,11,23,seed),depth:83+35*hash(3,17,29,seed)}:null;
+ const catchments=outlets(seed).map((site,i)=>{
+  const id=i?'Vale':'Reed',graph=drainage(id);
+  return {...site,id,graph,width:14500+8500*hash(11+i,7,19,seed),
+   length:9500+7000*hash(7+i,11,23,seed),depth:83+35*hash(3+i,17,29,seed),
+   trunk:420*Math.sqrt(graph[2].flow),fork:420*Math.sqrt(graph[3].flow),
+   estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION,mouth:MOUTH};
+ });
+ const state=catchments[0]??null;
+ if(state)state.secondary=catchments[1]??null;
  if(cache.size>=8)cache.delete(cache.keys().next().value);
  cache.set(seed,state);return state;
 }
-// Shared analytically with the orbit renderer. Tangent axes don't depend on
-// the active terrain patch or the geographic longitude wrapping convention.
+function basinAt(d,b){
+ if(b&&dot(d,b.d)>.99988)return b;
+ if(b?.secondary&&dot(d,b.secondary.d)>.99988)return b.secondary;
+ return null;
+}
 export function basinShape(d,b){
  if(!b||dot(d,b.d)<.99996)return 3;
  const x=dot(d,b.east)*RADIUS/b.width,y=dot(d,b.north)*RADIUS/b.length;
  return Math.hypot(x+.14*Math.sin(2.6*y),y+.12*Math.sin(3.2*x))+.052*Math.sin(x*5.3+y*3.7)+.035*Math.sin(y*6.7-x*3.7);
 }
-
-// A single engineered catchment, not a drainage simulation. Distances are
-// projected onto the lake's planet-fixed basis and reused in the shader.
 export function riverCenter(b,y){
+ if(y<0)return 1650*Math.sin(y/5200)+740*Math.sin(y/2100);
  return b.width*.48+1550*Math.sin((y-b.length*.55)/2700)+660*Math.sin(y/1450);
 }
 export function riverHalfWidth(b,y){
+ if(y<0)return lerp(b.trunk,b.estuary,smooth((JUNCTION+3000-y)/6000));
  return lerp(1380,960,clamp((y-b.length*.7)/(b.length*1.6),0,1));
 }
 export function riverSurface(b,y){
- return b.level+Math.max(0,y-b.length*1.3)*.008;
+ return b.level*clamp((y-MOUTH)/(-b.length*1.3-MOUTH),0,1)+Math.max(0,y-b.length*1.3)*.008;
+}
+export function forkCenter(b,y){
+ const distance=Math.max(0,y-JUNCTION);
+ return riverCenter(b,y)+.78*distance+460*Math.sin(distance/1800);
 }
 function riverProfile(d,b){
- if(!b||dot(d,b.d)<.99996)return null;
  const x=dot(d,b.east)*RADIUS,y=dot(d,b.north)*RADIUS;
- if(y<b.length*.45||y>b.length*2.52||Math.abs(x-b.width*.48)>5300)return null;
- const width=riverHalfWidth(b,y), cross=(x-riverCenter(b,y))/width;
+ if(y< -84000||y>b.length*2.52||Math.abs(y)<b.length*.45)return null;
+ const width=riverHalfWidth(b,y),across=(x-riverCenter(b,y))/width;
  const end=Math.max(0,(y-b.length*2.4+width)/width);
- const shape=Math.max(Math.hypot(cross,end)-1,(b.length*.55-y)/1200);
- if(shape>=.9)return null;
- return {shape,surface:riverSurface(b,y)};
+ let shape=Math.max(Math.hypot(across,end)-1,(b.length*.55-Math.abs(y))/1200);
+ if(y>=JUNCTION&&y< -22000){
+  const tip=Math.max(0,(y+24000)/b.fork);
+  shape=Math.min(shape,Math.hypot((x-forkCenter(b,y))/b.fork,tip)-1);
+ }
+ if(shape>=2.5)return null;
+ return {shape,surface:riverSurface(b,y),ocean:smooth((-y-76000)/8000)};
 }
-export function basinBed(d,b,base){
+export function basinBed(d,primary,base){
+ const b=basinAt(d,primary);
+ if(!b)return base;
  const shape=basinShape(d,b);
  let result=base;
  if(shape<1.55){
@@ -61,19 +114,47 @@ export function basinBed(d,b,base){
  const r=riverProfile(d,b);
  if(!r||shape<.9)return result;
  const channel=r.surface+r.shape*24;
- const bed=lerp(channel,result,smooth((r.shape-.2)/.7));
- // Merge only where the lake still supplies a continuous common water plane.
- return lerp(result,bed,smooth((shape-.9)/.1));
+ const bed=lerp(channel,result,smooth((r.shape-.2)/2.3));
+ return lerp(result,bed,smooth((shape-.9)/.1)*(1-r.ocean));
 }
-export function waterlineFor(d,b,h){
+export function waterlineFor(d,primary,h){
+ const b=basinAt(d,primary);
+ if(!b)return h;
  const shape=basinShape(d,b);
  let line=shape<1.66?lerp((shape-1)*b.depth,h,smooth((shape-1.35)/.31)):h;
  const r=riverProfile(d,b);
  if(r)line=Math.min(line,lerp(r.shape*24,h,smooth((r.shape-.23)/.67)));
  return line;
 }
-export function localWaterLevel(d,b){
+export function localWaterLevel(d,primary){
+ const b=basinAt(d,primary);
+ if(!b)return 0;
  if(basinShape(d,b)<1)return b.level;
  const r=riverProfile(d,b);
  return r&&r.shape<0?r.surface:0;
+}
+export function bankMoisture(d,seed){
+ const b=basinAt(d,basinForSeed(seed));
+ if(!b)return 0;
+ const lake=(basinShape(d,b)-1)*7,r=riverProfile(d,b);
+ return .16*(1-smooth(Math.min(lake,r?.shape??3)/2.5));
+}
+
+// Bind the same two planet-fixed frames to the analytic and mesh passes.
+export function waterUniforms(gl,program){
+ const fields=['center','east','north','lake','widths'];
+ const slots=[0,1].map(i=>fields.map(k=>gl.getUniformLocation(program,'basins['+i+'].'+k)));
+ let loaded;
+ return seed=>{
+  if(seed===loaded)return;
+  const b=basinForSeed(seed);
+  [b,b?.secondary].forEach((site,i)=>{
+   const [center,east,north,lake,widths]=slots[i];
+   if(!site){gl.uniform4f(lake,0,0,0,0);return;}
+   gl.uniform3fv(center,site.d);gl.uniform3fv(east,site.east);gl.uniform3fv(north,site.north);
+   gl.uniform4f(lake,site.width,site.length,site.depth,site.level);
+   gl.uniform3f(widths,site.trunk,site.fork,site.estuary);
+  });
+  loaded=seed;
+ };
 }

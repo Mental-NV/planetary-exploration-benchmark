@@ -1,3 +1,4 @@
+import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
 import {smoothRange} from './flight.js';
 import {terrainSource,refinedHeight} from './refinement.js';
@@ -72,7 +73,7 @@ export function visibleBatch({min,max},eye,planes){
  return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-.1);
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
- const program=makeProgram(vert,frag);
+ const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
  const u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);
  gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
@@ -192,6 +193,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
+  bindWater(seed);
   gl.uniform1f(u.previousWeight,previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));

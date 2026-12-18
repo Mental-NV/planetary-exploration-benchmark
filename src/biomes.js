@@ -1,3 +1,4 @@
+import {bankMoisture} from './inland-water.js';
 import {clamp,fbm} from './world.js';
 export const BIOMES=Object.freeze({
  sea:'Ocean',coast:'Coastal',desert:'Desert',tropical:'Tropical forest',temperate:'Temperate forest',
@@ -5,7 +6,7 @@ export const BIOMES=Object.freeze({
 });
 export function biomeClimate(normal,elevation,seed){
  const temperature=clamp(1.05-Math.abs(normal[1])*.92-Math.max(0,elevation)*.000105,0,1);
- const moisture=fbm(normal,7.7,5,seed^753);
+ const moisture=clamp(fbm(normal,7.7,5,seed^753)+bankMoisture(normal,seed),0,1);
  return {temperature,moisture};
 }
 export function classifyBiome(elevation,temperature,moisture){

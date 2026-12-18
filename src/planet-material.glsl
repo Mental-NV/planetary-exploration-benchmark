@@ -1,9 +1,40 @@
+// Same orthographic stations, branching channel and spill elevations as
+// inland-water.js. Return signed bed, surface elevation and bank moisture.
+struct Basin {vec3 center,east,north;vec4 lake;vec3 widths;};
+uniform Basin basins[2];
+vec3 drainage(vec3 d){
+ for(int i=0;i<2;i++){
+  Basin b=basins[i];
+  if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
+  vec2 p=vec2(dot(d,b.east),dot(d,b.north))*6371000.;
+  vec2 q=p/b.lake.xy;
+  float shape=length(q+vec2(.14*sin(2.6*q.y),.12*sin(3.2*q.x)))+.052*sin(q.x*5.3+q.y*3.7)+.035*sin(q.y*6.7-q.x*3.7)-1.;
+  float y=p.y,len=b.lake.y;
+  float level=b.lake.w*clamp((y+72000.)/(72000.-1.3*len),0.,1.)+max(0.,y-1.3*len)*.008;
+  float river=10000.;
+  if(y>=-84000.&&y<len*2.52&&abs(y)>=len*.45){
+   float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):b.lake.x*.48+1550.*sin((y-len*.55)/2700.)+660.*sin(y/1450.);
+   float width=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
+   float tip=max(0.,(y-len*2.4+width)/width);
+   river=max(length(vec2((p.x-cx)/width,tip))-1.,(len*.55-abs(y))/1200.);
+   if(y>=-42000.&&y< -22000.){
+    float dist=y+42000.;
+    float fork=cx+.78*dist+460.*sin(dist/1800.);
+    river=min(river,length(vec2(p.x-fork,max(0.,y+24000.)))/b.widths.y-1.);
+   }
+  }
+  float wet=.16*(1.-smoothstep(0.,2.5,min(7.*shape,river)));
+  return vec3(min(shape*b.lake.z,river*24.),level,wet);
+ }
+ return vec3(10000.,0.,0.);
+}
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);
 }
 vec3 landAlbedo(vec3 normal,float h){
  float t=surfaceHeat(normal,h);
- float wet=fbm(normal,7.7,5,seed^753u);
+ float bank=drainage(normal).z;
+ float wet=fbm(normal,7.7,5,seed^753u)+bank;
  float coast=(1.-smoothstep(24.,94.,h))*smoothstep(.15,.43,t);
  float desert=smoothstep(.57,.74,t)*(1.-smoothstep(.33,.43,wet));
  float forest=smoothstep(.41,.54,wet)*smoothstep(.25,.42,t);
@@ -17,7 +48,7 @@ vec3 landAlbedo(vec3 normal,float h){
  c=mix(c,vec3(.193,.155,.132),alpine);
  c=mix(c,vec3(.21,.247,.155),tundra);
  c=mix(c,vec3(.62,.73,.77),snow);
- return mix(c,vec3(.33,.264,.141),coast);
+ return mix(mix(c,vec3(.33,.264,.141),coast),vec3(.16,.106,.052),bank*2.);
 }
 vec3 waterAlbedo(float h){
  return mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-max(0.,-h)/570.));
