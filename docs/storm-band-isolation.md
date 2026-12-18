@@ -1,0 +1,7 @@
+# Storm cloud banding: matched-pose isolation
+
+The [clocked handoff review](test-method.md#offline-terrain-transition-sequence) showed repeated horizontal layering near the Storm cloud deck. This check separates sampling along each ray from the reduced resolution of the cloud buffer without changing the shipped renderer.
+
+Run `node tooling/storm-band-isolation.mjs` with the app running locally and the browser-test dependencies installed. The fixture sets High/Storm, wind to zero, and captures five identical cameras for each configuration at 440 × 280 output pixels in Chromium/SwiftShader. It changes only the High cloud march step count (12, 16 or 20) or cloud-buffer scale (0.66 or 1.0) through browser-local QA overrides. The harness asserts identical camera/mesh metadata and no WebGL or browser errors.
+
+The [comparison](preview-storm-band-isolation.jpg) shows that 20 steps soften several broad bands compared with 12; 16 gives mixed results. Raising only buffer scale leaves the main bands visible. Some fine layering remains at 20 steps. This implicates the distance between ray samples as a contributor on these views, not the cloud buffer alone. Results are fixed snapshots from one seed and route, not a motion review or a hardware timing measurement. No runtime setting was changed. Test a more efficient sample distribution and review its appearance during motion before raising the default cost.
