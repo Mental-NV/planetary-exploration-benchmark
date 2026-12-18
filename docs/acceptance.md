@@ -1,51 +1,35 @@
-# Acceptance tracker (work in progress)
+# Aster acceptance tracker
 
-Implemented means the feature runs. It is not a visual or performance sign-off.
+## V2 scorecard
 
-| Goal | Status | Evidence / open work |
+Baseline `6f2059a` · 18 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
+
+Automatic flight reaches both endpoint heights. Camera continuity, destination accuracy and terrain shape fail the v2 criteria. The remaining requirements have partial coverage or lack measurements.
+
+| ID | Result | Finding and next check |
 |---|---|---|
-| Offline local launch and static source | Verified | Fresh source from M35 launched with `npm start` and no installed app packages. Chromium rendered orbit and exercised seed regeneration, zoom, drag, reset and landing-site selection: zero non-local requests, failed requests or HTTP errors. |
-| Seed and regeneration | Verified | Node determinism checks and browser controls smoke. |
-| Continuous 50,000 km → 2 m → 50,000 km | Functional, visual review open | [One no-reset run](unbroken-exploration.md) linked actual descent, three normal walking terrain swaps at 2 m, and the return to 50,000 km in one tab. Earlier runs captured seven waypoint images. A depth prepass removes the captured duplicate band at tested transition poses. The callback log measures coverage through the terrain blend, including gaps that cross its boundaries. An offline 71-frame sequence samples both directions, and matched pass isolation identifies the remaining pale arc at two Clear poses as a coastline. [Sampled live High/Clear and High/Storm frames](preview-flight-transition.jpg) document the terrain and cloud handoffs in both directions. In the [M37 live cloud check](release-verification.md), all four traversals exceeded the 100 ms callback coverage limit. A newer [High Clear/Storm clocked review](test-method.md#offline-terrain-transition-sequence) produced 176 distinct sampled frames. Visible cloud bands, terrain visibility in Storm, live continuity and presentation smoothness remain open. |
-| Terrain consistency, dynamic LOD, no cracks/jitter | Partial | Shared deterministic continental elevation, local stitched curved rings, tested edge and collision math. Low-flight terrain rebases asynchronously around the camera; three paused poses preserve world position and viewing orientation across a swap. A normal-input moving swap, 2 m landing and lift-off pass against the rendered mesh. No full adaptive quadtree or visual sign-off for moving transitions. |
-| Convincing outer space | Partial | Starfield, galactic haze, lit planet and analytic moon; daylight fades decorative stars at low altitude while night and deep-space controls remain unchanged. See the [paired sky views](preview-daylight-stars.jpg). Composition and glare still need refinement. |
-| Physical atmosphere, dynamic sun and time | Partial | Both passes integrate fitted Rayleigh and forward aerosol scattering and extinction. No ozone, refraction or multiple scattering; no complete visual sign-off. |
-| Weather and volumetric clouds | Partial | A 3D cloud shell is ray-marched with wind and approximate self-shadowing. Clear/storm differences verified at four altitudes. The cloud pass samples scene depth at a reduced resolution, clips against terrain, and skips the clear interior without dropping the far cloud segment. A measured inner-tangent discontinuity was corrected. The [cloud bank comparison](preview-cloud-banks.jpg) shows a seeded cloud base with more visible variation at two fixed ocean poses. High/Ultra add wind-advected lighting variation in the near storm interior without changing opacity. The [paired Storm views](preview-storm-light.jpg) were captured at three inside-bank positions and three outside/edge checks. [Adaptive sampling for High/Storm](storm-band-isolation.md#adaptive-sampling) softens several bands in matched views and passes the cloud round trip. [Native flight capture samples](m5-storm-benchmark.md#separate-motion-and-ground-checks) also show softer bands near 7 km; some remain. This is not sign-off on continuous motion or cloud realism. |
-| Animated oceans and shorelines | Partial | Fixed-pose sea frame differences verified, depth color, specular/Fresnel and approximate foam. [Planet-fixed near-water ripples](near-water-continuity.md) preserve the wave pattern across controlled terrain-frame swaps. Coast geometry, detailed reflections and live cross-scale continuity are still open. |
-| Geographic coherence, distinct biomes and surface detail | Partial | Eight candidate land biomes and seeded instanced trees, grass and rocks. Forest, desert and coast are browser-verified, and planet-fixed prop cells retain their seeds across terrain patches and are drawn on the first frame after a moving swap. Root placement follows the new mesh. [Spatial prop batches](prop-batches.md) submit about 64% fewer vegetation triangles at the matched High forest pose, with six byte-identical fixed views. Moving visual continuity and hardware performance remain open. One seeded lake and tributary are supported. Land shading adds globe-fixed texture layers across terrain frames. Drainage networks, live texture continuity and full local terrain variety remain open. |
-| Mountain range, sunrise and sunset | Functional, visual review open | A selectable mountain viewpoint uses generated ridges; Sunrise, Solar noon and Sunset use the current location. Chromium captures the same geometry in all three light conditions. Steeper faces use slope-weighted exposed bedrock with fractured layers that fade by pixel footprint and altitude. [Matched comparisons](preview-mountain-bedrock.jpg) cover 2 m, 80 m, and 6.7 km; tested lowland, ocean, and above-blend controls are unchanged. The normal Mountain range descent still reached 2 m. Visual continuity and frame cost are not signed off. |
-| Inland water | Partial | Select Lake shore in the destination menu. A seeded elevated basin is visible at 26 km and near its shore; a moving terrain swap preserves a tested water level to within 5 cm. The tested east-shore transect moved about 22 m across the swap; untested shorelines and coarse sampling still need work. River valley adds a shaped channel connecting upstream terrain to the lake; headless Chromium checks dry banks and the same wet center point across a terrain swap. |
-| Orbital, free flight and ground navigation | Partial | Orbit interaction, automated landing, actual browser walking/lift/lower. Orbit landing site selection and manual great-circle flight above 23 km work. Local patches are rebuilt on reentry below 18 km. Low flight streams at a shorter radius near the terrain. Normal-key tests crossed fresh terrain boundaries at 8, 12 and 22 m, preserved the world eye on the swap, then landed at 2 m. [Grounded walking](walking-streaming.md) builds the next terrain rings off the main thread and streams through successive terrain frames on tested routes. The camera remains 2 m above the active mesh; swaps with more than 12 cm of floor disagreement are deferred. Unlimited ground range and visible continuity are unverified. |
-| Cinematic 90–120 s with interruption | Functional, visual review open | The 116-second route includes 12 compositions on Aster, shown in the [cinematic contact sheet](preview-cinematic-tour.jpg). Region swaps occur above the mesh blend. The [M37 timed tour](release-verification.md) ran in Chromium High/Clear and returned to 50,000 km with no browser errors. Nine fixed-time Esc checks preserved pose, including regional transfers; a separate real-time Esc check returned manual control. The stepped foreground band seen in the Low offshore shot was [fixed and regression-tested](near-plane.md). Cloud detail and live visual smoothness still need work. |
-| Collapsible controls and rendering settings | Partial | Seed, flight, solar control, fullscreen and HUD hiding. Weather/quality, cloud density, wind, waves, FOV, exposure, vegetation density and local solar/air-density/velocity telemetry are available. The flight console collapses, scrolls within short viewports and has an in-app keyboard reference. Tested at desktop and three smaller viewport sizes; actual mobile hardware remains untested. Terrain texture strength is user-adjustable; procedural layers fade based on projected pixel size. This does not adapt mesh geometry. |
-| Extended stability | Partial, short soak passed | [Six same-tab cycles on M37](release-verification.md) (349 s) with real flights, moving rebases, resizing, weather/preset changes and reseeds. Settled app-issued buffer and texture bytes and handle counts matched after each cycle; driver and browser memory are unmeasured. [Automated ascent releases local resources](unbroken-exploration.md), returning to the initial tracked allocation counts on the no-reset route. An intentionally lost context freezes the camera and reload restores a rendered orbit. |
-| Hardware and preset performance | M5 flight and normal walking verified; displayed FPS open | Headless Chromium ANGLE/SwiftShader verifies behavior, not hardware. A cloud Node benchmark verifies that per-site terrain sample reuse reduces CPU mesh construction time without changing produced buffers. The [native QA procedure](native-performance.md) now isolates flight and moving ground swaps at both preset scaling and a fixed 1920 × 1080 buffer. The flight trace separates Descend click-to-first-motion draw submission from moving flight cadence. Standard high-orbit launches prepare local terrain after submitting the first moving draw and hold above the blend if prep is late. The [M5 Low/Clear flight](m5-flight-benchmark.md) passed in foreground Chrome/Metal at a fixed 1920 × 1080 buffer. The largest blend callback gap was 11 ms in both directions; separate compositor feedback does not establish distinct displayed canvas frames. [M5 headless Metal checks](m5-storm-benchmark.md) completed both pinned High/Storm 1080p flights at a 16.7 ms median blend callback gap, plus three Low/Clear walking swaps at 2 m. Foreground High/Storm and walking presentation, other device tiers and sustained 60 displayed FPS remain open. |
-| Near-surface lighting and shadows | Partial | Trees and rocks cast local shadows onto terrain. Paired Chromium captures verify the shadow contribution independently of prop visibility. Terrain self-shadowing and long-distance shadows remain open. |
+| C1 · Control | Fail | At touchdown the forward axis turns 171.98°. On return the right axis flips 180° and the eye shifts 1,018.61 m. Repeat the [pose comparison](test-method.md#camera-handoff-probe) and inspect both transitions in motion. |
+| C2 · Destination | Fail | Clicking the center of Aster’s initial ocean view selects land 344.66 km away. Test explicit picks separately from automatic scouting. |
+| W1 · Terrain | Fail | All four [ridge profiles](#terrain-baseline) exceed 2 px at p95. Stitched edges and local collision tests pass. Long routes remain unverified. |
+| W2 · Geography | Partial | One basin and tributary. Connected watersheds, confluences and an outlet to the ocean are missing. |
+| V1 · Sky and light | Partial | Shared single scattering and solar controls. Exposure adaptation, unified HDR composition and terrain self-shadowing are missing. |
+| V2 · Clouds and water | Partial | Volumetric clouds and planet-fixed ripples. Check Storm banding, cloud shadows, reflections, displaced waves and foam stability. |
+| V3 · Foreground | Partial | Eight land classifications, two tree forms, grass and stones. Check biome recognition, canopy variety and ground cover in motion. |
+| E1 · Tour and UI | Partial | 116-second tour and collapsible controls. Check lighting and weather on takeover, shot substitutions, hidden status text and keyboard operation. |
+| P1 · Display performance | Unverified | M5 callback intervals do not establish displayed FPS. Low, Medium and High need presentation measurements. Ultra cost is unmeasured. |
+| P2 · Stability | Partial | 64 Node tests passed. Run the 30-minute browser soak with resource budgets and cancellations. |
 
-## Viewpoint evidence coverage
+C1 uses the flight controller with a controlled clock, stub DOM and no-op WebGL calls. It measures the pose on each side of the controller switch. A fresh browser run is still needed to assess visible motion. C2 compares the original ray hit with the selected destination before launch.
 
-The [14-view gallery and review](viewpoint-review.md) records all requested viewpoints on one seed and build, including separate deep-space and orbital compositions. These are fixed browser poses, not frames from a continuous flight. All rendered and were visually reviewed; clouds, terrain detail and lighting still have visible quality gaps.
+## Terrain baseline
 
-The [early orbit](preview-orbit.jpg) and [surface](preview-surface.jpg) shots are historical diagnostics.
+The [terrain probe](test-method.md#terrain-and-picking-probe) compares the active ring geometry with the procedural surface at 22,701 locations per seed. The projected ridge measurements use 61 columns of a 1080p camera over a 1–12 km depth interval. They estimate geometry error independently of clouds, shading and camera motion.
 
-[Surface and tour preview](preview-biomes-tour.jpg): diagnostic browser captures of three selectable biomes and the offshore cinematic phase.
+| Seed | Height error p95 | Height error max | Ridge error p95 | Ridge error max |
+|---|---:|---:|---:|---:|
+| Aster | 85.34 m | 366.30 m | 35.89 px | 49.83 px |
+| Voyager | 282.59 m | 646.98 m | 131.47 px | 160.97 px |
+| Night | 91.10 m | 308.02 m | 41.41 px | 44.30 px |
+| 123 | 169.75 m | 835.29 m | 41.47 px | 51.67 px |
 
-[Streaming and biome captures](preview-streaming.jpg): procedural props follow the camera within the current terrain frame.
-
-[Near-ground shadows, off and on](preview-ground-shadows.jpg): same camera, geometry and sun angle; only the shadow pass changes.
-
-[Inland lake preview](preview-inland-water.jpg): lake at regional altitude, close to the shore and after rebasing, with a dry control.
-
-[Mountain range at sunrise, noon and sunset](preview-mountain-light.jpg): the same fixed camera in Chromium.
-
-[River valley preview](preview-river.jpg): seeded lake and tributary from the regional pass and the near-ground mesh.
-
-[Atmosphere before/after](preview-atmosphere.jpg) and [diagnostic uncut-flight frames](preview-atmosphere-flight.jpg): the current Clear flight returned to orbit, but the sparse software recording prevents visual sign-off; that historical clip also revealed a doubled horizon, since fixed at the tested poses.
-
-[Terrain handoff before and after](preview-handoff.jpg): the same descent cameras at 13, 10 and 8 km.
-
-[Responsive flight console](preview-flight-console.jpg): normal application controls in four Chromium viewport sizes.
-
-[Terrain texture comparison](preview-terrain-texture.jpg): same forest, desert and highland-slope cameras, previous build, full texture, and texture off.
-
-[Native-resolution QA procedure](native-performance.md): an opt-in test fixes the actual WebGL drawing buffer at 1920×1080 without changing its quality preset. The [M39 cloud recheck](release-verification.md#cloud-only-recheck-after-vegetation-batching) completed the 2 m landing and return at that buffer size. It does not establish smoothness or native hardware FPS.
+Halving the profile sampling interval from 5 m to 2.5 m changed each p95 by less than 0.4 px.
