@@ -207,7 +207,8 @@ try {
   const opacity=landing ? 1-ease(4200,16000,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=coordinateInput.disabled=locate.disabled=!!landing||!!tour;
-  const pixel=!landing&&targetPoint&&projectMarker(targetPoint,orbitView,w,h);
+  const pin=!landing&&targetPoint&&scale(targetPoint,1+localWaterLevel(targetPoint,basinForSeed(seed))/RADIUS);
+  const pixel=pin&&projectMarker(pin,orbitView,w,h);
   marker.hidden=!pixel;
   if(pixel){marker.style.left=pixel[0]*canvas.clientWidth/w+'px';marker.style.top=pixel[1]*canvas.clientHeight/h+'px';}
   if(diagnostics.checked)gpu.begin();
@@ -216,6 +217,7 @@ try {
   shadowCasters=shadow?.casters??0;
   const ridge=shadowEnabled?ground.shadow(sun,localCamera,alt):null;
   const [cw,ch]=clouds.begin(w,h,preset.volume);
+  ground.initializePasses();
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
   bindWater(seed);
   gl.uniform1f(u.cloudFootprint,alt*lens/h);gl.uniform1f(u.windScale,wind);gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.waveScale,waveScale);
@@ -652,7 +654,7 @@ try {
  canvas.addEventListener('dblclick',e=>{
   if(landing||flight||tour||!orbitView)return;
   const {worldCamera,f,r,up,lens}=orbitView,box=canvas.getBoundingClientRect();
-  const pick=orbitalPick(worldCamera,f,r,up,lens,(e.clientX-box.left)*canvas.width/box.width,(e.clientY-box.top)*canvas.height/box.height,canvas.width,canvas.height);
+  const pick=orbitalPick(worldCamera,f,r,up,lens,(e.clientX-box.left)*canvas.width/box.width,(e.clientY-box.top)*canvas.height/box.height,canvas.width,canvas.height,basinForSeed(seed));
   if(!pick)return clearPick('Select a spot on the planet.');
   destination.value='pin';selectPoint(pick);
  });

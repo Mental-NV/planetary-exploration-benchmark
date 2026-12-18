@@ -114,6 +114,34 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.bindVertexArray(null);
   return {vao,vbo,ibo,count:indices.length,data,indices,tree,batches,transition};
  }
+ function drawPasses(opacity,submit){
+  if(opacity<1){
+   // During the handoff the mesh is one translucent layer, not a stack
+   // of translucent triangles. Resolve the visible depth before blending
+   // it with the analytic pass; otherwise terrain behind the skyline
+   // can leak through the nearest fragments.
+   gl.uniform1i(u.depthOnly,1);gl.colorMask(false,false,false,false);submit();
+   gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  }
+  gl.uniform1i(u.depthOnly,0);submit();
+  if(opacity<1){gl.depthMask(true);gl.depthFunc(gl.LESS);}
+  gl.disable(gl.BLEND);
+ }
+ // Metal can defer pipeline creation until it sees the attachment format,
+ // vertex layout and blend state together. Submit one degenerate triangle
+ // for each state while initializing the real scene framebuffer. No pixels
+ // are written and the temporary buffers are released immediately.
+ let initialized=false;
+ function initializePasses(){
+  if(initialized)return;
+  initialized=true;
+  const setup=upload(()=>({data:new Float32Array(RING_STRIDE),indices:new Uint16Array(3)}),0);
+  gl.useProgram(program);gl.bindVertexArray(setup.vao);gl.enable(gl.DEPTH_TEST);
+  const submit=()=>gl.drawElements(gl.TRIANGLES,3,gl.UNSIGNED_SHORT,0);
+  drawPasses(.5,submit);drawPasses(1,submit);
+  gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);dispose([setup]);
+ }
  function releaseSite(){
   cancel();dispose(rings);rings=[];frame=null;seed=undefined;
  }
@@ -255,21 +283,11 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
     flush();
    }
   };
-  if(opacity<1){
-   // During the handoff the mesh is one translucent layer, not a stack
-   // of translucent triangles. Resolve the visible depth before blending
-   // it with the analytic pass; otherwise terrain behind the skyline
-   // can leak through the nearest fragments.
-   gl.uniform1i(u.depthOnly,1);gl.colorMask(false,false,false,false);submit();
-   gl.colorMask(true,true,true,true);gl.depthFunc(gl.EQUAL);gl.depthMask(false);
-   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-  }
-  gl.uniform1i(u.depthOnly,0);submit();
-  if(opacity<1){gl.depthMask(true);gl.depthFunc(gl.LESS);}
-  gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  drawPasses(opacity,submit);
+  gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
+ return {initializePasses,shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
   stats:()=>({lastBuild,pending:!!staging,workerBusy:busy,previousWeight:previousWeight(),
    bytes:rings.reduce((n,r)=>n+r.data.byteLength+r.indices.byteLength+(r.tree?.byteLength??0),0)}),
   waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};

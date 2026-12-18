@@ -85,6 +85,12 @@ export function riverHalfWidth(b,y){
 export function riverSurface(b,y){
  return b.level*clamp((y-MOUTH)/(-b.length*1.3-MOUTH),0,1)+Math.max(0,y-b.length*1.3)*.008;
 }
+// The orbital ray can hit the mean sphere beside an elevated channel.
+// Estimate the level at that station before testing the actual wet footprint.
+export function stationLevel(d,primary){
+ const b=basinAt(d,primary);
+ return b?riverSurface(b,dot(d,b.north)*RADIUS):0;
+}
 export function forkCenter(b,y){
  const distance=Math.max(0,y-JUNCTION);
  return riverCenter(b,y)+.78*distance+460*Math.sin(distance/1800);

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
-import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
+import {fromGeo,seedFromText,dot,RADIUS,scale,unit} from '../src/world.js';
+import {localDirection,landingFrame,landingPoint,makeRing} from '../src/landing.js';
+import {basinForSeed,watershedDirection,riverCenter,localWaterLevel} from '../src/inland-water.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,projectMarker,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
@@ -101,4 +102,20 @@ test('large terrain corrections relax by at most 2 m per simulated second',()=>{
 test('rejected terrain retries wait for the missing clearance, not just a one metre climb',()=>{
  assert.equal(streamRetryClearance(8,-12.5),22.6);
  assert.equal(streamRetryClearance(8,1.98),9);
+});
+
+
+test('oblique orbital picks intersect the same elevated lake and sloping river as the marker',()=>{
+ const b=basinForSeed(seed);
+ for(const y of [0,-30000,-62000]){
+  const target=watershedDirection(b,riverCenter(b,y),y),level=localWaterLevel(target,b);
+  const frame=landingFrame(localDirection(landingFrame(target),100000,0));
+  const camera=scale(frame.d,1+400000/RADIUS),r=frame.east,up=frame.north,f=scale(frame.d,-1);
+  const view={worldCamera:camera,r,up,f,lens:.78};
+  const [x,v]=projectMarker(scale(target,1+level/RADIUS),view,1920,1080);
+  const hit=orbitalPick(camera,f,r,up,.78,x,v,1920,1080,b);
+  assert.ok(Math.hypot(...unit(hit).map((n,i)=>n-target[i]))*RADIUS<.01);
+  const pixel=projectMarker(scale(hit,1+localWaterLevel(hit,b)/RADIUS),view,1920,1080);
+  assert.ok(Math.hypot(pixel[0]-x,pixel[1]-v)<.01);
+ }
 });

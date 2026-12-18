@@ -1,3 +1,4 @@
+import {stationLevel,localWaterLevel} from './inland-water.js';
 import {fromGeo,clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
 export const EYE_HEIGHT=2;
 export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
@@ -63,14 +64,25 @@ export function relativeToWorld(frame,centerHeight,x,y,z){
  return add(scale(frame.d,RADIUS+centerHeight+z),add(scale(frame.east,x),scale(frame.north,y)));
 }
 
-export function orbitalPick(observer,forward,right,up,lens,px,py,width,height){
+export function orbitalPick(observer,forward,right,up,lens,px,py,width,height,basin=null){
  const u=(px-width*.5)/height,v=(height*.5-py)/height;
  const ray=unit(add(forward,add(scale(right,u*lens),scale(up,v*lens))));
  const b=observer[0]*ray[0]+observer[1]*ray[1]+observer[2]*ray[2];
  const discriminant=b*b-(observer[0]**2+observer[1]**2+observer[2]**2)+1;
  if(discriminant<0)return null;
  const t=-b-Math.sqrt(discriminant);
- return t>0?unit(add(observer,scale(ray,t))):null;
+ if(t<=0)return null;
+ const original=unit(add(observer,scale(ray,t)));
+ if(!basin)return original;
+ let candidate=original;
+ for(let i=0;i<2;i++){
+  const radius=1+stationLevel(candidate,basin)/RADIUS;
+  if(radius===1)return original;
+  const hit=-b-Math.sqrt(discriminant+(radius-1)*(radius+1));
+  if(hit<=0)return original;
+  candidate=unit(add(observer,scale(ray,hit)));
+ }
+ return localWaterLevel(candidate,basin)>0?candidate:original;
 }
 
 // Great-circle rotation in the instantaneous tangential plane. No lat/lon
