@@ -40,6 +40,9 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  if(lengthInCloud<=0.)return vec4(0.);
  bool budget=cloudSteps<=9;
  float steps=float(max(1,cloudSteps));
+ // In heavy weather, High spends extra samples on long occupied rays
+ // without increasing the cloud buffer resolution. Short rays keep 12.
+ if(cloudSteps==12)steps+=8.*smoothstep(.55,.90,weather)*smoothstep(.003,.014,lengthInCloud);
  float h=(length(camera)-1.)*6371000.;
  float local=smoothstep(1500.,2400.,h)*(1.-smoothstep(5300.,7200.,h))*(1.-smoothstep(.0001,.004,start));
  const float shortRange=.00037;
@@ -61,8 +64,8 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  vec3 lit=vec3(0.);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
  for(int i=0;i<20;i++){
-  if(i>=cloudSteps)break;
-  float a=float(i)/steps,b=(float(i)+1.)/steps,lo=a*lengthInCloud,hi=b*lengthInCloud;
+  if(float(i)>=steps)break;
+  float a=float(i)/steps,b=min((float(i)+1.)/steps,1.),lo=a*lengthInCloud,hi=b*lengthInCloud;
   if(local>.001){
    lo=mix(lo,shortRange*(exp(a*growth)-1.),local);
    hi=mix(hi,shortRange*(exp(b*growth)-1.),local);
