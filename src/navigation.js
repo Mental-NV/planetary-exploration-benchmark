@@ -24,7 +24,7 @@ export function streamRadius(alt){
  const t=clamp((alt-EYE_HEIGHT)/(REBASE_MIN_ALTITUDE-EYE_HEIGHT),0,1);
  return 96+(7600-96)*t**4;
 }
-export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0});
+export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0,climb:0,spin:0,landing:false,level:false});
 export function move(nav,controls,dt,alt,wide=false){
  const walking=nav.grounded, speed=(walking?4.7:Math.max(7,Math.min(wide?220000:46000,alt*.28)))*nav.speedScale*(controls.has('shift')?2.3:1);
  const forward=(controls.has('w')||controls.has('arrowup')?1:0)-(controls.has('s')||controls.has('arrowdown')?1:0);
@@ -37,11 +37,20 @@ export function move(nav,controls,dt,alt,wide=false){
  nav.x=wide?nav.vx*dt:clamp(nav.x+nav.vx*dt,-SITE_LIMIT,SITE_LIMIT);
  nav.y=wide?nav.vy*dt:clamp(nav.y+nav.vy*dt,-SITE_LIMIT,SITE_LIMIT);
  let vertical=(controls.has(' ')?1:0)-(controls.has('control')?1:0);
- if(!walking)nav.roll+=((controls.has('e')?1:0)-(controls.has('q')?1:0))*dt;
+ // Takeover momentum decays on the same time scale as pilot thrust.
+ nav.yaw+=nav.spin*blend/12;nav.spin*=1-blend;
+ alt+=nav.climb*blend/12;nav.climb*=1-blend;
+ const bank=(controls.has('e')?1:0)-(controls.has('q')?1:0);
+ if(!walking&&bank)nav.roll+=bank*dt;
+ else if(nav.level||walking){
+  nav.roll=Math.atan2(Math.sin(nav.roll),Math.cos(nav.roll))*Math.exp(-5*dt);
+ }
+ if(vertical)nav.landing=false;
+ if(nav.landing)vertical=-1;
  if(vertical>0)nav.grounded=false;
  if(nav.grounded)return EYE_HEIGHT;
- const next=clamp(alt+vertical*Math.max(5,alt*.28)*dt*(controls.has('shift')?2.3:1),EYE_HEIGHT,ORBIT_ALTITUDE);
- if(next===EYE_HEIGHT&&vertical<0){nav.grounded=true;nav.roll=0;}
+ const next=clamp(alt+vertical*(nav.landing?Math.max(.25,1.8*(alt-EYE_HEIGHT)):Math.max(5,alt*.28))*dt*(controls.has('shift')?2.3:1),EYE_HEIGHT,ORBIT_ALTITUDE);
+ if(next===EYE_HEIGHT&&vertical<0){nav.grounded=true;nav.landing=false;nav.climb=0;}
  return next;
 }
 export function cameraLook(frame,yaw,pitch,roll=0){
@@ -109,4 +118,22 @@ export function coordinateTarget(text){
  const [lat,lon]=parts.map(Number);
  if(Math.abs(lat)>90||Math.abs(lon)>180)return null;
  return fromGeo(lat*Math.PI/180,lon*Math.PI/180);
+}
+
+// Transport tangent momentum as well as heading. The shortest rotation
+// from the old radial to the new radial is well-defined for adjacent sites.
+export function transportVelocity(nav,from,to){
+ const v=add(scale(from.east,nav.vx),scale(from.north,nav.vy));
+ const rotated=add(v,scale(add(from.d,to.d),-dot(v,to.d)/(1+dot(from.d,to.d))));
+ nav.vx=dot(rotated,to.east);nav.vy=dot(rotated,to.north);
+}
+
+export function toggleContact(nav,alt){
+ if(nav.grounded){nav.grounded=false;return;}
+ if(alt<200)nav.landing=!nav.landing;
+}
+
+export function needsMotion(nav){
+ return nav.landing||Math.hypot(nav.vx,nav.vy)>.04||Math.abs(nav.climb)>.001||
+  Math.abs(nav.spin)>.0001||((nav.grounded||nav.level)&&Math.abs(nav.roll)>.00001);
 }

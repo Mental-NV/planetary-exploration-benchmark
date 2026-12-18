@@ -21,3 +21,24 @@ test('explicit ocean click hovers over the hit, sky clears it, coordinates resto
  assert.ok(Math.abs((Math.hypot(...probe.view().eye)-1)*RADIUS-2)<.01);
  assert.ok(error(unit(probe.view().eye))<.1);
 });
+
+test('off-center picks survive zoom, odd-sized buffers, reseeding and return',async()=>{
+ const {step,el,probe}=await controller();
+ const sky=el('sky');
+ sky.clientWidth=853;sky.clientHeight=491;
+ sky.getBoundingClientRect=()=>({left:0,top:0,width:853,height:491});
+ el('quality').value='low';
+ for(const seed of ['Voyager','Night','123','Aster']){
+  el('seed').value=seed;el('regenerate').click();
+  sky.wheel({preventDefault(){},deltaY:-3500});
+  sky.dblclick({clientX:574,clientY:281});
+  const hit=probe.target();
+  assert.ok(hit);
+  assert.ok(Math.abs(parseFloat(el('marker').style.left)-574)<.01);
+  assert.ok(Math.abs(parseFloat(el('marker').style.top)-281)<.01);
+  el('flight').click();step(1);step(26999);
+  assert.ok(Math.hypot(...unit(probe.view().eye).map((x,i)=>x-hit[i]))*RADIUS<.01);
+  el('flight').click();step(23000);
+  assert.deepEqual(probe.target(),hit);
+ }
+});

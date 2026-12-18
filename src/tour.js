@@ -1,3 +1,4 @@
+import {smoothRange} from './flight.js';
 import {clamp,lerp,ORBIT_ALTITUDE,RADIUS,unit,add,scale,dot,cross} from './world.js';
 import {localDirection,relief,landingFrame,landingPoint} from './landing.js';
 import {findDestination,findMountainVista} from './destinations.js';
@@ -162,4 +163,16 @@ export function cinematicElapsed(t,plan){
  return {direction,alt,x:lerp(a[3],b[3],s),y:lerp(a[4],b[4],s),yaw:a[5]+angleDelta(a[5],b[5])*s,
    pitch:lerp(a[6],b[6],s),roll:Math.PI*.5*smooth(clamp((t-110)/6,0,1)),weather,sunHours:lerp(a[7],hourNear(a[7],b[7]),s),phase,
    region:t<62?'mountain':t<84.5?'forest':'coast',hasSea:plan.hasSea};
+}
+
+// Differentiate the actual directed route, including its attenuated local
+// offsets. A fixed interval makes takeover independent of display cadence.
+export function tourMomentum(plan,t,frame,local){
+ const dt=.001;
+ const a=cinematicElapsed(Math.max(0,t-dt),plan),b=cinematicElapsed(t,plan);
+ const shift=p=>1-smoothRange(4200,30000,p.alt);
+ const velocity=(axis,key)=>local?(b[key]*shift(b)-a[key]*shift(a))/dt:
+  dot(add(b.direction,scale(a.direction,-1)),axis)*(RADIUS+b.alt)/dt;
+ return {vx:velocity(frame.east,'x'),vy:velocity(frame.north,'y'),
+  climb:(b.alt-a.alt)/dt,spin:angleDelta(a.yaw,b.yaw)/dt};
 }

@@ -2,10 +2,11 @@
 // Invoke in an isolated process. No pixels or hardware timings are inferred.
 import {readFile} from 'node:fs/promises';
 
+let fixture=0;
 export async function controller(observe=()=>{}){
  const queue=[],idle=[],elements=new Map();
  const gl=new Proxy({
-  getExtension:()=>null,isContextLost:()=>false,getProgramParameter:()=>true,getShaderParameter:()=>true,
+  FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1,getExtension:()=>null,isContextLost:()=>false,getProgramParameter:()=>true,getShaderParameter:()=>true,
   drawArrays(){observe(globalThis.planetProbe);}
  },{get:(o,k)=>o[k]??(()=>{})});
  const values={seed:'Aster',quality:'high',weather:'0','solar-rate':'0'};
@@ -27,7 +28,7 @@ export async function controller(observe=()=>{}){
   requestIdleCallback:f=>idle.push(f),setTimeout:f=>idle.push(f),
   performance:{now:()=>time,mark(){}}
  });
- await import('../src/main.js');
+ await import('../src/main.js?fixture='+ ++fixture);
  if(!globalThis.planetProbe)throw Error(el('status').textContent);
  function step(ms){
   time+=ms;
