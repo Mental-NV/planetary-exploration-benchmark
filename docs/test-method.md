@@ -98,55 +98,7 @@ await (async () => {
 
 ### Terrain and picking probe
 
-<details>
-<summary>Reproduce the pick distance and terrain measurements with Node</summary>
-
-Run from the repository root on the baseline. The ridge camera is level, 240 m above the site, looking opposite the local north axis with no roll. The vertical lens span is 1.17 at unit depth. The reference solves for procedural height at fixed tangent coordinates, accounting for planet curvature. Positive horizontal image offsets point opposite the local east axis. The output includes each site's direction so a candidate can reuse the exact locations.
-
-```sh
-node --input-type=module <<'JS'
-import {RADIUS as R,fromGeo,seedFromText,unit,cross,dot} from './src/world.js';
-import {landingPoint,landingFrame,makeRingSource,relief} from './src/landing.js';
-import {meshHeight} from './src/ground.js';
-import {relativeToWorld} from './src/navigation.js';
-import {findMountainVista} from './src/destinations.js';
-import {sunAtHour} from './src/tour.js';
-
-const start=fromGeo(.31,.53), selected=landingPoint(start,seedFromText('Aster'));
-console.log('Center pick displacement (m)',R*Math.atan2(Math.hypot(...cross(start,selected)),dot(start,selected)));
-const p95=a=>a.sort((a,b)=>a-b)[Math.ceil(.95*a.length)-1];
-const focal=1080/1.17;
-for(const name of ['Aster','Voyager','Night','123']){
-  const seed=seedFromText(name),site=findMountainVista(start,sunAtHour(12),seed);
-  const frame=landingFrame(site.direction),build=makeRingSource(frame,seed);
-  const rings=Array.from({length:21},(_,l)=>build(l));
-  const errors=[],sky=[];
-  for(let x=-4000;x<=4000;x+=50) for(let y=-8000;y<=-1000;y+=50){
-    const p=relativeToWorld(frame,site.h,x,y,meshHeight(rings,x,y));
-    errors.push(Math.abs(Math.hypot(...p)-R-relief(unit(p),seed)));
-  }
-  for(let column=-900;column<=900;column+=30){
-    let mesh=-Infinity, dense=-Infinity;
-    for(let r=1000;r<=12000;r+=5){
-      const x=-column*r/focal, y=-r;
-      const z=meshHeight(rings,x,y);
-      let ref=0;
-      for(let i=0;i<3;i++){
-        const d=unit(relativeToWorld(frame,site.h,x,y,ref));
-        ref=Math.sqrt((R+relief(d,seed))**2-x*x-y*y)-R-site.h;
-      }
-      mesh=Math.max(mesh,focal*(z-240)/r);
-      dense=Math.max(dense,focal*(ref-240)/r);
-    }
-    if(Math.max(Math.abs(mesh),Math.abs(dense))>=540) throw Error('outside view');
-    sky.push(Math.abs(mesh-dense));
-  }
-  console.log(name,site.direction,p95(errors),Math.max(...errors),p95(sky),Math.max(...sky));
-}
-JS
-```
-
-</details>
+Run `node tooling/ridge-error.mjs` from the repository root. The [probe](../tooling/ridge-error.mjs) evaluates High geometry on four frozen mountain sites. Use `PLANET_PROFILE_STEP=2.5` to check convergence or `PLANET_QUALITY=low` to compare against uniform rings. The level camera sits 240 m above the site, looking opposite local north. Vertical lens span is 1.17 at unit depth. The reference solves for procedural height at fixed tangent coordinates accounting for curvature. The [target controller test](../test/target-controller.test.js) covers explicit selection, a missed click and replay.
 
 ## Browser checks
 

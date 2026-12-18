@@ -4,7 +4,7 @@ import {basinForSeed,basinBed,localWaterLevel,waterlineFor} from './inland-water
 
 export const RING_STRIDE=10;
 export function landingFrame(d){
- const east=unit(cross([0,1,0],d));
+ const east=Math.hypot(d[0],d[2])<1e-12?unit(cross([1,0,0],d)):unit(cross([0,1,0],d));
  return {d,east,north:unit(cross(d,east))};
 }
 export function localDirection(frame,x,y){
@@ -98,6 +98,9 @@ export function makeRingSource(frame,seed,levels=21){
    if(level>0&&i>=-4&&i<4&&j>=-4&&j<4)continue;
    const a=ringIndex(i,j,level,levels),b=ringIndex(i+1,j,level,levels);
    const c=ringIndex(i,j+1,level,levels),d=ringIndex(i+1,j+1,level,levels);
+   // At the positive corner both odd edge vertices snap backwards.
+   // Use the opposite diagonal so the interior vertex stays connected.
+   if(i===7&&j===7&&level<levels-1){faces.push(a,b,d,a,d,c);continue;}
    if(a!==b&&b!==c&&c!==a)faces.push(a,b,c);
    if(b!==d&&d!==c&&c!==b)faces.push(b,d,c);
   }

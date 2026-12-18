@@ -10,7 +10,7 @@ Open http://127.0.0.1:4173/. There is no install or build step, and the app does
 
 **Try it in two minutes**
 
-1. Drag to orbit or scroll to zoom. Click **Descend** for an automatic landing, or double-click the planet to search for nearby land. The suggested landing site can be hundreds of kilometres from the click. Use **Pause flight** or **Resume flight** while in flight.
+1. Drag to orbit or scroll to zoom. Click **Descend** for an automatic landing, or double-click the globe to mark a specific target. Water targets end in a 2 m hover. Copy the coordinates under **Environment** and use **Set target** with the same seed to revisit. Use **Pause flight** or **Resume flight** while in flight.
 2. At **2 m**, walk with **WASD** or the arrow keys, drag to look, or use **Space/Ctrl** to rise or lower. Press **Shift** to boost or **Q/E** to roll in flight. **Return to orbit** takes you back up.
 3. Click **Cinematic tour** or press **C** for the 116-second route through orbital sunrise, mountains, forest and ocean. Press **Esc** to take over without resetting the camera.
 
@@ -20,7 +20,7 @@ Above 23 km, fly around the globe or press **O** for orbital controls. Descend b
 
 ## Benchmark
 
-The [v2 specification](docs/benchmark.md) asks whether you can pick a landmark from orbit, reach it, explore on foot and recognize it on the way back. The current build has known issues with camera orientation at touchdown and return, destination accuracy and mountain detail.
+The [v2 specification](docs/benchmark.md) asks whether you can pick a landmark from orbit, reach it, explore on foot and recognize it on the way back. The scorecard separates tested controller behavior from live visual and performance checks.
 
 - [Acceptance scorecard](docs/acceptance.md) tracks results and open work.
 - [Architecture](docs/architecture.md) explains how the renderer works and which changes to try first.

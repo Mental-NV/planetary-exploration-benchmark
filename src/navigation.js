@@ -1,4 +1,4 @@
-import {clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
+import {fromGeo,clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
 export const SITE_LIMIT=12000;
 export const EYE_HEIGHT=2;
 export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
@@ -93,4 +93,20 @@ export function rebaseView(from,to,{yaw,pitch,roll}){
 export function worldToSite(frame,centerHeight,world){
  const delta=add(world,scale(frame.d,-(RADIUS+centerHeight)));
  return [dot(delta,frame.east),dot(delta,frame.north),dot(delta,frame.d)];
+}
+
+// Inverse of orbitalPick in CSS pixels. Hide points occluded by the globe.
+export function projectMarker(point,{worldCamera,f,r,up,lens},width,height){
+ const delta=add(point,scale(worldCamera,-1)), z=dot(delta,f);
+ if(z<=0||dot(delta,point)>1e-10)return null;
+ const x=width*.5+dot(delta,r)*height/(lens*z);
+ const y=height*.5-dot(delta,up)*height/(lens*z);
+ return x>=0&&x<=width&&y>=0&&y<=height?[x,y]:null;
+}
+export function coordinateTarget(text){
+ const parts=text.split(',').map(t=>t.trim());
+ if(parts.length!==2||parts.some(p=>!/^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(p)))return null;
+ const [lat,lon]=parts.map(Number);
+ if(Math.abs(lat)>90||Math.abs(lon)>180)return null;
+ return fromGeo(lat*Math.PI/180,lon*Math.PI/180);
 }

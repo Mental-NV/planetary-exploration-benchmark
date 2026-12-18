@@ -1,7 +1,8 @@
+import {terrainSource,refinedHeight} from './refinement.js';
 import {WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
-import {makeRingSource,ringIndex,RING_STRIDE} from './landing.js';
+import {ringIndex,RING_STRIDE} from './landing.js';
  // Interpolate the same two triangles sent to the mesh, not a more
  // detailed analytic height that could put the camera below a coarse tile.
 export function meshHeight(rings,x,y,channel=2){
@@ -10,13 +11,18 @@ export function meshHeight(rings,x,y,channel=2){
  for(const l of [primary,primary-1,primary+1]){
   const ring=rings[l];if(!ring)continue;
   const data=ring.data,step=2**l;
+  if(ring.tree){
+   const hit=refinedHeight(ring,x,y,step,channel);
+   if(hit!==undefined)return hit;
+   continue;
+  }
   const i0=Math.floor(x/step),j0=Math.floor(y/step);
   for(let j=Math.max(-8,j0-1);j<=Math.min(7,j0+1);j++){
    for(let i=Math.max(-8,i0-1);i<=Math.min(7,i0+1);i++){
     if(l>0&&i>=-4&&i<4&&j>=-4&&j<4)continue;
     const a=RING_STRIDE*ringIndex(i,j,l,rings.length),b=RING_STRIDE*ringIndex(i+1,j,l,rings.length);
     const c=RING_STRIDE*ringIndex(i,j+1,l,rings.length),d=RING_STRIDE*ringIndex(i+1,j+1,l,rings.length);
-    for(const [a0,b0,c0] of [[a,b,c],[b,d,c]]){
+    for(const [a0,b0,c0] of i===7&&j===7&&l<rings.length-1?[[a,b,d],[a,d,c]]:[[a,b,c],[b,d,c]]){
      const x0=data[a0],y0=data[a0+1],dx=x-x0,dy=y-y0;
      const bx=data[b0]-x0,by=data[b0+1]-y0,cx=data[c0]-x0,cy=data[c0+1]-y0;
      const det=bx*cy-cx*by;
@@ -58,7 +64,10 @@ void main(){
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
 }
 `;
-export function makeGroundRenderer(gl,makeProgram,frag){
+export function visibleBatch({min,max},eye,planes){
+ return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-.1);
+}
+export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
  const program=makeProgram(vert,frag);
  const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);
@@ -77,7 +86,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   dispose(staging.rings);staging=null;
  }
  function upload(source,l){
-  const {data,indices}=source(l);
+  const {data,indices,tree,batches}=source(l);
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
@@ -88,7 +97,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,RING_STRIDE*4,28);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return {vao,vbo,ibo,count:indices.length,data};
+  return {vao,vbo,ibo,count:indices.length,data,indices,tree,batches};
  }
  function releaseSite(){
   cancel();dispose(rings);rings=[];frame=null;seed=undefined;
@@ -97,11 +106,12 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   cancel();
   if(frame===target&&seed===s)return;
   dispose(rings);frame=target;seed=s;rings=[];
-  const source=makeRingSource(target,s,levels);
+  const source=terrainSource(target,s,levels,quality());
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
  function queue(target,s,onReady,{budgeted=false,waitForProps=false}={}){
   if(staging)return false;
+  const tier=quality();
   const job=staging={id:++sequence,rings:[],waiting:false,timeout:null};
   let source,preparedProps=null,queuedRings=null;
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
@@ -123,8 +133,8 @@ export function makeGroundRenderer(gl,makeProgram,frag){
    },preparedProps);
    if(!committed)dispose(job.rings);
   };
-  const local=()=>{source=makeRingSource(target,s,levels);schedule(next);};
-  if(!budgeted||workerFailed||typeof Worker!=='function'){local();return true;}
+  const local=()=>{source=terrainSource(target,s,levels,tier);schedule(next);};
+  if((!budgeted&&tier==='low')||workerFailed||typeof Worker!=='function'){local();return true;}
   const fallback=()=>{
    if(staging!==job)return;
    clearTimeout(job.timeout);stopWorker();workerFailed=true;
@@ -154,8 +164,8 @@ export function makeGroundRenderer(gl,makeProgram,frag){
     if(!Array.isArray(data.rings)||data.rings.length!==levels){fallback();return;}
     if(waitForProps)queuedRings=data.rings;else accept(data.rings);
    };
-   job.timeout=setTimeout(fallback,5000);
-   busy=true;instance.postMessage({id:job.id,target,seed:s,levels});
+   job.timeout=setTimeout(fallback,tier==='low'?5000:12000);
+   busy=true;instance.postMessage({id:job.id,target,seed:s,levels,quality:tier});
   }catch{fallback();}
   return true;
  }
@@ -186,10 +196,28 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
   const last=lastVisibleRing(cameraLocal,rings.length);
   lastCounts.rings=last+1;
+  const planes=[right,up].flatMap((axis,i)=>[-1,1].map(sign=>
+   local(axis.map((v,k)=>v*sign+forward[k]*lens*.5*(i?1:w/h)))));
   const submit=()=>{
    for(let l=last;l>=0;l--){
-    const {vao,count}=rings[l];gl.bindVertexArray(vao);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
-    lastCounts.draws++;lastCounts.triangles+=count/3;
+    const {vao,count,batches}=rings[l];
+    gl.bindVertexArray(vao);
+    if(!batches){
+     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
+     lastCounts.draws++;lastCounts.triangles+=count/3;continue;
+    }
+    let start=0,length=0;
+    const flush=()=>{
+     if(!length)return;
+     gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,start*4);
+     lastCounts.draws++;lastCounts.triangles+=length/3;length=0;
+    };
+    for(const group of batches){
+     if(!visibleBatch(group,cameraLocal,planes)){flush();continue;}
+     if(!length)start=group.start;
+     length+=group.count;
+    }
+    flush();
    }
   };
   if(opacity<1){

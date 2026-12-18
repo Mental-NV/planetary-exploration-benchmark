@@ -44,3 +44,13 @@ header{top:clamp(12px,5dvh,56px)}
  aside{max-height:calc(100dvh - 5.3rem)}
  header strong{font-size:clamp(20px,4vw,30px)}
 }
+
+#target-entry{display:flex;gap:6px;margin:.55rem 0}
+#coordinates{min-width:0;flex:1}
+#marker{position:fixed;transform:translate(-50%,-50%);width:16px;height:16px;border:1px solid #ffdda0;border-radius:50%;box-shadow:0 0 0 1px #07152399,0 0 8px #071523;pointer-events:none}
+#marker::after{content:"";position:absolute;inset:6px;background:#ffe4a3;border-radius:50%}
+#status{pointer-events:none;right:clamp(16px,4vw,70px);left:auto;top:5vh;max-width:min(32vw,23rem);text-align:right;text-shadow:0 1px 3px #000}
+#status button{pointer-events:auto}
+.hud-hidden #marker,.hud-hidden #status{visibility:hidden}
+html[data-rendered=lost] #status{visibility:visible}
+@media(max-width:760px){#status{top:1rem;font-size:12px;max-width:42vw}header strong{font-size:clamp(16px,4vw,24px)}}
