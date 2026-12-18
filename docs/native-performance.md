@@ -19,6 +19,14 @@ Both traces use the original Aster seed and ordinary flight controls, same shade
 
 Open each trace in Chrome DevTools Performance. Review Frames between terrain handoff marks and across the rest of moving flight. Separate completely presented, partially presented and dropped frames; don’t count compositor-only updates as timely canvas frames. Do not double count Chrome pipeline fragments with the same frame sequence. Report actual motion cadence and render-call timings separately. Idle display cadence and optional GPU queries need separate runs, not pooled with the flight trace. Repeat an untraced run if trace overhead is material. One M5 outcome can inform Low on integrated hardware, not Medium and High device tiers.
 
+### Summarize saved flight feedback
+
+```sh
+node tooling/presentation-feedback-cli.mjs "$RUN_DIR/flight-native1080/chrome-flight-trace.json"
+```
+
+This works offline on an already saved trace. It requires one set of ordered terrain-blend markers from the same renderer thread. It counts unique Chrome begin-frame source/sequence pairs, separates shared feedback timestamps from duplicate sequence events, and lists the sets of matching reporter states. It does **not** infer displayed FPS or count dropped canvas frames. More than one reporter state can match a single sequence: in the saved M5 Low/Clear descent all 145 feedback sequences matched both `STATE_PRESENTED_ALL` and `STATE_PRESENTED_PARTIAL`, while the 124 ascent sequences matched only `STATE_PRESENTED_ALL`. Read the DevTools Frames track and review visible motion separately. Chrome trace fields are version-specific; zero valid feedback (nonzero CLI exit) is inconclusive, not a failed GPU target.
+
 ## Descent launch is separate from flight cadence
 
 At the fixed buffer size, repeat with a fresh browser process and no explicit harness warm-up:
