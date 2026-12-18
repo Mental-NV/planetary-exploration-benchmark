@@ -8,7 +8,7 @@ import {makePropsRenderer} from './props-renderer.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
 import {findDestination,findMountainVista,MOUNTAIN_SITE} from './destinations.js';
 import {CINEMATIC_DURATION,cinematicPlan,tourMomentum,cinematicElapsed,sunAtHour,solarViewHours} from './tour.js';
-import {PRESETS,resolution,percentile} from './quality.js';
+import {PRESETS,resolution,percentile,adaptiveResolution} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
@@ -92,6 +92,9 @@ try {
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
  const query=new URLSearchParams(location.search);
  const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
+ const adaptive=document.querySelector('#adaptive'),scaling=adaptiveResolution();
+ adaptive.disabled=fixed1080;
+ let bufferScale=1;
  const markWalk=qa&&query.has('traceWalk');
  const markLaunch=qa&&query.has('traceLaunch');
  let streamTrace=null;
@@ -144,7 +147,9 @@ try {
   }
   const sun=currentSun();
   const preset=PRESETS[quality.value]??PRESETS.high;
-  const [w,h]=fixed1080?[1920,1080]:resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
+  if(!fixed1080&&adaptive.checked&&!paused)bufferScale=scaling.sample(gap);
+  const size=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
+  const [w,h]=fixed1080?[1920,1080]:size.map(n=>Math.max(1,Math.floor(n*bufferScale)));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
   const weatherTarget=Number(weather.value);
   const sky=restore?lerp(restore.weather,weatherTarget,ease(0,3,restore.elapsed)):tour?.shot?.weather??weatherTarget;
@@ -245,7 +250,10 @@ try {
     lastMeasure=now;
     const median=percentile(frameTime,.5);
     const counts=ground.counts(),furn=props.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(2+(activeCloud?1:0)+counts.draws+furn.draws)+' draws · '+(1+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(2+(activeCloud?1:0)+counts.draws+furn.draws)+' draws · '+(2+(activeCloud?1:0)+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
+    const terrain=ground.stats();
+    perfOutput.textContent+=' · '+quality.value+' '+Math.round(bufferScale*100)+'% · '+(hdr?'HDR':'8-bit')+
+     ' · '+(terrain.bytes/1048576).toFixed(1)+' MiB terrain arrays'+(terrain.pending?' · preparing site':'');
     const timing=gpu.stats();
     if(timing.samples)perfOutput.textContent+=' · GPU '+timing.p50Ms.toFixed(2)+' ms p50 / '+timing.p95Ms.toFixed(2)+' ms p95';
     else if(!timing.supported)perfOutput.textContent+=' · GPU timer unavailable';
@@ -424,7 +432,9 @@ try {
  });
  adapt.addEventListener('change',render);
  weather.addEventListener('change',render);
- quality.addEventListener('change',render);
+ function resetScaling(){scaling.reset();bufferScale=1;render();}
+ adaptive.addEventListener('change',resetScaling);
+ quality.addEventListener('change',resetScaling);
  vegetation.addEventListener('change',render);
  for(const field of Object.values(tuning))field.addEventListener('input',render);
  function lakeShore(){
@@ -626,7 +636,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {hdr,worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {hdr,bufferScale,worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;
@@ -658,10 +668,10 @@ try {
  function reset(){
   if(contextLost||gl.isContextLost())return;
   if(tour){cancelAnimationFrame(tourFrame);tour=null;tourButton.textContent='Cinematic tour';}
-  paused=false;restore=null;adaptation=1;nav=makeNavigation();pendingLanding=null;lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.releaseSite();props.releaseSite();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
+  scaling.reset();bufferScale=1;paused=false;restore=null;adaptation=1;nav=makeNavigation();pendingLanding=null;lastDirection=null;landing=null;globe=null;targetPoint=null;orbitAttitude=null;previousCamera=null;speed=0;heightBias=0;rejectedStream=null;lastSwap=null;ground.releaseSite();props.releaseSite();destination.value='';status.textContent='';settled=false;lat=.31;lon=.53;alt=ORBIT_ALTITUDE;keys.clear();stop();render();
  }
  document.querySelector('#regenerate').addEventListener('click',()=>{seed=seedFromText(seedInput.value);reset();});
- window.addEventListener('resize',render);
+ window.addEventListener('resize',resetScaling);
  function rebaseIfNeeded(){
   const walking=nav.grounded;
   const radius=walking?32:streamRadius(alt);

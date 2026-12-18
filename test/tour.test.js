@@ -57,10 +57,14 @@ test('expanded route visits three seeded sites and swaps only in analytic space'
  assert.ok(Math.abs(end.alt-ORBIT_ALTITUDE)<1e-4);
  assert.ok(Math.abs(cinematicElapsed(101,p).alt-2)<1e-9);
  const sample=(t)=>cinematicElapsed(t,p);
- for(const [t] of p.knots.slice(1,-1)){
+ for(const [t,,height] of p.knots.slice(1,-1)){
   const a=sample(t-.0001),b=sample(t+.0001);
   assert.ok(dot(a.direction,b.direction)>.99999999);
-  assert.ok(Math.abs(a.alt-b.alt)<.05);
+  assert.ok(Math.abs(sample(t).alt-height)<1e-6);
+  // The two one-sided log-altitude velocities agree even at high speed.
+  const left=Math.log(height/a.alt)/.0001,right=Math.log(b.alt/height)/.0001;
+  assert.ok(Math.abs(left-right)<.0003);
+  if([9,17,24,31,39,47,77,94,107,113].includes(t))assert.ok(Math.abs(left)>.01);
   assert.ok(Math.abs(Math.cos(a.yaw)-Math.cos(b.yaw))<1e-7);
   assert.ok(Math.abs(Math.sin(a.sunHours*Math.PI/12)-Math.sin(b.sunHours*Math.PI/12))<1e-7);
  }

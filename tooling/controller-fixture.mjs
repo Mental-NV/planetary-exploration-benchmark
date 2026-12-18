@@ -3,7 +3,7 @@
 import {readFile} from 'node:fs/promises';
 
 let fixture=0;
-export async function controller(observe=()=>{}){
+export async function controller(observe=()=>{},search='?qa'){
  const queue=[],idle=[],elements=new Map();
  const gl=new Proxy({
   FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1,getExtension:()=>null,isContextLost:()=>false,getProgramParameter:()=>true,getShaderParameter:()=>true,
@@ -21,7 +21,7 @@ export async function controller(observe=()=>{}){
  let time=0;
  Object.assign(globalThis,{
   document:{querySelector:id=>el(id.slice(1)),getElementById:el,createElement:el,documentElement:el('html')},
-  location:{search:'?qa'},window:globalThis,devicePixelRatio:1,addEventListener:(t,f)=>el('window')[t]=f,
+  location:{search},window:globalThis,devicePixelRatio:1,addEventListener:(t,f)=>el('window')[t]=f,
   fetch:async url=>({ok:true,text:()=>readFile(url,'utf8')}),
   HTMLInputElement:class{},HTMLTextAreaElement:class{},HTMLSelectElement:class{},
   requestAnimationFrame:f=>queue.push(f),cancelAnimationFrame:()=>{},

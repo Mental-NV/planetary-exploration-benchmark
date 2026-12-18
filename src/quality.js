@@ -13,3 +13,22 @@ export function percentile(values,p){
  const ordered=[...values].sort((a,b)=>a-b);
  return ordered[Math.min(ordered.length-1,Math.max(0,Math.ceil(p*ordered.length)-1))];
 }
+
+// Opt-in feedback on render cadence. Require sustained headroom before
+// increasing the buffer again. Ignore UI redraws and background-tab gaps.
+export function adaptiveResolution(){
+ let step=10,slow=0,fast=0;
+ function reset(){step=10;slow=fast=0;}
+ function sample(ms){
+  if(ms>=5&&ms<=150){
+   slow=ms>23?slow+1:Math.max(0,slow-1);
+   fast=ms<18?fast+1:Math.max(0,fast-4);
+   if(slow>=12||fast>=120){
+    step=Math.max(6,Math.min(10,step+(slow>=12?-1:1)));
+    slow=fast=0;
+   }
+  }
+  return step/10;
+ }
+ return {sample,reset};
+}

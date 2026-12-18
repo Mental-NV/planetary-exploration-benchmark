@@ -151,16 +151,31 @@ export function cinematicPlan(initial,seed){
  ];
  return {knots,scenes,sites,hasSea:tr.hasSea,hasMountain:!!mountain,hasForest:!!forest};
 }
+// Shape-preserving cubic Hermite interpolation. A common tangent at
+// each intermediate knot carries motion through it, while a reversal or
+// a flat transfer segment has zero slope to avoid crossing the ground.
+function track(knots,n,t,channel){
+ const value=i=>channel===2?Math.log(knots[i][2]):knots[i][channel];
+ const slope=i=>(value(i+1)-value(i))/(knots[i+1][0]-knots[i][0]);
+ const tangent=i=>{
+  if(i===0||i===knots.length-1)return 0;
+  const a=slope(i-1),b=slope(i);
+  return a*b<=0?0:2*a*b/(a+b);
+ };
+ const start=knots[n-1][0],span=knots[n][0]-start,u=(t-start)/span;
+ return lerp(value(n-1),value(n),ease(u))+
+  span*u*(1-u)*((1-u)*tangent(n-1)-u*tangent(n));
+}
 export function cinematicElapsed(t,plan){
  t=clamp(t,0,CINEMATIC_DURATION);
  const n=plan.knots.findIndex((k,i)=>i>0&&t<=k[0]),a=plan.knots[n-1],b=plan.knots[n];
  const s=smooth((t-a[0])/(b[0]-a[0]));
- const direction=rotate(a[1],b[1],s),alt=Math.exp(lerp(Math.log(a[2]),Math.log(b[2]),s));
+ const direction=rotate(a[1],b[1],s),alt=Math.exp(track(plan.knots,n,t,2));
  const weatherKnots=[[0,0],[24,0],[35,.12],[40,.38],[46,.51],[49,.06],[52,0],[116,0]];
  const j=weatherKnots.findIndex((k,i)=>i>0&&t<=k[0]),w0=weatherKnots[j-1],w1=weatherKnots[j];
  const weather=lerp(w0[1],w1[1],smooth((t-w0[0])/(w1[0]-w0[0])));
  const phase=plan.scenes.reduce((p,k)=>t>=k[0]?k[1]:p,plan.scenes[0][1]);
- return {direction,alt,x:lerp(a[3],b[3],s),y:lerp(a[4],b[4],s),yaw:a[5]+angleDelta(a[5],b[5])*s,
+ return {direction,alt,x:track(plan.knots,n,t,3),y:track(plan.knots,n,t,4),yaw:a[5]+angleDelta(a[5],b[5])*s,
    pitch:lerp(a[6],b[6],s),roll:Math.PI*.5*smooth(clamp((t-110)/6,0,1)),weather,sunHours:lerp(a[7],hourNear(a[7],b[7]),s),phase,
    region:t<62?'mountain':t<84.5?'forest':'coast',hasSea:plan.hasSea};
 }

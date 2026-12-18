@@ -13,3 +13,18 @@ test('large density and zero dimensions stay bounded',()=>{
  assert.equal(percentile([100,16,30,12,17],.5),17);
  assert.equal(percentile([],0.5),null);
 });
+
+import {adaptiveResolution} from '../src/quality.js';
+
+test('adaptive buffer waits for sustained headroom and bounds repeated changes',()=>{
+ const scale=adaptiveResolution();
+ for(let i=0;i<11;i++)assert.equal(scale.sample(33),1);
+ assert.equal(scale.sample(33),.9);
+ for(let i=0;i<140;i++)assert.equal(scale.sample(20),.9);
+ for(let i=0;i<119;i++)assert.equal(scale.sample(16.7),.9);
+ assert.equal(scale.sample(16.7),1);
+ for(let i=0;i<240;i++)scale.sample(30);
+ assert.equal(scale.sample(500),.6);
+ scale.reset();
+ assert.equal(scale.sample(0),1);
+});
