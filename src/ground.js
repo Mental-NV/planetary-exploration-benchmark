@@ -1,3 +1,5 @@
+import {replacementField,stageTransition} from './terrain-transition.js';
+import {smoothRange} from './flight.js';
 import {terrainSource,refinedHeight} from './refinement.js';
 import {WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
@@ -10,6 +12,7 @@ export function meshHeight(rings,x,y,channel=2){
  const primary=Math.max(0,Math.ceil(Math.log2(max/8)));
  for(const l of [primary,primary-1,primary+1]){
   const ring=rings[l];if(!ring)continue;
+  if(channel===3&&!ring.transition)return 0;
   const data=ring.data,step=2**l;
   if(ring.tree){
    const hit=refinedHeight(ring,x,y,step,channel);
@@ -48,17 +51,18 @@ export function lastVisibleRing(cameraLocal,count){
 }
 const vert=`#version 300 es
 layout(location=0) in vec3 local;
-layout(location=1) in vec2 tileCoords;
+layout(location=1) in float oldHeightDelta;
+uniform float previousWeight;
 layout(location=2) in float terrainHeight;
 layout(location=3) in float signedWaterline;
 layout(location=4) in vec3 localNormal;
 uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal;
 uniform vec2 projection;
 out vec3 localPos,cameraRelative,smoothNormal;
-out vec2 coords;
+
 out float reliefM, waterline;
 void main(){
- localPos=local;coords=tileCoords;reliefM=terrainHeight;waterline=signedWaterline;smoothNormal=localNormal;cameraRelative=local-cameraLocal;
+ localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);reliefM=terrainHeight;waterline=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
  float z=dot(forwardLocal,cameraRelative);
  // Keep near-plane clipping linear, even for coarse triangles crossing the eye.
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
@@ -67,13 +71,19 @@ void main(){
 export function visibleBatch({min,max},eye,planes){
  return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-.1);
 }
-export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
+export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);
  gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
+ let elapsed=1;
+ const previousWeight=()=>1-smoothRange(0,.48,elapsed);
+ const offsetAt=(x,y)=>Math.abs(x)<241&&Math.abs(y)<241?meshHeight(rings,x,y,3):0;
+ const finalHeight=(x,y)=>meshHeight(rings,x,y);
+ const heightAt=(x,y)=>finalHeight(x,y)+(elapsed<.48?offsetAt(x,y)*previousWeight():0);
+ let lastBuild=null;
  let worker=null,workerFailed=false,sequence=0,busy=false;
  function stopWorker(){worker?.terminate();worker=null;busy=false;}
  function dispose(list){
@@ -85,19 +95,21 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
   if(staging.waiting)clearTimeout(staging.timeout);
   dispose(staging.rings);staging=null;
  }
- function upload(source,l){
-  const {data,indices,tree,batches}=source(l);
+ function upload(source,l,field){
+  const ring=source(l);
+  if(field&&l<=5)stageTransition(ring,field);
+  const {data,indices,tree,batches,transition}=ring;
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,RING_STRIDE*4,0);
-  gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,RING_STRIDE*4,12);
+  if(transition){gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.FLOAT,false,RING_STRIDE*4,12);}
   gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,RING_STRIDE*4,20);
   gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,1,gl.FLOAT,false,RING_STRIDE*4,24);
   gl.enableVertexAttribArray(4);gl.vertexAttribPointer(4,3,gl.FLOAT,false,RING_STRIDE*4,28);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return {vao,vbo,ibo,count:indices.length,data,indices,tree,batches};
+  return {vao,vbo,ibo,count:indices.length,data,indices,tree,batches,transition};
  }
  function releaseSite(){
   cancel();dispose(rings);rings=[];frame=null;seed=undefined;
@@ -105,35 +117,41 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
  function prepare(target,s){
   cancel();
   if(frame===target&&seed===s)return;
-  dispose(rings);frame=target;seed=s;rings=[];
-  const source=terrainSource(target,s,levels,quality());
+  dispose(rings);elapsed=1;frame=target;seed=s;rings=[];
+  const source=terrainSource(target,s,levels,quality(),projection(target));
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
  function queue(target,s,onReady,{budgeted=false,waitForProps=false}={}){
   if(staging)return false;
-  const tier=quality();
+  const tier=quality(),view=projection(target);
+  const field=frame&&seed===s?replacementField(frame,target,s,heightAt):null;
+  const requested=performance.now();
+  let uploadMs=0;
   const job=staging={id:++sequence,rings:[],waiting:false,timeout:null};
   let source,preparedProps=null,queuedRings=null;
   const schedule=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:60}):setTimeout(fn,0);
   const next=deadline=>{
    if(staging!==job)return;
-   const first=job.rings.length,start=budgeted?performance.now():0;
+   const first=job.rings.length,start=performance.now();
    // One ring always makes progress. Walking fills the rest of this batch
    // only if the browser still has idle time and the slice stayed short.
-   do { job.rings.push(upload(source,job.rings.length)); }
+   do { job.rings.push(upload(source,job.rings.length,field)); }
    while(job.rings.length<levels&&job.rings.length-first<3&&
     (!budgeted||(performance.now()-start<4&&(deadline?.timeRemaining()??0)>3)));
+   uploadMs+=performance.now()-start;
    if(job.rings.length<levels){schedule(next);return;}
    staging=null;
    // The caller can compute clearance against the staging mesh and atomically
    // switch without discarding the old mesh until the exact camera pose is known.
    let committed=false;
-   onReady((x,y)=>meshHeight(job.rings,x,y),()=>{
-    if(committed)return;committed=true;dispose(rings);rings=job.rings;frame=target;seed=s;
+   onReady((x,y)=>meshHeight(job.rings,x,y)+(field?meshHeight(job.rings,x,y,3):0),()=>{
+    if(committed)return;committed=true;dispose(rings);rings=job.rings;
+    elapsed=field?0:1;
+    lastBuild={readyMs:performance.now()-requested,uploadMs,tier};frame=target;seed=s;
    },preparedProps);
    if(!committed)dispose(job.rings);
   };
-  const local=()=>{source=terrainSource(target,s,levels,tier);schedule(next);};
+  const local=()=>{source=terrainSource(target,s,levels,tier,view);schedule(next);};
   if((!budgeted&&tier==='low')||workerFailed||typeof Worker!=='function'){local();return true;}
   const fallback=()=>{
    if(staging!==job)return;
@@ -165,7 +183,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
     if(waitForProps)queuedRings=data.rings;else accept(data.rings);
    };
    job.timeout=setTimeout(fallback,tier==='low'?5000:12000);
-   busy=true;instance.postMessage({id:job.id,target,seed:s,levels,quality:tier});
+   busy=true;instance.postMessage({id:job.id,target,seed:s,levels,quality:tier,view});
   }catch{fallback();}
   return true;
  }
@@ -174,6 +192,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
+  gl.uniform1f(u.previousWeight,previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));
   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
@@ -234,5 +253,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low'){
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {prepare,queue,cancel,releaseSite,draw,heightAt:(x,y)=>meshHeight(rings,x,y),waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};
+ return {prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
+  stats:()=>({lastBuild,pending:!!staging,workerBusy:busy,previousWeight:previousWeight(),
+   bytes:rings.reduce((n,r)=>n+r.data.byteLength+r.indices.byteLength+(r.tree?.byteLength??0),0)}),
+  waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};
 }

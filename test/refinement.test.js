@@ -37,3 +37,26 @@ test('conservative batch test culls fully hidden terrain only',()=>{
  assert.ok(visibleBatch(bounds,[0,0,0],[[1,0,0]]));
  assert.equal(visibleBatch(bounds,[5,0,0],[[1,0,0]]),false);
 });
+
+import {stageTransition,replacementField} from '../src/terrain-transition.js';
+import {localDirection} from '../src/landing.js';
+
+test('a root or collision sample follows the same interpolated displaced triangles',()=>{
+ const seed=seedFromText('Voyager'),before=landingFrame(fromGeo(.21,1.52));
+ const after=landingFrame(localDirection(before,36,0));
+ const make=frame=>Array.from({length:7},(_,i)=>terrainSource(frame,seed,21,'high')(i));
+ const prior=make(before),rings=make(after);
+ const field=replacementField(before,after,seed,(x,y)=>meshHeight(prior,x,y));
+ assert.equal(Math.abs(field(0,0,0,-1)),0);
+ assert.equal(Math.abs(field(241,0,0,12)),0);
+ for(const r of rings.slice(0,6))stageTransition(r,field);
+ const displaced=structuredClone(rings);
+ for(const r of displaced.slice(0,6))for(let i=0;i<r.data.length;i+=10)r.data[i+2]+=.63*r.data[i+3];
+ let changed=false;
+ for(let x=-220;x<220;x+=2.34){
+  const h=meshHeight(rings,x,-4),delta=meshHeight(rings,x,-4,3);
+  changed||=Math.abs(delta)>.001;
+  assert.ok(Math.abs(meshHeight(displaced,x,-4)-h-.63*delta)<.0001);
+ }
+ assert.ok(changed);
+});

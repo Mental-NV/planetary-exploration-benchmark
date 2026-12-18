@@ -2,7 +2,7 @@
 precision highp float;
 precision highp int;
 in vec3 localPos,cameraRelative,smoothNormal;
-in vec2 coords;
+
 in float reliefM,waterline;
 out vec4 outColor;
 uniform vec3 sunLocal;
@@ -34,15 +34,6 @@ float foliageShadow(vec3 p){
 #include <planet-noise>
 #include <planet-material>
 #include <atmosphere>
-float hash(ivec2 p){
- uint h=uint(p.x)*0x8da6b343u^uint(p.y)*0xd8163841u^seed;
- h=(h^(h>>16u))*0x7feb352du;h=(h^(h>>15u))*0x846ca68bu;
- return float((h^(h>>16u))>>8u)/16777216.;
-}
-float noise(vec2 p){
- ivec2 i=ivec2(floor(p));vec2 t=fract(p);t=t*t*(3.-2.*t);
- return mix(mix(hash(i),hash(i+ivec2(1,0)),t.x),mix(hash(i+ivec2(0,1)),hash(i+ivec2(1,1)),t.x),t.y);
-}
 // The integer block survives a landing-frame rebase. Only bounded floats
 // are used for interpolation, keeping sub-meter detail away from planet-scale
 // rounding. All layer cell sizes divide the 8192 m block exactly.
@@ -128,7 +119,7 @@ void main(){
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+noise(coords/4.5));
+ float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+terrainBand(detailOffset+relativeWorld,pixel,4.,946u));
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);

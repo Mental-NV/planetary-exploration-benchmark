@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText, dot,RADIUS} from '../src/world.js';
 import {landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,SITE_LIMIT,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
+import {makeNavigation,move,cameraLook,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
  const nav=makeNavigation();
  assert.equal(move(nav,new Set(['w','d']),1,2),2);
  assert.ok(Math.abs(Math.hypot(nav.x,nav.y)-4.7*(1-Math.exp(-12)))<1e-8);
- nav.x=SITE_LIMIT;nav.y=SITE_LIMIT;nav.yaw=0;
+ nav.x=12000;nav.y=12000;nav.yaw=0;
  move(nav,new Set(['w','d']),1,2);
- assert.equal(nav.x,SITE_LIMIT);assert.equal(nav.y,SITE_LIMIT);
+ assert.ok(nav.x>12000&&nav.y>12000,'keep moving during delayed replacement');
 });
 test('free flight rises, descends without crossing ground, and returns to walking',()=>{
  const nav=makeNavigation();

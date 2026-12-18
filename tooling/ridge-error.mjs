@@ -18,7 +18,7 @@ const p95=a=>a.sort((a,b)=>a-b)[Math.ceil(.95*a.length)-1];
 const focal=1080/1.17;
 for(const [name,direction] of sites){
   const seed=seedFromText(name),site={direction,h:relief(direction,seed)};
-  const frame=landingFrame(site.direction),build=terrainSource(frame,seed,21,quality);
+  const frame=landingFrame(site.direction),build=terrainSource(frame,seed,21,quality,{forward:[0,-1,0],eye:240,focal,diagonal:Math.hypot(1,960/focal,540/focal)});
   const rings=Array.from({length:21},(_,l)=>build(l));
   const errors=[],sky=[];
   for(let x=-4000;x<=4000;x+=50) for(let y=-8000;y<=-1000;y+=50){

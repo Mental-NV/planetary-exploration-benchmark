@@ -6,7 +6,7 @@ import {RADIUS} from './world.js';
 import {makeRingSource,relief} from './landing.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
-export function adaptiveRing(frame,seed,level,quality='high'){
+export function adaptiveRing(frame,seed,level,quality='high',view=null){
  const basin=basinForSeed(seed),s=2**level,outer=8*s,inner=outer/2;
  const datum=relief(frame.d,seed,basin);
  const index=new Map(),values=[],faces=[],nodes=[],leaves=[],batches=[];
@@ -48,7 +48,17 @@ export function adaptiveRing(frame,seed,level,quality='high'){
    const delta=Math.max(Math.abs(z-(height(a)+height(c))*.5),
                         Math.abs(z-(height(b)+height(e))*.5));
    const shore=[a,b,c,e].some(i=>Math.abs(values[10*i+6])<w*.15);
-   const tolerance=range*.0013*factor*Math.max(1,range/14000);
+   let tolerance=range*.0013*factor*Math.max(1,range/14000);
+   if(view){
+    // For a vertical perturbation dz the projected displacement scales
+    // as focal * horizontal range / depth². Retain the omnidirectional
+    // floor for sudden reversals and limit additional subdivision.
+    const depth=cx*view.forward[0]+cy*view.forward[1]+(z-view.eye)*view.forward[2];
+    if(depth>0&&depth*view.diagonal+w>=Math.hypot(cx,cy,z-view.eye)){
+     const metresPerPixel=depth*depth/(view.focal*range);
+     tolerance=Math.max(.62*tolerance,Math.min(tolerance,1.6*factor*metresPerPixel));
+    }
+   }
    refine=w>s/2||delta>tolerance||(shore&&w>Math.max(4,range*.008*factor));
   }
   if(refine){
@@ -150,7 +160,7 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
 
 // Reuse the exact near-field stitches on all presets. Low keeps its small
 // fixed meshes for integrated GPUs. Higher tiers spend more on relief.
-export function terrainSource(frame,seed,levels,quality='low'){
+export function terrainSource(frame,seed,levels,quality='low',view=null){
  const base=makeRingSource(frame,seed,levels);
- return l=>l>=3&&quality!=='low'?adaptiveRing(frame,seed,l,quality):base(l);
+ return l=>l>=3&&quality!=='low'?adaptiveRing(frame,seed,l,quality,view):base(l);
 }

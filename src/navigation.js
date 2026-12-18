@@ -1,5 +1,4 @@
 import {fromGeo,clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
-export const SITE_LIMIT=12000;
 export const EYE_HEIGHT=2;
 export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
 export const REBASE_MIN_ALTITUDE=30;
@@ -34,8 +33,8 @@ export function move(nav,controls,dt,alt,wide=false){
  const y=(Math.cos(nav.yaw)*forward-Math.sin(nav.yaw)*right)*speed/norm;
  const blend=1-Math.exp(-dt*12);
  nav.vx+=(x-nav.vx)*blend;nav.vy+=(y-nav.vy)*blend;
- nav.x=wide?nav.vx*dt:clamp(nav.x+nav.vx*dt,-SITE_LIMIT,SITE_LIMIT);
- nav.y=wide?nav.vy*dt:clamp(nav.y+nav.vy*dt,-SITE_LIMIT,SITE_LIMIT);
+ nav.x=wide?nav.vx*dt:nav.x+nav.vx*dt;
+ nav.y=wide?nav.vy*dt:nav.y+nav.vy*dt;
  let vertical=(controls.has(' ')?1:0)-(controls.has('control')?1:0);
  // Takeover momentum decays on the same time scale as pilot thrust.
  nav.yaw+=nav.spin*blend/12;nav.spin*=1-blend;

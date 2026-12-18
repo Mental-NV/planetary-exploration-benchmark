@@ -57,8 +57,13 @@ try {
  };
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
  const u=Object.fromEntries(['viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','weather','cloudSteps','airSteps','exposure','waveScale','lakeCenter','lakeEast','lakeNorth','lakeParams','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
- const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value);
- const props=makePropsRenderer(gl,program);
+ const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,frame=>{
+  if(!lastView)return null;
+  const {forward,lens}=lastView;
+  return {forward:[frame.east,frame.north,frame.d].map(axis=>dot(forward,axis)),
+   eye:alt,focal:canvas.height/lens,diagonal:Math.hypot(1,lens*.5,lens*.5*canvas.width/canvas.height)};
+ });
+ const props=makePropsRenderer(gl,program,ground);
  const clouds=makeCloudCompositor(gl,program,expand);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
  const LAKE_SITE='Lake shore',RIVER_SITE='River valley';
@@ -106,20 +111,21 @@ try {
     ground.queue(site,siteSeed,(_height,commit,staged)=>{
      if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
      commit();
-     props.setSite(site,siteSeed,ground.heightAt,undefined,staged);
+     props.setSite(site,siteSeed,ground.finalHeight,undefined,staged);
      pendingLanding=null;
      if(markLaunch)performance.mark('aster:launch:site-ready');
     },{budgeted:true,waitForProps:true});
    };
    return;
   }
-  ground.prepare(landing,seed);props.setSite(landing,seed,ground.heightAt);
+  ground.prepare(landing,seed);props.setSite(landing,seed,ground.finalHeight);
  };
  const render=()=>{
   if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
   if(!paused){seconds+=dt;if(!preserveFirstEye)heightBias=settleTerrainBias(heightBias,dt);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
+  if(!preserveFirstEye&&(!paused||navFrame||keys.size))ground.advance(dt);
   preserveFirstEye=false;
   if(restore&&!paused){
    restore.elapsed+=dt;
@@ -174,7 +180,7 @@ try {
    }
   }
   const lens=lerp(.78,.44,ease(1.6,8.8,1+alt/RADIUS))*Number(tuning.fov.value);
-  if(qa)lastView={eye:worldCamera,forward:f,right:r,up,lens};
+  lastView={eye:worldCamera,forward:f,right:r,up,lens};
   if(streamTrace&&isLocal()&&!globe){
    if(streamTrace.frames.length<streamTrace.frameLimit)
     streamTrace.frames.push({now,dt,site:[lat,lon],alt,bias:heightBias,clearance:clearance(),eye:worldCamera,
@@ -593,7 +599,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;
@@ -634,7 +640,7 @@ try {
   const radius=walking?32:streamRadius(alt);
   const canSwap=()=>isLocal()&&!globe&&nav.grounded===walking&&
    (walking||alt>EYE_HEIGHT)&&Math.hypot(nav.x,nav.y)>=(walking?radius:streamRadius(alt));
-  if(!canSwap())return;
+  if(!canSwap()||ground.previousWeight()>0)return;
   if(rejectedStream&&rejectedStream.site===landing&&rejectedStream.walking===walking&&
     Math.hypot(nav.x-rejectedStream.x,nav.y-rejectedStream.y)<(walking?12:24)&&
     (walking||clearance()<rejectedStream.retryClearance))return;
@@ -671,7 +677,7 @@ try {
    // The staged origin must still cover all visible geometry at commit.
    // If it is late or the eye moved too far, place props synchronously.
    const useStaged=preparedProps&&Math.hypot(x,y)<=STAGED_PROPS_MAX_OFFSET;
-   props.setSite(landing,seed,ground.heightAt,useStaged?[0,0]:[x,y],useStaged?preparedProps:null);
+   props.setSite(landing,seed,ground.finalHeight,useStaged?[0,0]:[x,y],useStaged?preparedProps:null);
    const propsDone=streamTrace?performance.now():0;
    if(swapMark)performance.mark(swapMark+(useStaged?':staged':':fallback'));
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
@@ -680,7 +686,7 @@ try {
    if(qa)lastSwap={correction,moving,oldX,walking,projected,stagedProps:!!useStaged,stagePropsAvailable:!!preparedProps,stageAnchorMeters:Math.hypot(x,y),firstProps:props.counts().instances,priorView,nextView:lastView};
    if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
    if(swapMark)performance.mark(swapMark+':draw-submitted');
-  },{budgeted:walking});
+  },{budgeted:true,waitForProps:walking});
  }
  function scheduleMotion(){
   if(!navFrame){lastNav=performance.now();navFrame=requestAnimationFrame(navTick);}
@@ -688,7 +694,7 @@ try {
  horizon.addEventListener('change',()=>{nav.level=horizon.checked;if(isLocal())scheduleMotion();});
  function navTick(now){
   navFrame=0;
-  if(contextLost||gl.isContextLost()||!isLocal()||paused||(!keys.size&&!needsMotion(nav)))return;
+  if(contextLost||gl.isContextLost()||!isLocal()||(!keys.size&&!needsMotion(nav)))return;
   const dt=clamp((now-lastNav)/1000,0,.05);
   lastNav=now;
   nav.level=horizon.checked;

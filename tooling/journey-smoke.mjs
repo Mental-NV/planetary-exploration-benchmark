@@ -63,6 +63,21 @@ try{
  assert.ok(marker&&Math.hypot(marker.x+marker.width/2-571,marker.y+marker.height/2-282)<1);
  await page.keyboard.press('h');
  assert.equal(await page.locator('#status').isVisible(),false);
+ await page.keyboard.press('r');
+ await page.evaluate(()=>{
+  document.querySelector('#weather').value='0';
+  planetProbe.walkTo(31,0);
+  planetProbe.streamTrace(true);
+ });
+ await page.keyboard.down('a');
+ await page.waitForFunction(()=>planetProbe.lastSwap()?.walking);
+ await page.keyboard.up('a');
+ report.swap=await page.evaluate(()=>({stats:planetProbe.stats(),swap:planetProbe.lastSwap(),trace:planetProbe.streamTrace('stop')}));
+ await page.waitForFunction(()=>planetProbe.stats().terrain.previousWeight===0);
+ assert.ok(Math.abs(await page.evaluate(()=>planetProbe.eyeClearance())-2)<.001);
+ assert.ok(report.swap.trace.frames.every(f=>Math.abs(f.clearance-2)<.001));
+ assert.equal(await page.evaluate(()=>document.querySelector('#sky').getContext('webgl2').getError()),0);
+ console.log(report.swap.stats.terrain);
  assert.deepEqual(errors,[]);
 }finally{
  await writeFile(dir+'/report.json',JSON.stringify(report,null,2));
