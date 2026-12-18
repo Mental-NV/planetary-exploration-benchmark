@@ -14,10 +14,10 @@ try {
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('p');
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
  await page.locator('#destination').selectOption('River valley');
  assert.match(await page.locator('#status').textContent(),/River valley landing site/);
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
  await page.keyboard.press('h');
  await page.evaluate(()=>{const el=document.querySelector('#weather');el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
  const capture=async (a,regional,file)=>{
@@ -44,7 +44,7 @@ try {
  if(process.env.PLANET_REAL_RIVER==='1'){
   await page.keyboard.press('r');
   await page.keyboard.press('h');
-  await page.locator('summary').click();
+  await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
   await page.locator('#quality').selectOption('low');
   await page.locator('#destination').selectOption('River valley');
   await page.getByRole('button',{name:'Descend to selected site'}).click();

@@ -20,12 +20,12 @@ try {
  assert.deepEqual(b,a);
  const image2=await page.screenshot({path:dir+'/ocean-b.png'});
  assert.notDeepEqual(image1,image2);
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
  await page.locator('#solar').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
  const night=await page.screenshot({path:dir+'/ocean-night.png'});
  assert.notDeepEqual(image2,night);
  await page.locator('#solar').evaluate(el=>{el.value='12';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.locator('summary').click();
+ await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
  const restored=await page.screenshot();
  assert.deepEqual(image2,restored);
  assert.deepEqual(errors,[]);

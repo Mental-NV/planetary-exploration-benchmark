@@ -1,3 +1,4 @@
+import {WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
 import {makeRingSource,ringIndex,RING_STRIDE} from './landing.js';
@@ -59,7 +60,9 @@ void main(){
 `;
 export function makeGroundRenderer(gl,makeProgram,frag){
  const program=makeProgram(vert,frag);
- const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','exposure','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ gl.useProgram(program);
+ gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
  let worker=null,workerFailed=false,sequence=0,busy=false;
@@ -176,6 +179,7 @@ export function makeGroundRenderer(gl,makeProgram,frag){
   }
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(u.exposure,exposure);gl.uniform1f(u.waveScale,waveScale);
+  gl.uniform3fv(u.wavePhase,waterWavePhases(worldCamera,seconds));
   gl.uniform1f(u.weather,weather);gl.uniform1i(u.cloudSteps,cloudSteps);
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);

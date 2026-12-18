@@ -14,7 +14,8 @@ uniform bool depthOnly;
 uniform int cloudSteps;
 uniform float weather;
 uniform vec3 sun, worldCamera;
-uniform mat3 tangentToWorld, shadowBasis;
+uniform mat3 tangentToWorld, shadowBasis, waveVectors;
+uniform vec3 wavePhase;
 uniform sampler2D shadowDepth;
 uniform vec3 shadowOrigin;
 uniform float shadowSpan;
@@ -72,7 +73,7 @@ void main(){
  // each band before it becomes subpixel. Texture settings never move mesh.
  float pixel=max(length(dFdx(relativeWorld)),length(dFdy(relativeWorld)));
  float reliefPixel=max(abs(dFdx(reliefM)),abs(dFdy(reliefM)));
- float wavePixel=max(length(dFdx(coords)),length(dFdy(coords)));
+
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
  vec3 base=landAlbedo(wNormal,reliefM);
@@ -114,19 +115,20 @@ void main(){
  vec3 sea=waterAlbedo(waterline);
  float freshwater=step(250.,reliefM);
  sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
- vec2 k0=vec2(.41,.27),k1=vec2(-.65,1.31),k2=vec2(2.77,.84);
- float phase0=dot(coords,k0)+seconds*2.35;
- float phase1=dot(coords,k1)-seconds*3.8;
- float phase2=dot(coords,k2)+seconds*5.25;
- vec2 slope=.24*k0*cos(phase0)*(1.-smoothstep(.6,4.,wavePixel))
-           +.06*k1*cos(phase1)*(1.-smoothstep(.18,1.,wavePixel))
-           +.016*k2*cos(phase2)*(1.-smoothstep(.07,.55,wavePixel));
- vec3 waterN=normalize(n-vec3(slope*waveScale*mix(1.,.55,freshwater),0.));
+ // The camera-relative term is interpolated at mesh precision; the
+ // planet-scale origin phase was reduced on the CPU before upload.
+ vec3 phase=wavePhase+relativeWorld*waveVectors;
+ vec3 waveSpan=max(abs(dFdx(phase)),abs(dFdy(phase)));
+ vec3 wavePixel=waveSpan/vec3(length(waveVectors[0]),length(waveVectors[1]),length(waveVectors[2]));
+ vec3 gain=1.-smoothstep(vec3(.6,.18,.07),vec3(4.,1.,.55),wavePixel);
+ vec3 worldSlope=waveVectors*(vec3(.24,.06,.016)*cos(phase)*gain);
+ vec3 localSlope=worldSlope*tangentToWorld;
+ vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale*mix(1.,.55,freshwater),0.));
  vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  float spec=pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase0)*.39*waveScale+noise(coords/4.5));
+ float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+noise(coords/4.5));
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
  vec3 c=mix(ground*lit,sea,ocean);
