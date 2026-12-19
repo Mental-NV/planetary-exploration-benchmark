@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,scale,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3';
+export const WORLD_VERSION='aster-3.1';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const MOUTH=-72000,JUNCTION=-42000;
@@ -106,7 +106,8 @@ function riverProfile(d,b){
   shape=Math.min(shape,Math.hypot((x-forkCenter(b,y))/b.fork,tip)-1);
  }
  if(shape>=2.5)return null;
- return {shape,surface:riverSurface(b,y),ocean:smooth((-y-76000)/8000)};
+ return {shape,surface:riverSurface(b,y),ocean:smooth((-y-76000)/8000),
+  bankRaise:smooth((y-MOUTH)/600)};
 }
 export function basinBed(d,primary,base){
  const b=basinAt(d,primary);
@@ -120,7 +121,10 @@ export function basinBed(d,primary,base){
  const r=riverProfile(d,b);
  if(!r||shape<.9)return result;
  const channel=r.surface+r.shape*24;
- const bed=lerp(channel,result,smooth((r.shape-.2)/2.3));
+ // A river may cut into the coast, but must not build dry levees
+ // on the ocean floor as its water level meets sea level.
+ const profile=Math.min(channel,result)+Math.max(0,channel-result)*r.bankRaise;
+ const bed=lerp(profile,result,smooth((r.shape-.2)/2.3));
  return lerp(result,bed,smooth((shape-.9)/.1)*(1-r.ocean));
 }
 export function waterlineFor(d,primary,h){

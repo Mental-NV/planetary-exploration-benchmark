@@ -4,14 +4,14 @@
 
 V2 implementation · starting revision `334b0a8` · 19 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3`. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.1` (estuary bank correction). The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), pause and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and coordinate replay. Chrome confirmed a zoomed, off-center pick after resize. Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More end-to-end browser visits are needed. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
-| W2 · Geography | Partial | [Two catchments on each reference seed](../test/inland-water.test.js), downhill tributaries, lake, outlet and confluence. Four Aster probes meet the 5 cm replacement tolerance. Additional cross-sections, full river journeys and independent visual review are outstanding. |
+| W2 · Geography | Partial | [Two catchments on each reference seed](../test/inland-water.test.js), downhill tributaries, lake, outlet and confluence. Four Aster probes meet the 5 cm replacement tolerance. Aster 3.1 removes artificial offshore banks from the local mesh. Orbital-to-local shoreline agreement, full river journeys and independent visual review are outstanding. |
 | V1 · Sky and light | Partial | HDR composition, fallback, exposure controls, glow and terrain shadows run in Chrome. Self-shadowing is local. Atmospheric absorption, shadow bias, twilight and night need further review. |
 | V2 · Clouds and water | Partial | Depth-aware cloud filtering, cloud shadows and reflections, planet-fixed foam and ripples. Waves remain normal perturbations. Flowing channels and displaced silhouettes are missing. Some repeated wave fronts remain visible. |
 | V3 · Foreground | Partial | Wind phase follows persistent cells. Roots follow near-field interpolation and climate includes drainage and ridge exposure. Canopy shapes repeat and bare foreground remains conspicuous. |
@@ -19,7 +19,11 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The High Clear flight and walk runs returned tracked handles and allocated bytes to initial values. The 30-minute soak and full fault matrix are outstanding. |
 
-## Verification runs
+## Estuary follow-up
+
+The prior bank blend could lift seabed above sea level beyond the river mouth in both catchments of all four reference seeds. The correction keeps the river carve but removes bank uplift seaward of the mouth and eases it in over the first 600 m upstream. The new regression reproduces the uplift on `88b7574` and passes for all eight catchments after the correction; the full suite passes 86 tests. The matched High 1080p Mac comparison at Aster Reed shows the offshore strips removed from the **local terrain view**. The orbital approximation is unchanged. This is not a pass for fixed-pose shoreline agreement or same-landmark recognition.
+
+## Verification runs (aster-3 baseline)
 
 The development machine was an Apple M5 Mac on Darwin 27 arm64 with Node 26.14.0 and headless Chrome 159.0.8154.108 through ANGLE Metal. The final logic suite passed 85 tests. Implementation and verification took about 25 minutes of elapsed development time. Raw captures and logs stay in the ignored `evidence/` directory. The starting and latest views are in `baseline/` and `journey-final/` within that directory. This was a developer self-review. The runs used the four published seeds or Aster alone, without blind seeds or an independent reviewer.
 
