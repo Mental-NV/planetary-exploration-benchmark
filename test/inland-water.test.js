@@ -122,3 +122,24 @@ test('lake, confluence, fork and outlet agree within 5 cm after High terrain rep
   for(const h of heights)assert.ok(Math.abs(h-level)<.05);
  }
 });
+
+test('estuary outlets do not raise the ocean floor seaward of the mouth',()=>{
+ for(const name of ['Aster','Voyager','Night','123']){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   let seawardSamples=0;
+   for(let y=b.mouth;y>=-84000;y-=100){
+    for(const across of [-2,-1.6,-1.3,-1.1,1.1,1.3,1.6,2]){
+     const d=watershedDirection(b,riverCenter(b,y)+across*riverHalfWidth(b,y),y);
+     const uncut=relief(d,seed,null);
+     if(uncut>=-2)continue;
+     seawardSamples++;
+     const bed=relief(d,seed,primary);
+     assert.ok(bed<=uncut+.0001,JSON.stringify({name,catchment:b.id,y,across,uncut,bed}));
+     assert.ok(waterlineFor(d,primary,bed)<0,JSON.stringify({name,catchment:b.id,y,across,bed}));
+    }
+   }
+   assert.ok(seawardSamples>400,JSON.stringify({name,catchment:b.id,seawardSamples}));
+  }
+ }
+});

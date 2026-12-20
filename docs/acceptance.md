@@ -4,14 +4,14 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-This scorecard evaluates `88b7574` (`aster-3`) against the revised landscape criteria. The [earlier runs](#verification-runs) retain their original scope. The [estuary follow-up](#estuary-follow-up) covers a separate revision. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.1` (`1198f28`). This scorecard applies the revised landscape criteria to the [earlier runs](#verification-runs) on `aster-3` and the [estuary follow-up](#estuary-follow-up). The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), pause and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and coordinate replay. Chrome confirmed a zoomed, off-center pick after resize. Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More end-to-end browser visits are needed. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
-| W2 · Geography | Fail | The generator raises the [lower riverbeds](#river-profiles) above the surrounding ocean. |
+| W2 · Geography | Fail | The [estuary fix](#estuary-follow-up) removes artificial offshore banks from the local mesh. [Raised riverbeds](#river-profiles) persist upstream. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
@@ -56,7 +56,9 @@ The scan covered 321 stations per catchment at 100 m intervals. We flagged stati
 
 ### Estuary follow-up
 
-The [scorecard at `1198f28`](https://github.com/Mental-NV/planetary-exploration-benchmark/blob/1198f28/docs/acceptance.md#estuary-follow-up) reports that `aster-3.1` removes artificial offshore banks in all eight regression cases and in a local High view of Aster Reed. Its [bank correction](https://github.com/Mental-NV/planetary-exploration-benchmark/blob/1198f28/src/inland-water.js#L109-L128) restores full bank uplift 600 m upstream. The flagged intervals above lie farther upstream. That revision leaves the orbital approximation unchanged. Repeat the profiles and the two-way 2 px shoreline test on the next candidate.
+The prior bank blend could lift seabed above sea level beyond the river mouth in both catchments of all four reference seeds. The [correction](../src/inland-water.js) keeps the river carve but removes bank uplift seaward of the mouth and eases it in over the first 600 m upstream. The [regression](../test/inland-water.test.js) reproduces the uplift on `88b7574` and passes for all eight catchments on `aster-3.1`. The full suite passes 86 tests.
+
+The matched High 1080p Mac comparison at Aster Reed shows the offshore strips removed from the **local terrain view**. The orbital approximation is unchanged. Repeating the profile probe on `aster-3.1` reproduced all eight rows from `88b7574`, including the raised stretches farther upstream. The two-way 2 px shoreline test and same-landmark recognition still need verification.
 
 ### Landscape route coverage
 
