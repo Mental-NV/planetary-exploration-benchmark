@@ -25,7 +25,78 @@ Use this section with the [v2 specification](benchmark.md) and [scorecard](accep
 
 **W1.** Reuse the four site directions from the [baseline calculation](#terrain-and-picking-probe). At each site, aim the camera horizontally at 240 m clearance and measure the active triangles against the dense procedural reference. Use the specified 1–12 km depth interval, 61 columns, 5 m spacing and nearest-rank p95 separately per seed. Repeat at 2.5 m to check convergence near the limit. Keep the reference generator fixed and report maxima. For a new renderer, replace the mesh query with the candidate's visible triangles including morphs. Never query the reference on both sides. For shoreline and ridge motion, freeze the eye, projection, time and wind, render both representations and compare corresponding edge masks in both directions by nearest edge distance. Exclude foam and plants from masks. Inspect the normal composite separately.
 
-**W2.** Trace each selected channel downstream to an outlet or closed basin. Check connectivity, monotone water levels, confluence IDs, lake level and spill elevation. Generate neighboring tiles in opposite orders and after eviction. Compare shared samples, then measure cross-sections at the mouth, junction, lake and tile edges with the camera on both sides.
+For the W1 transition check, use the static mean-water boundary with wave displacement disabled. Report the maximum edge shift in each direction separately from the p95 ridge error. Inspect the animated version for visible seams and phase resets under V2c.
+
+### Watershed cross-sections
+
+**W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.
+
+**W2b · Geographic plausibility.** Plot longitudinal bed and mean-water profiles from the headwaters through the actual coastline. Compare them with the surrounding relief. Inspect the lake rim for unintended lower exits and compare snow and planting on opposite sides of a ridge. Record width, gradient and the location of each change in channel shape.
+
+- Cut transverse profiles through the lake, spillway, confluence, last bend, named landing, mouth and offshore continuation. Include both banks and enough terrain to reach the valley sides or open sea. Save bed height, water level, wet/dry state and the original terrain before river shaping where available.
+- For Reed and Vale, use the basin axes in metres. From 20 km upstream to 12 km seaward of the nominal mouth, step 100 m along the basin axis. At each station sample every 25 m across ±4.5 km from the channel center. Include the exact bank edges and extend the section where necessary. Keep the 6.5 km upstream landing section as a separate regression check.
+- Flag an elevated channel with sea on both flanks. Trace adjacent sections and inspect an oblique view to distinguish a real headland or delta from a narrow artificial embankment. Reject sustained river fill over open sea or banks extending offshore beyond the outlet. A single flank sample cannot establish the shape of a valley.
+
+<details>
+<summary>Reproduce the river profile table with Node from the repository root</summary>
+
+This probe samples the center and endpoints of every section. It prints the landing values and longest flagged interval in the [scorecard](acceptance.md#river-profiles). Passing `null` to `relief` disables the basin carve in `aster-3`. Use the full transverse profiles and rendered views for the geographic review.
+
+```sh
+node --input-type=module <<'NODE'
+import {seedFromText} from './src/world.js';
+import {relief} from './src/landing.js';
+import {basinForSeed, riverCenter, watershedDirection, localWaterLevel,
+        waterlineFor} from './src/inland-water.js';
+
+for (const name of ['Aster', 'Voyager', 'Night', '123']) {
+  const seed = seedFromText(name), primary = basinForSeed(seed);
+  for (const b of [primary, primary.secondary]) {
+    const sea = d => {
+      const bed = relief(d, seed);
+      return bed < 0 && localWaterLevel(d, primary) === 0 &&
+             waterlineFor(d, primary, bed) < 0;
+    };
+    let landing, run = 0, longest = 0, interval = 'none';
+    for (let s = -12000; s <= 20000; s += 100) {
+      const y = b.mouth + s, x = riverCenter(b, y);
+      const d = watershedDirection(b, x, y);
+      const left = sea(watershedDirection(b, x - 4500, y));
+      const right = sea(watershedDirection(b, x + 4500, y));
+      const base = relief(d, seed, null), bed = relief(d, seed);
+      const water = localWaterLevel(d, primary);
+      if (s === 6500) {
+        landing = [base.toFixed(1), bed.toFixed(1), water.toFixed(1), left, right];
+      }
+      const wet = water > bed && waterlineFor(d, primary, bed) < 0;
+      run = left && right && base < 0 && bed > 0 && wet ? run + 1 : 0;
+      if (run > longest) {
+        longest = run;
+        interval = [(s - 100 * (run - 1)) / 1000, s / 1000].join('–');
+      }
+    }
+    console.log(name, b.id, ...landing, interval);
+  }
+}
+NODE
+```
+
+</details>
+
+**W2c · Water continuity.** Generate neighboring tiles in opposite orders and after eviction. At the mouth, junction, lake and tile edges, compare each fixed probe on both rendered meshes against the 5 cm replacement limit. Check both sides of each shore against the wet/dry mask, telemetry, plant roots and picks. Repeat with waves enabled and verify that the same pick and 2 m hover use the mean level. Keep the W1 fixed-pose image check separate.
+
+### Landscape routes
+
+Cover all four routes across the reference set. Freeze a seed, coordinates, approach, named landmarks, light and input trace for each route before comparing renderers. Apply the same site-selection rules to the two blind seeds and record which routes are available. Log missing features and destinations. A different climate on a blind seed is valid. Changing a seed or splicing unrelated sites to complete a route invalidates that comparison.
+
+| Route | Continuous path | What to recognize on return |
+|---|---|---|
+| Cold coastal watershed | Follow the snowy headwaters through the lake outlet, pine slopes, mixed valley and confluence to a pebble beach. Walk upstream from the bank. | The spillway, forest opening, last bend and breaker line over the shoal |
+| Tropical coast | Round a headland, skim a shallow bay and walk from the wet margin through palms into broadleaf shade. | The shoal, canopy gap, wet sand and vegetation boundary |
+| Alpine lake and glacier | Cross a cirque rim and snowline, follow exposed ice through a U-shaped valley and round the lake from its sheltered cove to the exposed shore. | The rock face, snow patches, ice margin and spillway or closed rim |
+| Dry canyon and dunes | Fly from a plateau down a canyon, cross a scree apron and walk over a dune into the basin. | The cliff strata, rockfall, dune crest and sparse scrub |
+
+For each route capture low orbit, 1 km, 100 m and 2 m above the local surface. Save matched stills and uncut motion in both directions across terrain replacements and detail transitions. Repeat the same approach on a lower preset and compare landmark positions, forest boundaries and persistent tree IDs. Keep the original landmark journey and its distance checks.
 
 ### Visual comparison
 
@@ -33,15 +104,22 @@ Repeat the [14 named views](../tooling/scenic-gallery.mjs) with the HUD hidden. 
 
 | Criterion | Required evidence |
 |---|---|
-| V1 | Deep space, orbit, atmosphere, sunrise, sunset and night. Identify the terminator, shadow direction, retained highlights and a navigable dark foreground. Check for a brightness jump as cloud coverage crosses zero and as the sun drops below the horizon. |
-| V2 | Above, inside and below a cloud, coastline and ocean surface. Compare frozen shadow and reflection controls with moving wind, fast rotation and a terrain swap. Check that sampling bands, trailing clouds, sliding foam and repeating wave stripes are absent. |
-| V3 | Mountain, forest, desert, ground level and the other land biomes. Hide the labels and record the recognizable characteristics of each. Check silhouettes, self-shadowing, contact, surface roughness and continuity during a walk. |
+| V1a · Sky and exposure | Capture deep space, orbit, atmosphere, sunrise, sunset and night. Identify the terminator, shadow direction, retained highlights and a navigable dark foreground. Check for a brightness jump as cloud coverage crosses zero and as the sun drops below the horizon. |
+| V1b · Landscape lighting | Lock exposure. Walk from sunlit gravel into canopy shade. Inspect ground contact at roots and stones, detail in shadow and backlit foliage. Compare the same near and far ridges in Clear and overcast light. |
+| V2a · Clouds and shadows | Fly above, inside and below each cloud regime with Clear as control. Freeze time and rotate, then advance wind over land and water. Check shadow attachment, reflection motion, bands, peak halos and trails after turns. |
+| V2b · Water appearance | At fixed time view the same shoal, riverbed and lake margin from above and at grazing angles. Compare depth, sediment, glint, reflections and bank contact against the measured cross-section. |
+| V2c · Water motion | Randomize unlabeled ocean, river and lake clips. Record the viewer's identification and visible cues. Track foam past two fixed rocks and through a bend. Compare pools with rapids, sheltered with exposed lake water, and passing crests with breakers over a fixed shoal. Inspect the near silhouette against the sky. Cross a terrain swap, reverse and run the [ripple check](../tooling/water-rebase.mjs). Reject phase resets, sliding sources, stripes and tiled foam. |
+| V3a · Landforms | Record unlabeled biome identifications. Compare silhouettes and slope breaks under two sun angles. Follow strata, rockfall, snowline and vegetation limits from the ridge to the ground. |
+| V3b · Surfaces | Move sideways past wet and dry pebbles under fixed light. Compare highlights and fine relief. Repeat across litter, sand, scree, snow and ice on their respective routes. Check for texture repetition, shimmer or sliding through a terrain swap. |
+| V3c · Vegetation | Track the same forest edge, clearing and individual crowns on approach and retreat. Compare seeded positions, heights and crown shapes where resolved. Walk among trunks to inspect branches, roots, wind, deadfall and understory. Reject floating roots, repeated cones and simultaneous appearance of entire bands. |
 
 For every scene record **better**, **unchanged**, **worse** or **inconclusive**, with a frame or time range and the visible reason. A relative win alone does not satisfy a requirement. Mark a visual ID as passed only after its required cues and motion checks are present. Disclose regressions and unresolved reviewer disagreements.
 
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.
+
+Include the densest forest approach and the most demanding surf view from the frozen routes on the Apple M5. Time each separately under the same protocol. In separate diagnostic replays, report visible instances, shadow casters, water triangles, sprite overdraw where applicable, upload time and queue peaks against declared budgets. Compare each milestone with its predecessor. Still images, software Chromium runs and callback timings cannot establish native display pacing.
 
 Report click-to-first-moving-submission time, p50/p95/p99 and maximum frame interval, plus gaps over 33.3, 50 and 100 ms per phase and over the whole route. Count only distinct, completely presented canvas frames attributable to the moving scene. Report partial, repeated, dropped and unattributable events separately. If the trace cannot distinguish them, mark displayed FPS **Unverified**. Keep rAF cadence, GPU durations and compositor feedback in their own columns.
 

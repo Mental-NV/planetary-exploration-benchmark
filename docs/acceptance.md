@@ -2,26 +2,80 @@
 
 ## V2 scorecard
 
-V2 implementation · starting revision `334b0a8` · 19 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
+V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3`. The benchmark remains open.
+This scorecard evaluates `88b7574` (`aster-3`) against the revised landscape criteria. The [earlier runs](#verification-runs) retain their original scope. The [estuary follow-up](#estuary-follow-up) covers a separate revision. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), pause and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and coordinate replay. Chrome confirmed a zoomed, off-center pick after resize. Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More end-to-end browser visits are needed. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
-| W2 · Geography | Partial | [Two catchments on each reference seed](../test/inland-water.test.js), downhill tributaries, lake, outlet and confluence. Four Aster probes meet the 5 cm replacement tolerance. Additional cross-sections, full river journeys and independent visual review are outstanding. |
-| V1 · Sky and light | Partial | HDR composition, fallback, exposure controls, glow and terrain shadows run in Chrome. Self-shadowing is local. Atmospheric absorption, shadow bias, twilight and night need further review. |
-| V2 · Clouds and water | Partial | Depth-aware cloud filtering, cloud shadows and reflections, planet-fixed foam and ripples. Waves remain normal perturbations. Flowing channels and displaced silhouettes are missing. Some repeated wave fronts remain visible. |
-| V3 · Foreground | Partial | Wind phase follows persistent cells. Roots follow near-field interpolation and climate includes drainage and ridge exposure. Canopy shapes repeat and bare foreground remains conspicuous. |
+| W2 · Geography | Fail | The generator raises the [lower riverbeds](#river-profiles) above the surrounding ocean. |
+| V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
+| V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
+| V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. Missing shots can still reuse the coast. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The High Clear flight and walk runs returned tracked handles and allocated bytes to initial values. The 30-minute soak and full fault matrix are outstanding. |
 
+### Landscape checks
+
+| Check | Result | Evidence and outstanding work |
+|---|---|---|
+| W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
+| W2b · Geographic plausibility | Fail | All eight [profiles](#river-profiles) contain stretches where the generator raises the riverbed above sea level over submerged terrain. Check the rim, spillway and valley sides after changing the generator. |
+| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. Check both banks, tile edges, picks and wet/dry agreement across the orbital blend. |
+| V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. Atmospheric absorption, twilight and night need review. |
+| V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
+| V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
+| V2b · Water appearance | Partial | Ocean reflections and [depth-based shading](../src/ground.glsl) are present. Compare glint, shoals, visible beds and the sediment transition at a fixed mouth. |
+| V2c · Water motion | Fail | The Low ripple check covers phase continuity. [Waves](../src/ground.glsl) perturb normals only, repeated fronts are visible and rivers lack downstream flow. Verify the three water types in unlabeled clips. |
+| V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
+| V3b · Surfaces | Partial | [Ground shading](../src/ground.glsl) includes noise bands and highland strata. Wet and dry roughness, close relief, snow and ice need matched views in motion. |
+| V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### River profiles
+
+On 20 December 2026, Node 26.14.0 sampled both catchments on each reference seed using the [cross-section procedure](test-method.md#watershed-cross-sections). Six of eight landing sections had sea on both sides. On Aster Reed, the generator raises the original bed by 234.3 m at the channel center. A downhill water profile can therefore pass the drainage test while failing W2b.
+
+The first three elevations are metres above sea level at the center of the section 6.5 km upstream. The flank columns sample 4.5 km to either side along the basin's east axis. The final column gives the longest consecutive stretch of flagged stations in kilometres upstream of the nominal mouth.
+
+| Seed | River | Original ground (m) | Shaped bed (m) | Water (m) | Sea at −4.5 km | Sea at +4.5 km | Flagged interval (km) |
+|---|---|---:|---:|---:|---|---|---:|
+| Aster | Reed | −96.3 | 138.0 | 162.0 | Yes | Yes | 1.0–14.5 |
+| Aster | Vale | −7.8 | 31.1 | 55.1 | Yes | No | 2.9–5.6 |
+| Voyager | Reed | −27.8 | 78.2 | 102.2 | Yes | Yes | 1.6–8.2 |
+| Voyager | Vale | 4.4 | 91.6 | 115.6 | Yes | No | 2.2–3.9 |
+| Night | Reed | −76.5 | 135.6 | 159.6 | Yes | Yes | 1.0–13.2 |
+| Night | Vale | −37.7 | 35.9 | 59.9 | Yes | Yes | 2.7–11.3 |
+| 123 | Reed | −42.0 | 35.9 | 59.9 | Yes | Yes | 2.7–7.9 |
+| 123 | Vale | −46.3 | 27.5 | 51.5 | Yes | Yes | 3.1–9.7 |
+
+The scan covered 321 stations per catchment at 100 m intervals. We flagged stations where the original ground lay below sea level, the shaped bed lay above sea level with water over it, and both flanks were sea. These are generator measurements. Fixed-pose shoreline error and visible motion still require rendered comparisons.
+
+### Estuary follow-up
+
+The [scorecard at `1198f28`](https://github.com/Mental-NV/planetary-exploration-benchmark/blob/1198f28/docs/acceptance.md#estuary-follow-up) reports that `aster-3.1` removes artificial offshore banks in all eight regression cases and in a local High view of Aster Reed. Its [bank correction](https://github.com/Mental-NV/planetary-exploration-benchmark/blob/1198f28/src/inland-water.js#L109-L128) restores full bank uplift 600 m upstream. The flagged intervals above lie farther upstream. That revision leaves the orbital approximation unchanged. Repeat the profiles and the two-way 2 px shoreline test on the next candidate.
+
+### Landscape route coverage
+
+All four [continuous route reviews](test-method.md#landscape-routes) are **Unverified**. Existing stills and separate site visits cover portions of the routes. No blind-seed or independent review has been recorded.
+
+Only Reed on seed `123` had sampled land cold enough for the [snow material](../src/planet-material.glsl) near its lake. The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
+
+| Route | Evidence still needed |
+|---|---|
+| Cold coastal watershed | A connected snowy headwater, lake, forest and pebble beach in both directions. The Aster Reed landing classifies as tropical forest. |
+| Tropical coast | A shallow bay, headland, palms and broadleaf understory on one approach and walk. |
+| Alpine lake and glacier | A cirque, glacier margin, snowline, sheltered and exposed shores and the basin rim. |
+| Dry canyon and dunes | A continuous descent past strata and rockfall to wind-shaped sand and scrub. |
+
+For P1, both dense-forest and breaking-surf trials on the M5 remain **Unverified**. Use the [native protocol](test-method.md#performance-and-endurance) at fixed 1920 × 1080. Report the worst trial separately for each scene, weather and preset.
+
 ## Verification runs
 
-The development machine was an Apple M5 Mac on Darwin 27 arm64 with Node 26.14.0 and headless Chrome 159.0.8154.108 through ANGLE Metal. The final logic suite passed 85 tests. Implementation and verification took about 25 minutes of elapsed development time. Raw captures and logs stay in the ignored `evidence/` directory. The starting and latest views are in `baseline/` and `journey-final/` within that directory. This was a developer self-review. The runs used the four published seeds or Aster alone, without blind seeds or an independent reviewer.
+The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with Node 26.14.0 and headless Chrome 159.0.8154.108 through ANGLE Metal. The final logic suite passed 85 tests. Implementation and verification took about 25 minutes of elapsed development time. Raw captures and logs stay in the ignored `evidence/` directory. The starting and latest views are in `baseline/` and `journey-final/` within that directory. This was a developer self-review. The runs used the four published seeds or Aster alone, without blind seeds or an independent reviewer.
 
 - **Camera and picking.** The [journey smoke test](../tooling/journey-smoke.mjs) checked Escape at 44, 61.99, 62.01, 72, 84.49, 84.51, 94 and 101 seconds. The largest same-event eye difference was below 0.00001 m and all three axis differences were below 0.00001°. Clock, light, weather and exposure matched. A preliminary probe sampled after Playwright returned from Escape. Coasting could already have advanced the next frame. The final probe observes the key event synchronously. It also checked the marker within one CSS pixel on a viewport of 853 × 491 pixels.
 - **Streaming.** [High controller run](../tooling/route-distance.mjs), Aster temperate forest, 50 ms steps, boosted motion and speed scale 6. A 1,001.30 m walk crossed 30 terrain replacements with a maximum eye correction below 0.000002 m. Two approximately 50 km flight legs crossed 11 replacements and returned within 4.36 m of the flight start. The fixture runs the actual terrain builder with no-op GL and synchronous idle work. In two Low Chrome walking samples the worker and staging took 367.5 and 382.3 ms to readiness, including 0.9 and 0.8 ms of main-thread upload work. Two samples cannot establish a latency distribution.
