@@ -1,6 +1,7 @@
 import chromium from '@sparticuz/chromium';
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {streamRadius} from '../src/navigation.js';
 const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
 try {
  const page=await browser.newPage({viewport:{width:640,height:400}});
@@ -17,7 +18,7 @@ try {
  const results=[];
  for(const alt of [8,12,22]){
   await page.keyboard.press('r');
-  const radius=96+(7600-96)*((alt-2)/28)**4;
+  const radius=streamRadius(alt);
   await page.evaluate(([x,a])=>window.planetProbe.shiftTo(x,0,a),[radius-.5,alt]);
   // Default heading is south, so A increases local x.
   await page.keyboard.down('a');

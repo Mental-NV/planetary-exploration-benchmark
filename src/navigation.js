@@ -22,7 +22,11 @@ export function streamRetryClearance(current,projected){
 // otherwise disagree with the replacement's fine surface.
 export function streamRadius(alt){
  const t=clamp((alt-EYE_HEIGHT)/(REBASE_MIN_ALTITUDE-EYE_HEIGHT),0,1);
- return 96+(7600-96)*t**4;
+ // Keep the 100 m survey band on closer rings too. Blend back to the
+ // standard streaming radius for higher cruise, where coarse rings suffice.
+ const cruise=clamp((alt-120)/380,0,1);
+ const farRadius=1200+6400*cruise*cruise*(3-2*cruise);
+ return 96+(farRadius-96)*t**2.5;
 }
 export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0,climb:0,spin:0,landing:false,level:false});
 export function move(nav,controls,dt,alt,wide=false){
