@@ -35,9 +35,12 @@ export function fbm(direction,frequency,n,seed) {
   for(let i=0;i<n;i++){ total+=amplitude*noise(scale(direction,frequency),seed); frequency*=2.035; amplitude*=.5; }
   return total;
 }
-export function elevation(d,seed) {
+export function continentalHeight(d,seed) {
   const warp=add(d,scale([noise(scale(d,2.1),seed^123)-.5,noise(scale(d,2.1),seed^456)-.5,noise(scale(d,2.1),seed^789)-.5],.26));
-  const continent=(fbm(warp,2.75,5,seed)-.467)*18_000;
+  return (fbm(warp,2.75,5,seed)-.467)*18_000;
+}
+export function elevation(d,seed) {
+  const continent=continentalHeight(d,seed);
   const mountains=clamp(continent/1200,0,1)*((1-Math.abs(2*noise(scale(d,36),seed^77)-1))**4)*3600;
   return continent+mountains;
 }

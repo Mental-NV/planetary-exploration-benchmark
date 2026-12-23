@@ -1,6 +1,6 @@
 // Compare the drawn shoreline to the generator after changing terrain origins.
-// Each pair looks down on the same bank from opposite sides, below the
-// altitude where the analytic shoreline can override the mesh.
+// Each pair looks down on the same bank from opposite sides. Check the
+// mesh and the analytic outlet mask independently against the model.
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {launchBrowser} from './headless-browser.mjs';

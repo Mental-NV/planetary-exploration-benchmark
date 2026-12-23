@@ -1,3 +1,4 @@
+import {outletOrigin} from './outlet-origin.js';
 import {makeTerrainShadow,ridgeUniforms,ridgeReceiver} from './terrain-shadow.js';
 import {cloudReceiver} from './cloud-shadow.js';
 import {propShadow,shadowUniforms} from './prop-shadow.js';
@@ -132,6 +133,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky','soilAnchor','soilOffset'])u[name]=gl.getUniformLocation(program,name);
+ for(const name of ['shoreStation','shoreGradient','shoreEast','shoreNorth','shorePhase[0]','shoreCells[0]'])u[name]=gl.getUniformLocation(program,name);
  u.wakeCount=gl.getUniformLocation(program,'wakeCount');
  u.flatten=gl.getUniformLocation(program,'flatten');
  u.horizonDip=gl.getUniformLocation(program,'horizonDip');
@@ -312,6 +314,14 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.uniform3iv(u.detailBlock,surface.block);gl.uniform3fv(u.detailOffset,surface.offset);
   const soil=soilOrigin(worldCamera);
   gl.uniform3iv(u.soilAnchor,soil.anchor);gl.uniform3fv(u.soilOffset,soil.offset);
+  const outlet=alt>8&&alt<4000?outletOrigin(worldCamera,seed):null;
+  if(outlet){
+   gl.uniform4fv(u.shoreStation,outlet.station);
+   gl.uniform4fv(u.shoreGradient,outlet.gradient);
+   gl.uniform3fv(u.shoreEast,outlet.east);gl.uniform3fv(u.shoreNorth,outlet.north);
+   gl.uniform4fv(u['shorePhase[0]'],outlet.phase);
+   gl.uniform3iv(u['shoreCells[0]'],outlet.cells);
+  }else gl.uniform4f(u.shoreStation,0,0,0,0);
   gl.uniform1f(u.treeDensity,treeDensity);
   gl.uniform1i(u.wakeCount,wakes?.count??0);
   if(wakes?.count)gl.uniform4fv(u.wakeSources,wakes.data);

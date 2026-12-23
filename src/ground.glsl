@@ -52,6 +52,49 @@ float latticeNoise(vec3 p,ivec3 origin,uint salt){
  mix(mix(hash(i+ivec3(0,0,1),s),hash(i+ivec3(1,0,1),s),t.x),
  mix(hash(i+ivec3(0,1,1),s),hash(i+ivec3(1,1,1),s),t.x),t.y),t.z);
 }
+// Resolve the close estuary in metres. Only the integer noise cell
+// identifiers are planet-sized. Recover the phase from the eye offset.
+uniform vec4 shoreStation,shoreGradient,shorePhase[19];
+uniform ivec3 shoreCells[19];
+uniform vec3 shoreEast,shoreNorth;
+float shoreBand(vec3 v,int first,int count,uint salt){
+ float sum=0.,gain=.5;
+ for(int i=first;i<first+count;i++){
+  vec4 p=shorePhase[i];
+  sum+=gain*latticeNoise(p.xyz+v*p.w,shoreCells[i],salt);
+  gain*=.5;
+ }
+ return sum;
+}
+float surfaceDepth(float h,float cosine){
+ float disc=cosine*cosine-2.*h*(1.-cosine*cosine)/6371000.;
+ return 2.*h/(cosine+sqrt(max(0.,disc)));
+}
+float outletLine(vec3 ray,float level){
+ vec3 radial=normalize(worldCamera);
+ float cosine=max(.001,-dot(radial,ray));
+ // Solve the sea intersection without subtracting two Earth radii.
+ float eye=swellInfo.x;
+ float depth=surfaceDepth(eye,cosine);
+ vec3 v=radial*eye+ray*depth;
+ vec3 d=radial+v/6371000.;
+ float c=shoreGradient.w+dot(shoreGradient.xyz,v);
+ float base=c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
+ float bed=base;
+ if(base>=-30.&&base<=200.){
+  float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
+  float valleys=shoreBand(v,0,5,468u)-.48;
+  float foothills=shoreBand(v,5,5,572u)-.47;
+  bed+=clamp(base/490.,0.,1.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.)
+   +(shoreBand(v,10,5,317u)-.48)*55.+(shoreBand(v,15,4,201u)-.47)*1.3;
+ }
+ // The trunk has reached its full width here. Project onto its
+ // elevated surface separately from the adjacent open sea.
+ float t=surfaceDepth(eye-level,cosine);
+ vec2 p=(shoreStation.xy+t*vec2(dot(ray,shoreEast),dot(ray,shoreNorth)))*(1.-level/6371000.);
+ float cx=1650.*sin(p.y/5200.)+740.*sin(p.y/2100.);
+ return min(bed,24.*(abs(p.x-cx)/shoreStation.z-1.));
+}
 // Carry the remainder for cells such as 24 m grass patches that do not
 // divide the 8192 m block exactly.
 float terrainNoise(vec3 meters,float cell,uint salt){
@@ -310,15 +353,26 @@ void main(){
  // Resample narrow coastal features that can fit between distant vertices.
  // At walking distances keep the triangle field used for contact and roots.
  float waterline=meshLine;
- float refine=smoothstep(1000.,4000.,height)*(1.-smoothstep(12.,30.,abs(meshLine)));
+ float regional=smoothstep(1000.,4000.,height);
+ float tide=shoreStation.w*smoothstep(8.,16.,height);
+ float refine=max(regional,tide)*(1.-smoothstep(12.,30.,abs(meshLine)));
  if(refine>0.){
   vec3 ray=pixelRay();
   float t=hit(worldCamera,ray,1.).x;
   if(t>0.){
    vec3 q,projected;
    vec4 ice,flow;
-   vec3 shore=projectedWater(worldCamera,ray,t,q,ice,projected,flow);
-   waterline=mix(meshLine,shoreline(q,elevation(q),shore),refine);
+   float close=tide>0.?1.-smoothstep(200.,850.,t*6371000.):0.;
+   float line;
+   if(close>=1.){
+    vec3 channel=drainage(normalize(worldCamera+t*ray),flow,ice,projected);
+    line=outletLine(ray,channel.y);
+   }else{
+    vec3 shore=projectedWater(worldCamera,ray,t,q,ice,projected,flow);
+    line=shoreline(q,elevation(q),shore);
+    if(close>0.)line=mix(line,outletLine(ray,shore.y),close);
+   }
+   waterline=mix(meshLine,line,refine);
    deposits=mix(deposits,projected,refine);
   }
  }
