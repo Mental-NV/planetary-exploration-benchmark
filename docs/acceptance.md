@@ -476,6 +476,10 @@ High, 1080p, level camera 240 m above each frozen mountain site, lens 1.17. The 
 | Voyager | 2.47 / 122.65 | 0.68 / 1.03 | 1.32 / 1.97 | 687,420 |
 | Night | 3.17 / 75.46 | 0.87 / 1.55 | 0.85 / 1.61 | 452,242 |
 | 123 | 2.51 / 40.99 | 0.71 / 1.00 | 0.74 / 1.00 | 495,080 |
+| Survey-f82229cb90 | 3.23 / 30.21 | 1.02 / 2.11 | 1.03 / 1.86 | 530,946 |
+| Survey-c56a77f85c | 2.73 / 39.79 | 0.87 / 1.12 | 0.93 / 1.12 | 380,350 |
+
+Both spacings were repeated on all six sites with `aster-3.9`. The first survey site initially stopped the probe because a steep face filled the left side of the view. At 13 columns from −900 through −540 the mesh and dense reference both project above the top edge. The table retains all 61 projections, including those outside the frame. The visible 48 alone give 1.03 px at p95 for each spacing. All columns were visible at the other five sites. Each visible and full profile met the 2 px p95 target. This does not measure a change of representation at a fixed pose.
 
 ## Terrain baseline
 

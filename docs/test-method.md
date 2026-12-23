@@ -59,6 +59,8 @@ Run `node tooling/collision-smoke.mjs` to reproduce a boosted near-ground crossi
 
 Run `node tooling/momentum-smoke.mjs` to interrupt the tour at 18 times. Estimate each world-space velocity from the preceding 1 ms. Compare with the first 16 ms of manual travel using a virtual clock. Multiply incoming velocity by `(1 − exp(−12 dt)) / (12 dt)` for the expected mean after intentional braking over `dt` seconds. The diagnostic flags a velocity error over 3% of incoming speed or an axis-rate error over 0.003 per second plus 3% of the incoming rate. These thresholds apply to this diagnostic. The same-time pose limits still apply independently.
 
+Run `node tooling/ridge-error.mjs` and `PLANET_PROFILE_STEP=2.5 node tooling/ridge-error.mjs` for the four reference sites and both frozen survey mountain sites. Retain the full projections in the summary statistic and also report p95 for the visible subset. Fail if a reference column leaves the frame, if only one of a pair is visible, if they leave on opposite sides, or if no crest remains visible. In High both p95 values must meet the target.
+
 ### Watershed cross-sections
 
 **W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.
