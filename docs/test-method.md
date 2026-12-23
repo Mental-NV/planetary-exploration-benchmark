@@ -443,6 +443,7 @@ PLANET_EVIDENCE="$run/target" node tooling/target-smoke.mjs
 PLANET_EVIDENCE="$run/controls" node tooling/environment-smoke.mjs
 PLANET_EVIDENCE="$run/compact" node tooling/compact-smoke.mjs
 node tooling/global-flight-smoke.mjs
+node tooling/flight-input-smoke.mjs
 PLANET_EVIDENCE="$run/console" node tooling/console-smoke.mjs
 PLANET_EVIDENCE="$run/tour" PLANET_REAL_TOUR=1 node tooling/tour-smoke.mjs
 PLANET_EVIDENCE="$run/ripples" node tooling/water-rebase.mjs
@@ -458,6 +459,8 @@ The [manual flight check](../tooling/global-flight-smoke.mjs) presses **Esc** du
 The same check holds **W**, pauses with **P** and drags the view while walking, flying locally and flying globally. It compares the camera, navigation state and environment across the pause, then checks that motion and the accelerated clock resume.
 
 After reentering local flight, the check climbs back into global flight, switches to orbit with **O** and selects the Reed river mouth. It compares the eye, basis and lens immediately before and after starting descent in the same browser callback. On the first sample below 16 km it measures the distance between the direction under the eye and the selected point.
+
+The [local flight check](../tooling/flight-input-smoke.mjs) enters and leaves fullscreen with **F**. At 100 m over the sea it applies a wheel input, then advances the browser clock in fixed steps. Compare **WASD** and the corresponding arrow keys over 320 ms from rest, then compare forward travel with the wheel setting and with **Shift**. Measure **Q** and **E** roll from the drawn camera basis and check that auto-level restores the horizon.
 
 The journey script saves the actual startup view and fixed-clock samples, verifies the first manual pose and environment in the Escape handler, checks a resized pick and records a Low worker swap. It then reloads with `?qa&ldr` to exercise 8-bit composition. The continuous runs record the canvas. Use the separate native protocol for timing.
 
