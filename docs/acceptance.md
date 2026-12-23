@@ -8,8 +8,8 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Verify the complete walking and flight routes in motion. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks) and all five [destination replays](#destination-replay), including nearby object identities. The continuous landmark journey and blind picks remain open. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) completed. Review uninterrupted playback and reference round trips. |
+| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay) and [landmark journeys](#landmark-journeys), including nearby object identities. Blind picks remain open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -42,6 +42,21 @@ The [canopy check](../tooling/canopy-smoke.mjs) used High 1920 × 1080, Clear, o
 The first version projected distant stands at sea level, producing radial streaks in the 9.5 km blend. After correcting the sample radius, the canopy responses of the two passes correlated at 0.988 and 0.929 respectively over 518,400 pixels per site. Self-review of the approach found clearer forest openings. Groups of crowns still look flat at grazing angles. The 96-frame approach and reversal reproduced its first frame exactly.
 
 In separate runs the median of seven draws with one-pixel readback rose from 8.9 to 9.9 ms at the 1 km temperate approach and from 7.7 to 10.7 ms at 9.5 km. Computing the hidden orbital canopy at low altitude had cost 12.4 ms total at 1 km. Skipping it reduced that overhead. Poses and submitted instance counts matched across all six views. These measurements exclude display timing.
+
+### Landmark journeys
+
+The [input-driven run](../tooling/landmark-journey.mjs) used `b25faa8`, Chrome 159 on Apple M5, High 1920 × 1080, Partly cloudy. Each journey selected the Reed bank at 400 km, descended, walked upstream, lifted to 99.75–101.60 m, flew out and back, and climbed to 50,000 km with its original selection. Return errors below measure distance to the low-flight start after braking. All landings were within 1 cm of their selected point.
+
+| Seed | Walk (m) | Out (m) | Back (m) | Return error (m) | Matched instances | Swaps |
+|---|---:|---:|---:|---:|---:|---:|
+| Aster | 1,008.38 | 50,054.27 | 50,055.25 | 0.99 | 1,134 | 86 |
+| Voyager | 1,010.26 | 50,052.65 | 50,056.21 | 3.56 | 1,126 | 83 |
+| Night | 1,008.01 | 50,058.56 | 50,058.78 | 0.24 | 1,022 | 82 |
+| `123` | 1,008.79 | 50,058.59 | 50,053.22 | 5.37 | 230 | 82 |
+
+Across 333 replacements the largest same-time eye correction was 1.83 mm. No sampled walking eye left the 2 m ±1 cm range. No refusal, collision, wet/dry change at the revisit, missing root, pending terrain on return or browser error was recorded. All 3,512 roots checked within 60 m matched in cell, kind, size and variation with less than 5 cm position error. The first two runs printed the revisit summary only to the console. Subsequent runs also retain it in the JSON file.
+
+These headless sessions ran in pairs alongside other diagnostics. The longest observed callback interval was 286.7 ms. The run logged controller state and screenshots at stops. It leaves continuous visual tracking of the bend, ridge and outlet, the clear-weather comparison and independent playback review open.
 
 ### Moving vegetation windows
 

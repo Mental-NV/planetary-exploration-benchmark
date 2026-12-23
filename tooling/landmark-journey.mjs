@@ -29,7 +29,8 @@ try{
   const state=await page.evaluate(()=>({time:performance.now(),nav:planetProbe.nav(),view:planetProbe.view(),
    stats:planetProbe.stats(),env:planetProbe.environment(),target:planetProbe.target(),clearance:planetProbe.eyeClearance(),
    status:document.querySelector('#status').textContent,error:document.querySelector('#sky').getContext('webgl2').getError()}));
-  stops.push({name,...state});
+  state.name=name;
+  stops.push(state);
   console.log(seed,name,Math.round(state.time/1000),state.nav.alt.toFixed(2),state.clearance?.toFixed(3),state.status);
   assert.equal(state.error,0);
   await page.screenshot({path:dir+'/'+name+'.png'});
