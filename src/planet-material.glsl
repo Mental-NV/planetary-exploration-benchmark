@@ -161,7 +161,20 @@ float ridgeMoisture(vec3 normal,float h){
  float upstream=pow(1.-abs(2.*noise(p+offset,seed^77u)-1.),4.);
  return .22*clamp((h-1200.)/1000.,0.,1.)*(lee-upstream);
 }
-vec3 landAlbedo(vec3 normal,float h,float bank,float ice,out vec3 cover){
+// Match the dryTerrain contour in world.js. Both renderers use it to
+// separate the sand floor, eroded apron and plateau.
+vec3 canyonProfile(vec3 d){
+ float bend=noise(d*1730.,seed^2117u)-.5;
+ float contour=noise(d*630.,seed^2119u)-.48;
+ float crags=noise(d*9210.,seed^2129u)-.5;
+ float spur=noise(d*3380.,seed^2141u)-.5;
+ float joints=noise(d*24700.,seed^2143u)-.5;
+ float r=abs(2.*contour+.28*bend+.153*spur+.109*crags+.038*joints);
+ float cliff=.61*smoothstep(.29,.328,r)+.39*smoothstep(.354,.399,r);
+ float terrace=(478.+240.*bend+74.*crags+116.*spur)*(.18*smoothstep(.15,.34,r)+.82*cliff-.66);
+ return vec3(r,terrace,crags);
+}
+vec3 landAlbedo(vec3 normal,float h,float bank,float ice,out vec4 cover){
  ice*=clamp((h-200.)/270.,0.,1.);
  float t=surfaceHeat(normal,h);
  float exposure= ridgeMoisture(normal,h);
@@ -175,7 +188,7 @@ vec3 landAlbedo(vec3 normal,float h,float bank,float ice,out vec3 cover){
  float alpine=smoothstep(2300.,3800.,h);
  float tundra=(1.-smoothstep(.22,.31,t))*smoothstep(.1,.18,t);
  float snow=1.-smoothstep(.12,.20,t-.25*exposure);
- cover=vec3(woodland,snow,ice);
+ cover=vec4(woodland,snow,ice,desert);
  vec3 c=mix(vec3(.107,.20,.067),vec3(.039,.124,.050),forest);
  c=mix(c,vec3(.026,.109,.043),tropical);
  c=mix(c,vec3(.30,.193,.105),desert);

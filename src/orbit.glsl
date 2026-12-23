@@ -72,9 +72,35 @@ void main(){
    vec3 water=waterAlbedo(wet);
    water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
    float edge=clamp(.65*fwidth(wet),.0025,1.5);
-   vec3 cover;
+   vec4 cover;
    vec3 land=landAlbedo(q,h,network.z,glacier.w,cover);
    float pixel=6371000.*max(length(dFdx(q)),length(dFdy(q)));
+   // Shade the canyon relief at regional scale. Fade the dune profile
+   // before its wavelength falls below a few drawing-buffer pixels.
+   float arid=0.,depth=0.,sand=0.;
+   if(cover.w>0.&&h>460.&&h<2450.&&pixel<1300.){
+    float rain=fbm(q,7.7,5,seed^753u);
+    arid=smoothstep(.60,.71,surfaceHeat(q,h))*(1.-smoothstep(.31,.39,rain))*
+     smoothstep(460.,900.,h)*(1.-smoothstep(1850.,2450.,h))*(1.-smoothstep(250.,1300.,pixel));
+    if(arid>0.){
+     vec3 profile=canyonProfile(q);
+     sand=1.-smoothstep(.09,.23,profile.x);
+     depth=profile.y;
+     if(sand>0.&&pixel<92.){
+      float runs=noise(q*3620.,seed^2131u);
+      float t=fract(dot(q,vec3(.26,.94,-.21))*(6371000./244.)+4.6*runs+.8*profile.z);
+      float dune=min(t/.735,(1.-t)/.265);
+      depth+=sand*(dune*dune*(2.-dune)-.33)*(17.+20.*runs)*(1.-smoothstep(25.,92.,pixel));
+     }
+    }
+   }
+   vec3 dryPoint=q*(6371000.+arid*depth);
+   vec3 dryNormal=cross(dFdx(dryPoint),dFdy(dryPoint));
+   if(arid>0.&&dot(dryNormal,dryNormal)>0.){
+    dryNormal=normalize(dryNormal)*sign(dot(q,dryNormal));
+    float shade=(.20+max(0.,dot(dryNormal,sun)))/(.20+max(0.,dot(q,sun)));
+    land=mix(land,mix(vec3(.29,.127,.065),vec3(.45,.288,.137),sand)*shade,arid);
+   }
    // A sea-level intersection projects inland stands too far from the
    // view center. Lift just the canopy lookup toward the mesh surface.
    vec3 radial=q;

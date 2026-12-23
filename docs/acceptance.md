@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.8`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.9`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -31,8 +31,8 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections) and local glint have measured controls. Compare distant glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Verify foam past rocks and the three water types in unlabeled clips. |
-| V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
-| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
+| V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
 
 ### Sky reflections
@@ -243,6 +243,14 @@ The scan covered 321 stations per catchment at 100 m intervals. We flagged stati
 The prior bank blend could lift seabed above sea level beyond the river mouth in both catchments of all four reference seeds. The [correction](../src/inland-water.js) keeps the river carve but removes bank uplift seaward of the mouth and eases it in over the first 600 m upstream. The [regression](../test/inland-water.test.js) reproduces the uplift on `88b7574` and passes for all eight catchments on `aster-3.1`. The full suite passes 86 tests.
 
 The matched High 1080p Mac comparison at Aster Reed shows the offshore strips removed from the **local terrain view**. The orbital approximation is unchanged. Repeating the profile probe on `aster-3.1` reproduced all eight rows from `88b7574`, including the raised stretches farther upstream. The two-way 2 px shoreline test and same-landmark recognition still need verification.
+
+### Dry sections
+
+The [four dry profiles](../test/dry-landforms.test.js) cross 8 km in 5 m steps. Both ends were at least 350 m higher than the floor and both walls reached a grade above 1. The steepest descent on the central kilometre exceeded the steepest climb by more than 40%. Aster, Voyager and Night classified every sample as desert. The 123 section also crosses other terrain.
+
+The [Chrome comparison](../tooling/dry-smoke.mjs) used Aster at 3.5° S, 104.5° E, Clear morning, 1920 × 1080 on the M5. High and Low matched poses at all eight stops. Against `e4eb875`, three High camera poses matched within 1 mm. The other five used constant ground clearance and moved by 253–290 m vertically. In the matched gorge view the open plain gave way to a terraced cliff and dune rows. The apron contained 108 stones within 80 m, with a largest scale of 5.20 m. Sand had two and a largest scale of 0.32 m. The two 96-frame sequences on each build changed during motion, maintained clearance and repeated the starting image on return. The distant faces still look smooth and the closer boulders are angular.
+
+The High gorge rose from 41,932 to 222,126 terrain triangles. Median draw and synchronized readback rose from 11.1 to 20.0 ms over seven draws per view. The revised Low gorge used 23,269 triangles and 14.7 ms. The High regional view used 747,513 triangles after an earlier version reached 1,220,289. These measurements include readback. Display timing remains open.
 
 ### Feeder streams
 

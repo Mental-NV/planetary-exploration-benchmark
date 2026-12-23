@@ -30,6 +30,14 @@ In `aster-3.7`, a glacier broadens from the terminus to the accumulation zone. I
 
 In `aster-3.8`, the inlet tapers upstream from 1.85 lake lengths. Small bends lead to a spring or the ice margin. The extra meltwater reach rises quadratically toward the glacier while the underlying valley keeps its original grade. The channel narrows independently of the broad dry shoulders. Its profile now fades into the headwall within 1.2 km of the source. The shader follows the new bends using a centered difference and adds the upstream grade to the current. Refinement limits shoreline cells near the head to 32 m through the 16 km ring, except at the transition to the regular Low grid.
 
+### Dry terrain
+
+In `aster-3.9`, [dryTerrain](../src/world.js) selects hot, dry upland between 460 and 2,450 m of continental relief. A distorted noise contour locates the canyon floor. Two steep steps form escarpments, with a gentler debris apron below. The profile fades out near lowlands and cannot lift seabed or cut below sea level. It runs before local drainage and shares its geometry with the terrain mesh, collision and object placement. Low refines nearby dry slopes by height error. The orbital pass approximates the relief with shading on the globe, using the same contour and attenuating the dunes with pixel size.
+
+The wind direction projects onto the local tangent plane. A nominal 244 m cycle varies with two noise bands. The crest divides a long windward slope from the shorter slip face at 73.5% of each cycle. At ground level, fine ripples use integer cycles per origin block. Sediment colors vary with elevation and exposure. Loose stones accumulate near the foot of the wall and vegetation thins on mobile sand. The landforms are static and do not simulate erosion or sediment transport.
+
+### Water rendering
+
 The CPU and [shader](../src/planet-material.glsl) use the same basin frames, widths, mouth and nine water heights. The globe, picker and pin share an approximate orbital surface. It follows the water height and eases back to mean radius over the first 60 m of signed bed height on dry banks. Ray intersections refine up to 12 times. The marker projects in drawing-buffer coordinates before conversion to CSS pixels. The dry-bank adjustment affects projection only. The mesh clips the bed to the water level and interpolates a signed shoreline.
 
 The globe samples the lowland relief bands where they can change the sign of coastal elevation. The local shader resamples the same field near sea level on coarse triangles. Its weight increases smoothly from 1 to 4 km camera height and tapers away from the waterline. Near the ground, collision, roots and the visible shore still use the interpolated mesh. This corrects water coverage without changing mesh topology or moving the support surface.

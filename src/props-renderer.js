@@ -69,7 +69,7 @@ void main(){
  mat2 rotate=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
  vec3 plant=organic==2?shape(position,rnd):position;
  vec3 model=vec3(rotate*plant.xy,plant.z);
- if(organic!=0){
+ if(organic==1||organic==2){
   // Variation is seeded from the persistent planet cell, unlike local
   // instance positions which change with every terrain replacement.
   float wind=sin(time*2.7+rnd*15.)+.26*sin(time*5.7+rnd*5.);
@@ -82,7 +82,7 @@ void main(){
  vec3 n=vec3(rotate*normal.xy,normal.z);
  float day=smoothstep(-.16,.14,sunLocal.z);
  float cosine=dot(n,sunLocal);
- bark=organic==2?(material.r>material.g?1.:-1.):0.;
+ bark=organic==3?2.:organic==2?(material.r>material.g?1.:-1.):0.;
  localPoint=position*len+vec3(rnd*31.);
  float back=organic==0||bark>0.?0.:.38*max(0.,-cosine);
  float light=.06+day*(.31+.79*max(0.,cosine)+back);
@@ -96,6 +96,10 @@ void main(){
   light*=1.-.53*blocked*(1.-smoothstep(.38,.49,rim))*(1.-smoothstep(80.,130.,distanceToEye));
  }
  vec3 tint=organic==0?vec3(1.):vec3(1.+.21*sin(32.*rnd),1.,1.+.22*cos(26.*rnd));
+ if(organic==3){
+  tint=mix(vec3(.79,.81,.82),vec3(1.48,1.04,.71),fract(rnd*17.));
+  light*=.38+.62*smoothstep(-.02,.35,position.z);
+ }
  litColor=tint*material*material*light*(.86+.44*fract(rnd*13.));
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
                  z-.02,z);
@@ -121,7 +125,17 @@ float grain(vec2 p){
 void main(){
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
  vec3 c=litColor;
- if(bark>0.&&distanceToEye<36.){
+ if(bark>1.5){
+  if(distanceToEye<92.){
+   vec2 xy=localPoint.xy+vec2(.43,-.67)*localPoint.z;
+   float stain=grain(2.4*xy);
+   float chip=grain(18.*xy+stain);
+   float vein=grain(vec2(xy.x*1.7,localPoint.z*13.+xy.y*2.+stain+chip*.33));
+   float grit=grain(124.*xy);
+   float light=.18+.49*stain+.42*chip+.49*grit+.29*vein;
+   c*=mix(1.,light,1.-smoothstep(28.,92.,distanceToEye));
+  }
+ }else if(bark>0.&&distanceToEye<36.){
   vec3 p=localPoint;
   vec2 uv=vec2(p.x*21.+p.y*12.,p.z*2.7);
   float warp=grain(p.xz*4.3);
@@ -324,7 +338,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
    if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
-   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'||item.k==='deadfall'?0:1);gl.uniform1f(u.maxRange,range);
+   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'?3:item.k==='deadfall'?0:1);gl.uniform1f(u.maxRange,range);
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
    const branchRange=(preset==='low'?54:preset==='medium'?94:145)*(saplings.includes(item.k)?.55:1);
    let start=-1,length=0,near=false;

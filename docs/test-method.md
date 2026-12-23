@@ -138,6 +138,8 @@ Run `PLANET_CLIPS=1 node tooling/headwater-smoke.mjs` to sample six Reed views e
 
 Run `PLANET_CLIPS=1 node tooling/glacier-smoke.mjs` for two cold basins, including the margin, downhill view, snowfield and ice surface. The 96-frame fixed-time walk must move and return to the same image at 2 m clearance. The probe checks telemetry and reads instances within 45 m of the two ice sites. With `PLANET_EXPECT_VERSION` set it captures the historical build without assuming the same ice extent.
 
+Run `node --test test/dry-landforms.test.js` for the four 8 km dry sections. Run `PLANET_CLIPS=1 node tooling/dry-smoke.mjs` for eight Aster morning views and two 96-frame sequences. Repeat with `PLANET_QUALITY=low` and a separate output directory. The first three views specify height above mean radius, while the remaining views follow the surface. Compare actual world poses before judging images. For the gorge, fly 390 m east and back at constant clearance. For the sand, walk 4 m north and return. Verify motion, clearance, the first and last image and the recorded instance counts on the apron and sand.
+
 Cover all four routes across the reference set. Freeze a seed, coordinates, approach, named landmarks, light and input trace for each route before comparing renderers. Apply the same site-selection rules to the two blind seeds and record which routes are available. Log missing features and destinations. A different climate on a blind seed is valid. Changing a seed or splicing unrelated sites to complete a route invalidates that comparison.
 
 | Route | Continuous path | What to recognize on return |

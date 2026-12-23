@@ -41,6 +41,36 @@ export function elevation(d,seed) {
   const mountains=clamp(continent/1200,0,1)*((1-Math.abs(2*noise(scale(d,36),seed^77)-1))**4)*3600;
   return continent+mountains;
 }
+const ramp=(a,b,x)=>fade(clamp((x-a)/(b-a),0,1));
+// A warped contour cuts through a hot, arid plateau. The saltation
+// direction is the projection of one prevailing wind onto the sphere.
+export function dryTerrain(d,seed,macro){
+ if(macro<=460||macro>=2450)return null;
+ const heat=surfaceHeat(d,macro);
+ if(heat<=.60)return null;
+ const rain=fbm(d,7.7,5,seed^753);
+ if(rain>=.39)return null;
+ const strength=ramp(.60,.71,heat)*(1-ramp(.31,.39,rain))*
+  ramp(460,900,macro)*(1-ramp(1850,2450,macro));
+ const bend=noise(scale(d,1730),seed^2117)-.5;
+ const contour=noise(scale(d,630),seed^2119)-.48;
+ const crags=noise(scale(d,9210),seed^2129)-.5;
+ const spur=noise(scale(d,3380),seed^2141)-.5;
+ const joints=noise(scale(d,24700),seed^2143)-.5;
+ const radius=Math.abs(2*contour+.28*bend+.153*spur+.109*crags+.038*joints);
+ const apron=ramp(.15,.34,radius);
+ const cliff=.61*ramp(.29,.328,radius)+.39*ramp(.354,.399,radius);
+ const sand=1-ramp(.09,.23,radius);
+ const height=478+240*bend+74*crags+116*spur;
+ const terrace=height*(.18*apron+.82*cliff-.66);
+ // A long windward slope and short slip face meet at a winding crest.
+ const runs=noise(scale(d,3620),seed^2131);
+ const cycles=dot(d,[.26,.94,-.21])*(RADIUS/244)+4.6*runs+.8*crags;
+ const t=cycles-Math.floor(cycles);
+ const dune=Math.min(t/.735,(1-t)/.265);
+ const drift=(dune*dune*(2-dune)-.33)*(17+20*runs);
+ return {strength,radius,sand,terrace,drift};
+}
 // Sample the terrain before placing lakes or cutting river valleys.
 export function naturalRelief(d,seed){
  // Small amplitudes don't affect orbital construction, but the same seed
@@ -60,9 +90,14 @@ export function naturalRelief(d,seed){
   const gullies=1-Math.abs(2*noise(q.map(v=>v*3.1),seed^7129)-1);
   range=weight*weight*((spine**3-.18)*1160+(gullies**2-.32)*199);
  }
- return macro+range+land*(ridge**3*440+valleys*740+foothills*123)
+ const base=macro+range+land*(ridge**3*440+valleys*740+foothills*123)
      +(fbm(d,8400,5,seed^317)-.48)*55
      +(fbm(d,290000,4,seed^201)-.47)*1.3;
+ const dry=dryTerrain(d,seed,macro);
+ if(!dry)return base;
+ const {strength,terrace,drift,sand}=dry;
+ const bed=lerp(base,macro,.65*sand)+terrace+sand*drift;
+ return lerp(base,Math.max(145,bed),strength*ramp(180,460,base));
 }
 export function flightAltitude(start,end,t) {
   // Move through scales continuously and slow down close to the ground.

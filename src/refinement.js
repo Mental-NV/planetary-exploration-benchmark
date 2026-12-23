@@ -2,7 +2,7 @@
 // independent dyadic partition on shared ring borders makes the result
 // independent of generation order. Interior leaves include every neighbor's
 // hanging vertex in their triangle fan.
-import {RADIUS,dot} from './world.js';
+import {RADIUS,dot,dryTerrain,elevation} from './world.js';
 import {makeRingSource,relief} from './landing.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
@@ -14,6 +14,7 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
  // Use a fixed partition at each shared border, including the join to
  // the regular near-field rings. Coarsen distant, subpixel relief.
  const low=quality==='low';
+ const arid=!!dryTerrain(frame.d,seed,elevation(frame.d,seed));
  // Feeder streams can fit between two vertices, especially near the
  // steep ice margin. Bound their sampling step out to the 16 km ring.
  const nearHead=b=>b&&dot(frame.d,b.d)>.99992&&
@@ -67,6 +68,11 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
      refine=hi>=0||Math.abs(height(m)-(height(a)+height(c))*.5)>.02||
       Math.abs(height(m)-(height(b)+height(e))*.5)>.02;
     }else refine=lo<w*.03;
+    if(arid&&!refine&&lo>0){
+     const delta=Math.max(Math.abs(height(m)-(height(a)+height(c))*.5),
+                          Math.abs(height(m)-(height(b)+height(e))*.5));
+     refine=delta>range*.002;
+    }
    }
   }else if(w>Math.max(floor,s/128)&&level<=14){
    const z=height(vertex(cx,cy));
@@ -74,6 +80,7 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
                         Math.abs(z-(height(b)+height(e))*.5));
    const shore=[a,b,c,e].some(i=>Math.abs(values[10*i+6])<w*.15);
    let tolerance=range*.0013*factor*Math.max(1,range/14000);
+   if(arid&&level<=10)tolerance*=.85;
    if(view){
     // For a vertical perturbation dz the projected displacement scales
     // as focal * horizontal range / depth². Retain the omnidirectional
@@ -183,14 +190,15 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
   }
 }
 
-// Low uses regular rings outside the watersheds. Within streaming range
-// of a catchment, join the last regular ring at 256 m with 64 m stitches.
-export function nearWatershed(frame,seed){
+// Low joins the last regular ring at 256 m with 64 m stitches when
+// the site needs extra sampling for narrow water or dry escarpments.
+export function refineLow(frame,seed){
+ if(dryTerrain(frame.d,seed,elevation(frame.d,seed)))return true;
  const basin=basinForSeed(seed);
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
 }
 export function terrainSource(frame,seed,levels,quality='low',view=null){
  const base=makeRingSource(frame,seed,levels);
- const first=quality==='low'?(nearWatershed(frame,seed)?6:levels):3;
+ const first=quality==='low'?(refineLow(frame,seed)?6:levels):3;
  return l=>l>=first?adaptiveRing(frame,seed,l,quality,view):base(l);
 }

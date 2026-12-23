@@ -249,7 +249,7 @@ void main(){
 #endif
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=swellPatch?normalize(smoothNormal):normalize(mix(geometric,normalize(smoothNormal),highland*.87));
- vec3 zones;
+ vec4 zones;
  vec3 base=landAlbedo(wNormal,reliefM,network.z,glacier.w,zones);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
@@ -263,6 +263,7 @@ void main(){
  vec3 ground=base;
  float floorWeight=zones.x*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
  float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
+ float desert=zones.w*textures*smoothstep(80.,290.,waterline);
  float microHeight=0.,roughness=.9,moisture=0.;
  if(textures>0.&&waterline> -1.5){
   float patches=terrainBand(meters,pixel,512.,66u);
@@ -290,6 +291,41 @@ void main(){
    surface=mix(surface,rock,exposed*.85);
   }
   ground=mix(base,surface,textures);
+  if(desert>0.){
+   vec3 profile=canyonProfile(wNormal);
+   n=normalize(mix(n,smoothNormal,mix(.32,.90,smoothstep(90.,380.,length(cameraRelative)))*desert));
+   float incline=1.-clamp(dot(tangentToWorld*n,wNormal),0.,1.);
+   float sand=(1.-smoothstep(.09,.23,profile.x))*(1.-smoothstep(.11,.38,incline));
+   float face=smoothstep(.055,.27,incline);
+   float layers=reliefM+34.*patches+4.*ribs+1.4*grains;
+   float strata=.5+(noise(vec3(layers/27.,2.,17.),seed^2171u)-.5)*(1.-smoothstep(5.,25.,reliefPixel));
+   float seam=smoothstep(.58,.93,noise(vec3(layers/5.4,1.,4.),seed^2177u))*(1.-smoothstep(.6,4.,reliefPixel));
+   float breaks=terrainBand(meters,pixel,128.,2183u);
+   vec3 sandstone=mix(vec3(.114,.038,.015),vec3(.53,.295,.141),.41*strata+.31*mineral+.28*breaks);
+   sandstone*=1.-.44*seam;
+   vec3 rubble=mix(vec3(.12,.066,.034),vec3(.41,.235,.12),mineral);
+   vec3 eroded=mix(rubble,sandstone,face)*(.54+.56*grains+.36*speck);
+   float scree=(1.-sand)*(1.-face)*(1.-smoothstep(.05,.4,pixel));
+   float chips=0.;
+   if(scree>0.){
+    vec3 slope;
+    vec4 debris=bankStones(meters+.11*vec3(ribs,speck,grains),wNormal,.5,pixel,slope);
+    chips=scree*debris.w*smoothstep(.22,.47,.6*grains+.4*speck);
+    eroded=mix(eroded,vec3(.11,.065,.038)*(.4+2.9*debris.z)*(.25+1.6*speck),chips);
+    n=normalize(n+desert*chips*.84*(slope*tangentToWorld));
+   }
+   float grainsFine=terrainBand(floorMeters,pixel,.015625,951u);
+   // Use an integer number of ripples per origin block, so that a
+   // landing-frame replacement preserves the phase at ground level.
+   float rippleGain=1.-smoothstep(.025,.12,pixel);
+   float ripple=.5+.5*sin(6.2831853*dot(floorMeters,vec3(1.,4.,-1.))+7.*grains+2.6*speck);
+   float wind=rippleGain*(ripple-.5);
+   vec3 drift=mix(vec3(.30,.149,.063),vec3(.62,.425,.216),.46*ribs+.23*grains+.31*grainsFine);
+   drift*=1.+.21*wind;
+   ground=mix(ground,mix(eroded,drift,sand),desert);
+   microHeight=desert*mix(.061*speck+.18*grains-.045*seam,.009*wind+.0015*grainsFine,sand);
+   roughness=mix(.75,.94,sand);
+  }
   if(floorWeight>0.){
    // Follow the same 152 m stand density as plantForCell. Humus is
    // exposed in openings between cushions of moss.
@@ -387,7 +423,7 @@ void main(){
  // evaluated outside the material branches to retain complete pixel quads.
  vec3 dx=dFdx(cameraRelative),dy=dFdy(cameraRelative);
  vec3 u=cross(dy,n),v=cross(n,dx);
- float reliefWeight=max(floorWeight,frost);
+ float reliefWeight=max(desert,max(floorWeight,frost));
  vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
  float normalWeight=max(reliefWeight,crownGain);
  if(normalWeight>0.)groundN=normalize(n-normalWeight*gradient/max(1.,1.4*length(gradient)));

@@ -1,4 +1,4 @@
-import {RADIUS,hash,noise,scale,clamp,dot} from './world.js';
+import {RADIUS,hash,noise,scale,clamp,dot,dryTerrain,elevation} from './world.js';
 import {localDirection,relief,landingFrame} from './landing.js';
 import {rebaseHeading} from './navigation.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
@@ -41,6 +41,7 @@ function plantForCell(dir,rnd,seed,level,band,basin){
  const {temperature,moisture,ice}=biomeClimate(dir,level,seed);
  if(ice>.01)return null;
  const biome=classifyBiome(level,temperature,moisture);
+ const dry=biome===BIOMES.desert?dryTerrain(dir,seed,elevation(dir,seed)):null;
  let kind,size,rate;
  const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
  if(band==='forest'||band==='grove'){
@@ -65,6 +66,7 @@ function plantForCell(dir,rnd,seed,level,band,basin){
   const patch=noise(scale(dir,RADIUS/24),seed^0x8891);
   const sparse=biome===BIOMES.desert||biome===BIOMES.tundra;
   rate=sparse?.09+.18*patch:.47+.53*patch;
+  if(dry)rate*=1-.88*dry.strength*dry.sand;
   kind='grass';size=(.44+rnd(4)*.81)*(.69+patch)*(sparse?.52:1.);
   if(line<2.8){
    if(temperature<.22||moisture<.32||patch<.34)return null;
@@ -79,6 +81,13 @@ function plantForCell(dir,rnd,seed,level,band,basin){
  } else {
   rate=biome===BIOMES.alpine||biome===BIOMES.desert?.33:.12;
   kind='stone';size=.22+rnd(4)**2*2.35;
+  if(dry){
+   // Blocks collect below steep ledges. Leave mobile sand mostly bare.
+   const apron=dry.strength*clamp(1-Math.abs(dry.radius-.267)/.082,0,1);
+   const patch=noise(scale(dir,RADIUS/57),seed^1231);
+   rate=rate*(1-.96*dry.strength*dry.sand)+apron*patch;
+   size*=1+apron*(.7+1.6*patch)-.68*dry.strength*dry.sand;
+  }
  }
  if(rnd(3)>=rate)return null;
  const cellFrame=landingFrame(dir);
