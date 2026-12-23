@@ -32,8 +32,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
-| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. The [woodland floor](#woodland-floor) has a motion and replacement check. Scree, snow and ice still need route checks. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Woodland floor
+
+The [floor check](../tooling/floor-smoke.mjs) used High 1920 × 1080, Aster, Clear, Chrome 159 on Apple M5. In self-review against `8be1109`, the 2 m stand and close views improved. The former smooth green gaps between clumps now show damp earth, moss and individual fallen leaves. Grass blades and shrub leaves still appear angular. The desert control was byte-identical. Both 96-frame sequences cover 1.4 m out and back at 24 Hz, ending at the starting position. Clearance stayed within 1 cm of 2 m.
+
+The first implementation let a height change under a fixed eye shift the litter. After a 32 m change of terrain origin, luminance error at 1,681 fixed directions fell from 8.94 to 1.55 levels RMS on a 0–255 scale with radial projection. The nearest tested 2 px offset gave 6.51. Eight small walking steps scored 1.44–2.21 versus 19.43–25.20 at the original screen pixels. Mesh differences, lighting and filtering all affect this comparison.
+
+The median of nine draw and one-pixel readback times rose from 6.9 to 8.4 ms looking down without plants and from 11.6 to 13.7 ms in the stand. These diagnostic samples include synchronization. The forest return, seven terrain detail controls and six Reed views passed separately. Large-scale motion and display performance remain unverified.
 
 ### Raised banks
 

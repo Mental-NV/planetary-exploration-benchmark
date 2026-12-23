@@ -135,6 +135,8 @@ Run `PLANET_CLIPS=1 node tooling/swell-smoke.mjs` to capture a High 1080p ocean 
 
 Run `PLANET_CLIPS=1 node tooling/forest-smoke.mjs` to capture a fixed-buffer approach, a nearby trunk, mixed crowns, warm coast and tropical canopy. The probe advances and rewinds wind, captures a 4 s lateral move at 24 Hz, changes sites and quality, then returns to the High stand. Require equal pose, prop counts and PNG bytes on return. Compare `node tooling/props-swap-pixels.mjs` separately to test staged placement against a fresh scatter at walking offsets.
 
+Run `PLANET_CLIPS=1 node tooling/floor-smoke.mjs` to record the 2 m lateral move over woodland litter. The probe also samples a 41 × 41 grid at 18 mm intervals in a separate downward view without vegetation. Project each direction onto the drawn terrain and bilinearly sample its displayed luminance. Compare eight walking steps and a fixed-eye rebuild 32 m east with controls at the original screen positions and four adjacent positions 2 px away. Require less than half the RMS error of the best adjacent offset. The terrain slider must reproduce the original patch on restoration.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.

@@ -83,14 +83,15 @@ float ridgeMoisture(vec3 normal,float h){
  float upstream=pow(1.-abs(2.*noise(p+offset,seed^77u)-1.),4.);
  return .22*clamp((h-1200.)/1000.,0.,1.)*(lee-upstream);
 }
-vec3 landAlbedo(vec3 normal,float h){
+vec3 landAlbedo(vec3 normal,float h,float bank,out float woodland){
  float t=surfaceHeat(normal,h);
- float bank=drainage(normal).z;
  float exposure= ridgeMoisture(normal,h);
  float wet=fbm(normal,7.7,5,seed^753u)+bank+exposure;
  float coast=(1.-smoothstep(24.,94.,h))*smoothstep(.15,.43,t);
  float desert=smoothstep(.57,.74,t)*(1.-smoothstep(.33,.43,wet));
  float forest=smoothstep(.41,.54,wet)*smoothstep(.25,.42,t);
+ woodland=smoothstep(.45,.49,wet)*smoothstep(.25,.34,t)
+          *smoothstep(44.,78.,h)*(1.-smoothstep(2540.,2780.,h));
  float tropical=forest*smoothstep(.68,.81,t)*smoothstep(.47,.59,wet);
  float alpine=smoothstep(2300.,3800.,h);
  float tundra=(1.-smoothstep(.22,.31,t))*smoothstep(.1,.18,t);

@@ -135,13 +135,54 @@ vec4 bankStones(vec3 meters,vec3 radial,float cell,float pixel,out vec3 slope){
  }
  return material;
 }
-// GGX microfacet reflection for damp sand and pebbles. The water film
-// smooths the substrate and increases its reflected sky contribution.
-vec3 bankReflection(vec3 n,vec3 eye,float damp,float shadow){
+// Each 12.5 cm cell can shed a single curled leaf. Only the four
+// surrounding centers can overlap this fragment, including their rims.
+// Return coverage, pigmentation, curl height and contact shade.
+vec4 litter(vec2 meters,ivec2 block,float pixel,float density){
+ vec2 p=meters*8.-.5,f=fract(p);
+ ivec2 id=ivec2(floor(p))+block*65536;
+ vec4 leaf=vec4(0.);
+ for(int i=0;i<4;i++){
+  ivec2 o=ivec2(i&1,i>>1);
+  ivec3 cell=ivec3(id+o,223);
+  float v=hash(cell,seed^1791u);
+  float present=smoothstep(v-.08,v+.08,density);
+  if(present<=0.)continue;
+  vec2 jitter=vec2(hash(cell,seed^761u),hash(cell,seed^1298u))-.5;
+  vec2 d=f-vec2(o)-.70*jitter;
+  float radius=.17+.36*fract(v*23.);
+  if(dot(d,d)>(radius+.11)*(radius+.11))continue;
+  float tint=hash(cell,seed^399u),angle=tint*6.283185;
+  vec2 axis=vec2(cos(angle),sin(angle));
+  float s=dot(d,axis)/radius,t=dot(d,vec2(-axis.y,axis.x))/radius;
+  t+=.24*(fract(v*89.)-.5)*s*s;
+  float aa=clamp(pixel*8./radius,.012,.22);
+  float width=(.15+.37*fract(tint*43.))*max(0.,1.-s*s);
+  float rim=min(width-abs(t),1.-abs(s));
+  float mask=present*smoothstep(-aa,aa,rim);
+  float vein=1.-smoothstep(.015,.035+aa,abs(t));
+  float curl=.0045*abs(t)+.001*s*s+.0008*vein;
+  float shade=present*smoothstep(-aa-.11,-aa,rim);
+  leaf.xyz=mix(leaf.xyz,vec3(1.,.1+.76*fract(tint*113.)+.14*vein,.002+curl),mask);
+  leaf.w=max(leaf.w,shade);
+ }
+ return leaf;
+}
+vec4 leafLayer(vec3 meters,vec3 radial,float pixel,float density){
+ vec3 w=pow(abs(radial),vec3(12.));
+ w/=dot(w,vec3(1.));
+ vec4 layer=vec4(0.);
+ if(w.x>.001)layer+=w.x*litter(meters.yz,detailBlock.yz,pixel,density);
+ if(w.y>.001)layer+=w.y*litter(meters.xz,detailBlock.xz,pixel,density);
+ if(w.z>.001)layer+=w.z*litter(meters.xy,detailBlock.xy,pixel,density);
+ return layer;
+}
+// GGX reflection for wet banks, damp soil and leaf cuticles.
+vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow){
  vec3 halfVector=normalize(eye+sunLocal);
  float v=clamp(dot(n,eye),.01,1.),l=clamp(dot(n,sunLocal),0.,1.);
  float h=clamp(dot(n,halfVector),0.,1.);
- float r=mix(.77,.30,damp),a2=r*r*r*r;
+ float a2=r*r*r*r;
  float d=1.+h*h*(a2-1.);
  float distribution=a2/(3.141593*d*d);
  float visibility=.5/max(.001,l*sqrt(v*v*(1.-a2)+a2)+v*sqrt(l*l*(1.-a2)+a2));
@@ -176,11 +217,14 @@ void main(){
 #endif
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=swellPatch?normalize(smoothNormal):normalize(mix(geometric,normalize(smoothNormal),highland*.87));
- vec3 base=landAlbedo(wNormal,reliefM);
+ float woodland;
+ vec3 base=landAlbedo(wNormal,reliefM,network.z,woodland);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
  vec3 meters=detailOffset+relativeWorld;
  vec3 ground=base;
+ float floorWeight=woodland*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
+ float floorHeight=0.,roughness=.9,moisture=0.;
  if(textures>0.&&waterline> -1.5){
   float patches=terrainBand(meters,pixel,512.,66u);
   float ribs=terrainBand(meters,pixel,32.,147u);
@@ -207,11 +251,54 @@ void main(){
    surface=mix(surface,rock,exposed*.85);
   }
   ground=mix(base,surface,textures);
+  if(floorWeight>0.){
+   // Follow the same 152 m stand density as plantForCell. Humus is
+   // exposed in openings between cushions of moss.
+   float stand=noise(wNormal*(6371000./152.),seed^0xb731u);
+   // Anchor fine features to latitude and longitude even when a mesh
+   // replacement changes elevation. swellInfo.x holds eye height above
+   // mean radius in metres. Recover local height without subtracting radii.
+   float rise=dot(relativeWorld,normalize(worldCamera));
+   float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
+   vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
+   float fleck=terrainBand(floorMeters,pixel,.25,256u);
+   float tufts=terrainBand(floorMeters,pixel,.0625,783u);
+   float grit=terrainBand(floorMeters,pixel,.015625,447u);
+   float fuzz=terrainBand(floorMeters,pixel,.0078125,462u);
+   float pores=.29*fleck+.32*tufts+.24*grit+.15*fuzz;
+   float moistureBias=.39*(grains-.5)+.22*(stand-.5);
+   float moss=smoothstep(.375,.58,pores+moistureBias);
+   vec3 earth=mix(vec3(.029,.015,.008),vec3(.183,.092,.044),smoothstep(.26,.75,pores));
+   vec3 turf=mix(vec3(.035,.058,.013),vec3(.13,.21,.046),smoothstep(.24,.73,pores));
+   vec3 bed=mix(earth,turf,moss)*(.45+.56*grit+.54*fuzz);
+   float gain=1.-smoothstep(.004,.024,pixel);
+   float cover=0.;
+   if(gain>0.){
+    float density=clamp(.09+.65*stand+1.35*(fleck-.5),0.,1.);
+    vec4 leaf=leafLayer(floorMeters,wNormal,pixel,density)*gain;
+    cover=leaf.x;
+    vec3 dry=mix(vec3(.091,.027,.009),vec3(.45,.218,.048),leaf.y/max(.001,cover));
+    bed=mix(bed*(1.-.52*leaf.w),dry*(.65+.70*grit),cover);
+    floorHeight=leaf.z;
+   }
+   moisture=.68*(1.-moss)*(1.-cover);
+   roughness=mix(mix(.64,.94,moss),.46,cover);
+   floorWeight*=.61+.39*smoothstep(.12,.49,stand);
+   float cushion=smoothstep(.31,.67,.55*fleck+.45*tufts+moistureBias);
+   floorHeight+=.023*cushion+.010*tufts+(.005*grit+.002*fuzz)*(1.-cover);
+   ground=mix(ground,bed,floorWeight);
+  }
  }
  float daylight=worldDay(wNormal,sun);
  float shadowLight=(1.-.53*cloudOcclusion(worldFragment,sun))*(1.-.62*ridgeShade(localPos,n));
  vec3 eye=normalize(-cameraRelative);
  vec3 groundN=n;
+ // Recover a tangent gradient from the scalar relief, with derivatives
+ // evaluated outside the material branches to retain complete pixel quads.
+ vec3 dx=dFdx(cameraRelative),dy=dFdy(cameraRelative);
+ vec3 u=cross(dy,n),v=cross(n,dx);
+ vec3 gradient=(dFdx(floorHeight)*u+dFdy(floorHeight)*v)/max(1.e-9,abs(dot(dx,u)));
+ if(floorWeight>0.)groundN=normalize(n-floorWeight*gradient/max(1.,1.4*length(gradient)));
  float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)));
  float damp=0.;
  if(bank>0.){
@@ -309,7 +396,8 @@ void main(){
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),foam)*(.027+.973*daylight);
  vec3 dry=ground*lit;
- if(bank>0.&&ocean<1.)dry+=bank*daylight*bankReflection(groundN,eye,damp,shadowLight);
+ if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,shadowLight);
+ if(floorWeight>0.)dry+=floorWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,shadowLight);
  vec3 c=mix(dry,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
