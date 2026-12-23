@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.12';
+export const WORLD_VERSION='aster-3.13';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -50,6 +50,21 @@ export function drainage(id){
   return {id:id+'/'+key,next:next&&id+'/'+next,flow:amount};
  });
 }
+// Compare the valley sides just beyond the channel carve. A water level
+// above both sides would force a narrow ridge of fill under the river.
+function valleySide(b,x,y,w){
+ const side=k=>naturalRelief(watershedDirection(b,x+k*w,y),b.seed);
+ return Math.max(side(-3.5),side(3.5));
+}
+function forkCost(b,forkSide){
+ const site={...b,forkSide};
+ let cost=0;
+ for(let y=JUNCTION;y<=-24000;y+=500){
+  const limit=valleySide(b,forkCenter(site,y),y,b.fork);
+  cost+=Math.max(0,riverSurface(b,y)-limit)**2;
+ }
+ return cost;
+}
 // Follow the bent channel to the first cross-section open to the sea.
 // The same samples also constrain the water profile below the valley sides.
 function fitOutlet(b,seed){
@@ -63,10 +78,20 @@ function fitOutlet(b,seed){
  // Eight reaches from sea to spillway, shared with the orbital shader.
  // Bound each downstream station by its upstream neighbor, including flats.
  const stages=new Float32Array(9);
- stages[8]=b.level;
+ const sides=y=>valleySide(b,riverCenter(b,y),y,riverHalfWidth(b,y));
+ // Seat the lake low enough that its outlet drains into a valley. The
+ // first half-reach has little gradient beside the level spillway.
+ const spill=-1.3*b.length;
+ let level=b.level;
+ for(let i=0;i<=8;i++){
+  const y=lerp(spill,mouth,i/128);
+  level=Math.min(level,sides(y)-4);
+ }
+ stages[8]=Math.max(80,level);
  for(let i=7;i>0;i--){
-  const t=i/8,y=lerp(mouth,-1.3*b.length,t);
-  stages[i]=Math.min(stages[i+1],b.level*t,Math.max(i,floor(y)-4));
+  const t=i/8,y=lerp(mouth,spill,t);
+  const limit=Math.min(floor(y),sides(y-b.trunk),sides(y),sides(y+b.trunk));
+  stages[i]=Math.min(stages[i+1],stages[8]*t,Math.max(i,limit-4));
  }
  // Equal station spacing lets us express the Hermite tangents in metres
  // per reach. The harmonic mean preserves monotonicity and flat pools.
@@ -75,19 +100,22 @@ function fitOutlet(b,seed){
   const a=stages[i]-stages[i-1],c=stages[i+1]-stages[i];
   if(a>0&&c>0)tangents[i]=2*a*c/(a+c);
  }
- return {...b,level:stages[8],mouth,stages,tangents};
+ const site={...b,level:stages[8],mouth,stages,tangents};
+ site.forkSide=forkCost(site,1)<=forkCost(site,-1)?1:-1;
+ return site;
 }
 export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
  const catchments=outlets(seed).map((site,i)=>{
   const id=i?'Vale':'Reed',graph=drainage(id);
-  const temperature=surfaceHeat(site.d,site.level);
-  const glaciation=1-smooth((temperature-.33)/.09);
-  const terminus=90+1870*smooth((temperature-.19)/.17);
-  return fitOutlet({...site,id,graph,seed,glaciation,terminus,width:14500+8500*hash(11+i,7,19,seed),
+  const fitted=fitOutlet({...site,id,graph,seed,width:14500+8500*hash(11+i,7,19,seed),
    length:9500+7000*hash(7+i,11,23,seed),depth:83+35*hash(3+i,17,29,seed),
    trunk:420*Math.sqrt(graph[2].flow),fork:420*Math.sqrt(graph[3].flow),
    estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION},seed);
+  const temperature=surfaceHeat(fitted.d,fitted.level);
+  const glaciation=1-smooth((temperature-.33)/.09);
+  const terminus=90+1870*smooth((temperature-.19)/.17);
+  return {...fitted,glaciation,terminus};
  });
  const state=catchments[0]??null;
  if(state)state.secondary=catchments[1]??null;
@@ -170,7 +198,7 @@ export function orbitalDatum(d,primary){
 }
 export function forkCenter(b,y){
  const distance=Math.max(0,y-JUNCTION);
- return riverCenter(b,y)+.78*distance+460*Math.sin(distance/1800);
+ return riverCenter(b,y)+b.forkSide*(.78*distance+460*Math.sin(distance/1800));
 }
 function riverProfile(d,b){
  const x=dot(d,b.east)*RADIUS,y=dot(d,b.north)*RADIUS;
@@ -265,18 +293,19 @@ export function bankMoisture(d,seed){
 
 // Bind the same two planet-fixed frames to the analytic and mesh passes.
 export function waterUniforms(gl,program){
- const fields=['center','east','north','lake','widths','stages[0]','glacier','tangents[0]'];
+ const fields=['center','east','north','lake','widths','stages[0]','glacier','tangents[0]','forkSide'];
  const slots=[0,1].map(i=>fields.map(k=>gl.getUniformLocation(program,'basins['+i+'].'+k)));
  let loaded;
  return seed=>{
   if(seed===loaded)return;
   const b=basinForSeed(seed);
   [b,b?.secondary].forEach((site,i)=>{
-   const [center,east,north,lake,widths,stages,glacier,tangents]=slots[i];
+   const [center,east,north,lake,widths,stages,glacier,tangents,forkSide]=slots[i];
    if(!site){gl.uniform4f(lake,0,0,0,0);return;}
    gl.uniform3fv(center,site.d);gl.uniform3fv(east,site.east);gl.uniform3fv(north,site.north);
    gl.uniform4f(lake,site.width,site.length,site.depth,site.level);
    gl.uniform4f(widths,site.trunk,site.fork,site.estuary,site.mouth);
+   gl.uniform1f(forkSide,site.forkSide);
    gl.uniform1fv(stages,site.stages);
    gl.uniform1fv(tangents,site.tangents);
    gl.uniform3f(glacier,site.glaciation,site.terminus,riverCenter(site,2.4*site.length));

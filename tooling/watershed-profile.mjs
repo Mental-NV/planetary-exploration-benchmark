@@ -1,8 +1,38 @@
 // Full transverse sections for the outlet test in docs/test-method.md.
 import {mkdir,writeFile} from 'node:fs/promises';
-import {seedFromText} from '../src/world.js';
-import {relief} from '../src/landing.js';
-import {WORLD_VERSION,basinForSeed,forkCenter,localWaterLevel,riverCenter,riverHalfWidth,waterlineFor,watershedDirection} from '../src/inland-water.js';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=pathToFileURL(resolve(process.env.PLANET_SOURCE??'.','src')+'/');
+const {seedFromText}=await import(new URL('world.js',root));
+const {relief}=await import(new URL('landing.js',root));
+const {WORLD_VERSION,basinForSeed,forkCenter,localWaterLevel,riverCenter,riverHalfWidth,waterlineFor,watershedDirection}=
+ await import(new URL('inland-water.js',root));
+
+// Check the visible surface at the edge of the carve on both flanks,
+// including points where a second channel crosses the section.
+async function valleySides(file,seed,primary,b){
+ const samples=['reach,x_m,y_m,half_width_m,water_m,left_m,right_m,above_both_m'];
+ const result={};
+ for(const reach of ['main','fork']){
+  const fork=reach==='fork';
+  const stats=result[reach]={stations:0,over24:0,max:0};
+  for(let y=fork?b.junction:b.mouth;y<=(fork?-24000:-1.3*b.length);y+=100){
+   const x=fork?forkCenter(b,y):riverCenter(b,y),width=fork?b.fork:riverHalfWidth(b,y);
+   const level=localWaterLevel(watershedDirection(b,x,y),primary);
+   const sides=[-3.5,3.5].map(k=>{
+    const d=watershedDirection(b,x+k*width,y);
+    return Math.max(relief(d,seed,primary),localWaterLevel(d,primary));
+   });
+   const delta=level-Math.max(...sides);
+   samples.push([reach,x,y,width,level,...sides,delta].join(','));
+   stats.stations++;
+   if(delta>24)stats.over24++;
+   if(delta>stats.max){stats.max=delta;stats.y=y;}
+  }
+ }
+ await writeFile(file,samples.join('\n')+'\n');
+ return result;
+}
 
 // Keep the outlet grid separate so earlier and later reports can be diffed.
 async function upstream(file,seed,primary,b){
@@ -74,6 +104,7 @@ for(const name of names.length?names:['Aster','Voyager','Night','123']){
   const path=dir+'/'+encodeURIComponent(name)+'-'+b.id;
   await writeFile(path+'.csv',rows.join('\n')+'\n');
   result.upstream=await upstream(path+'-upstream.csv',seed,primary,b);
+  result.sides=await valleySides(path+'-sides.csv',seed,primary,b);
   report.push(result);
   console.log(name,b.id,b.mouth,result.raised,result.offshoreBanks,result.seaFlanks,
    ...['original','bed','water'].map(k=>result.landing[k].toFixed(1)),result.landing.left,result.landing.right,result.upstream);

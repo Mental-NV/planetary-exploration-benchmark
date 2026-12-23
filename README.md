@@ -22,7 +22,9 @@ On small screens, **Flight console** starts collapsed so you can select a point 
 
 To explore a watershed, choose **Reed river mouth** or **Vale river mouth** under **Destination**. The pilot lands on a bank about 6.5 km upstream of the outlet. **River valley** and **Lake shore** visit Reed’s headwaters. The `aster-3.2` generator fits river mouths to the coastline. Earlier bank coordinates can now be offshore. Save the generator version with the seed and coordinates when comparing visits.
 
-The current generator, `aster-3.12`, adds wind-shaped trees on cool, exposed slopes. Try **Voyager** at `44.195906, 48.222013` and look south across the slope. The tree forms and heights can differ from earlier visits.
+The current generator, `aster-3.13`, fits spillway levels and tributary routes to the valley sides. With seed **Night**, enter `-15.234555, 24.469333` to hover over Reed’s tributary. A saved site near a fork may now be dry. Lake levels and nearby plantings can change between versions.
+
+Generator `aster-3.12` added wind-shaped trees on cool, exposed slopes. Try **Voyager** at `44.195906, 48.222013` and look south across the slope. The tree forms and heights can differ from earlier visits.
 
 Version `aster-3.11` smooths changes in river slope. Water and bank heights between the lake and sea can differ from earlier versions. Version `aster-3.10` added rocks and wakes in shallow rivers. Try **Aster** at `7.395628, 108.10345` to explore a rocky stretch of the Reed. The dry canyons and dunes arrived in `aster-3.9`. Try `-3.5, 104.5` for the sand basin or `-3.51358, 104.5` for the rockfall. Heights and object placement in dry uplands can differ from earlier versions.
 

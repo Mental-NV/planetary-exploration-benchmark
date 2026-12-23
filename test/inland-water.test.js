@@ -72,6 +72,26 @@ import {terrainSource} from '../src/refinement.js';
 // Include the two post-freeze survey draws in future drainage regressions.
 const catchmentSeeds=['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c'];
 
+test('outlets and forks stay within one channel depth of at least one valley side',()=>{
+ for(const name of catchmentSeeds){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   for(const fork of [true,false]){
+    const start=fork?b.junction:b.mouth,end=fork?-24000:-1.3*b.length;
+    for(let y=start;y<=end;y+=100){
+     const x=fork?forkCenter(b,y):riverCenter(b,y),w=fork?b.fork:riverHalfWidth(b,y);
+     const side=sign=>{
+      const d=watershedDirection(b,x+sign*3.5*w,y);
+      return Math.max(relief(d,seed,primary),localWaterLevel(d,primary));
+     };
+     const above=riverSurface(b,y)-Math.max(side(-1),side(1));
+     assert.ok(above<=24,JSON.stringify({name,id:b.id,fork,y,above}));
+    }
+   }
+  }
+ }
+});
+
 test('outlet reaches retain their surveyed elevations and join without a change of slope',()=>{
  for(const name of catchmentSeeds){
   const primary=basinForSeed(seedFromText(name));

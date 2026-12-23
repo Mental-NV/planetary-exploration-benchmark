@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.12`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.13`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -24,7 +24,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
-| W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
+| W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. [Valley profiles](#valley-profiles) check inland fill. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings) checked picks, plant roots, telemetry and hover height. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. Review the moving waterline between sampled points. |
 | V1a · Sky and exposure | Partial | [Startup framing](#startup-framing), HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. The [night walk](#night-forest) used manual exposure. Check adaptation during a longer night flight. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. [Forest haze](#night-forest) follows the sun. Review thin shadows and changing sun angles. |
@@ -54,6 +54,16 @@ The first adjustment faded with camera altitude. It introduced a 37-level blue s
 The [gallery](../tooling/scenic-gallery.mjs) matched 38 Aster poses between `f4896bf` and `6977b27` in Chrome 159 on Apple M5, High 1920 × 1080 at DPR 1. Each build supplied 14 named views and eight biomes at 2, 100 and 1,000 m, all at 35 s and exposure 1. The HUD startup images were captured separately. The [motion study](../tooling/water-review.mjs) on `6977b27` recorded 96 frames per water type at 24 Hz, 12 m above water in Clear at local noon. Each view changed after one second and returned exactly on rewind.
 
 The [offline form check](../tooling/review-smoke.mjs) played all three four-second clips, decoded 36 images and round-tripped 25 synthetic observations through local download and scoring. No independent ratings have been collected. See the [blind review procedure](test-method.md#visual-comparison) to generate a new randomized kit.
+
+### Valley profiles
+
+On `82e9a99`, Night's Reed tributary appeared to flow on top of a ridge. The [valley survey](../tooling/watershed-profile.mjs) found 105 of 5,142 main-stem stations and 86 of 2,172 fork stations more than one nominal channel depth above **both** valley sides. Voyager Vale reached 294.80 m above the higher side and Night Reed reached 343.49 m. The 24 m threshold is a regression check for inland fill. The separate offshore check still requires zero artificial banks.
+
+With `aster-3.13`, the maximum over those stations was 13.92 m on the main stems and 15.03 m on the forks, rounded up. None exceeded 24 m. The six-seed downstream check retained all 16,643 wet stations with no rise in water level downstream. The outlet grids still found zero raised offshore stretches. At 100 m spacing these profiles can miss smaller features, and a single steep side can still support the channel.
+
+The [oblique comparison](../tooling/valley-smoke.mjs) held eye position within 0.001 mm and matched environment and basis across five camera sweeps on Chrome 159, Apple M5, High 1920 × 1080. All five returned to identical pixels on each build. Night's fork followed the opposite side of the valley. In the new view the enclosing slopes rose above the channel. The 96-step median draw plus readback on its previous route fell from 30.7 to 25.7 ms and on the new route rose from 28.6 to 48.0 ms under concurrent load. Terrain submissions for the initial view on the new route grew from 172,218 to 232,215 triangles. The upstream end appeared squared off in both builds.
+
+All 216 [shoreline comparisons](../tooling/shoreline-smoke.mjs) across outlets, springs, lake margins, junctions and forks had zero pixel shift. Each fork centre was wet in both passes. Eight lake hovers, the orbital bank picks, river motion and four live bank replacement sites passed again. Across 168 sections, each preset matched all 6,136 wet and 2,093 dry classifications and met the 5 cm replacement limit. The largest change was 2.36 cm on Low and 3.46 cm on Medium through Ultra, rounded up.
 
 ### Replacement survey
 

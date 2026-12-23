@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {launchBrowser} from './headless-browser.mjs';
-import {basinForSeed,riverCenter,watershedDirection,WORLD_VERSION} from '../src/inland-water.js';
+import {basinForSeed,forkCenter,riverCenter,watershedDirection,WORLD_VERSION} from '../src/inland-water.js';
 import {dot,seedFromText} from '../src/world.js';
 import {landingFrame} from '../src/landing.js';
 
@@ -13,10 +13,10 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  const group=process.env.PLANET_SHORES??'flight';
- assert.ok(['flight','all','springs','inland','survey'].includes(group),'Unknown PLANET_SHORES group');
+ assert.ok(['flight','all','springs','inland','survey','forks'].includes(group),'Unknown PLANET_SHORES group');
  const all=group!=='flight';
  const reference=['Aster','Voyager','Night','123'],survey=['Survey-f82229cb90','Survey-c56a77f85c'];
- const seeds=group==='survey'?survey:group==='inland'?[...reference,...survey]:all?reference:['Aster'];
+ const seeds=group==='survey'?survey:['inland','forks'].includes(group)?[...reference,...survey]:all?reference:['Aster'];
  const sites=seeds.flatMap(seed=>{
   const primary=basinForSeed(seedFromText(seed));
   return (all?[primary,primary.secondary]:[primary]).flatMap(b=>{
@@ -26,6 +26,7 @@ try{
    const yaw=Math.atan2(dot(outlet,frame.east),dot(outlet,frame.north));
    const coast={seed,basin:b.id,y,yaw,phases:all?['survey','mouth']:['descent','ascent','survey']};
    const head={seed,basin:b.id,y:2.4*b.length+b.glaciation*b.terminus-850,phases:[group==='survey'?'head':'survey']};
+   if(group==='forks')return [{seed,basin:b.id,y:-31000,x:forkCenter(b,-31000),phases:['fork']}];
    if(group==='inland')return [{seed,basin:b.id,y:-b.length,phases:['spillway']},
     {seed,basin:b.id,y:b.junction,phases:['junction']}];
    return group==='survey'?[coast,head]:[group==='springs'?head:coast];
@@ -40,12 +41,12 @@ try{
    for(const id of ['weather','waves','wind'])document.getElementById(id).value='0';
    document.querySelector('#vegetation').checked=false;
   });
-  for(const {seed,basin,y,yaw,phases} of sites){
+  for(const {seed,basin,x,y,yaw,phases} of sites){
    await page.evaluate(seed=>{
     document.querySelector('#seed').value=seed;
     document.querySelector('#regenerate').click();
    },seed);
-   if(all)await page.evaluate(([id,y,h])=>planetProbe.watershedScene(id,y,h),[basin,y,4500]);
+   if(all)await page.evaluate(([id,y,x])=>planetProbe.watershedScene(id,y,4500,x),[basin,y,x]);
    for(const phase of phases){
     if(!all)await page.evaluate(([id,y,h])=>planetProbe.watershedScene(id,y,h),[basin,y,phase==='survey'?4500:250]);
     for(const alt of [15500,10000,4500])for(const mode of masks?['far','near']:['normal']){
@@ -60,6 +61,7 @@ try{
       if(mode!=='normal'){
        const pixels=new Uint8Array(4*w*h);
        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+       if(phase==='fork'&&pixels[4*((h/2)*w+w/2)+2]<=100)throw Error('Missing water at the surveyed fork centre');
        const edges=extractEdges(pixels,w,h);
        if(mode==='far')window.farEdges=edges;
        else for(const key of ['shore','horizon']){

@@ -32,7 +32,7 @@ float shoreline(vec3 d,float base,vec3 network){
 }
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
-struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9],tangents[9];};
+struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9],tangents[9],forkSide;};
 uniform Basin basins[2];
 float glacierAxis(Basin b,float s){
  return mix(b.glacier.z,.48*b.lake.x,smoothstep(0.,4900.,s))+225.*sin(s/790.);
@@ -88,11 +88,11 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice,out vec3 deposits){
     -1550./7290000.*sin((y-len*.55)/2700.)-660./2102500.*sin(y/1450.);
    if(y>=-42000.&&y< -22000.){
     float dist=y+42000.;
-    float fork=cx+.78*dist+460.*sin(dist/1800.);
+    float fork=cx+b.forkSide*(.78*dist+460.*sin(dist/1800.));
     float branch=length(vec2(p.x-fork,max(0.,y+24000.)))/b.widths.y-1.;
     float forkWeight=smoothstep(0.,850.,dist)*smoothstep(-.15,.15,river-branch);
-    slope+=forkWeight*(.78+460./1800.*cos(dist/1800.));
-    curvature-=forkWeight*460./3240000.*sin(dist/1800.);
+    slope+=forkWeight*b.forkSide*(.78+460./1800.*cos(dist/1800.));
+    curvature-=forkWeight*b.forkSide*460./3240000.*sin(dist/1800.);
     axis=mix(cx,fork,forkWeight);
     river=min(river,branch);
    }
