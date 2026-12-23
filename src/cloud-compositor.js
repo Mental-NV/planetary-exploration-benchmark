@@ -49,18 +49,19 @@ vec3 radiance(vec2 at){
  vec3 c=texture(sceneColor,at).rgb;
  return hdr?c:c*c*4.;
 }
-// Reconstruct the four cloud samples with the depth used for each march.
+// Integrate a small tent around the nearest volume sample, weighting each
+// ray by the depth used for its march. Smooth out the interleaved offsets.
 // If every tap missed a fine silhouette, use its closest depth match.
 vec4 filteredCloud(){
- vec2 size=vec2(textureSize(volume,0)),p=uv*size-.5,f=fract(p);
+ vec2 size=vec2(textureSize(volume,0)),p=uv*size-.5;
  float center=texture(sceneDepth,uv).r;
  vec4 sum=vec4(0.),best=vec4(0.);
  float total=0.,nearest=2.;
- for(int i=0;i<4;i++){
-  vec2 corner=vec2(i&1,i>>1),at=(floor(p)+corner+.5)/size;
-  vec2 bilinear=mix(1.-f,f,corner);
+ for(int i=0;i<9;i++){
+  vec2 tap=floor(p+.5)+vec2(i%3-1,i/3-1),at=(tap+.5)/size;
+  vec2 weight=1.5-abs(tap-p);
   float dz=abs(texture(sceneDepth,at).r-center);
-  float w=bilinear.x*bilinear.y/(1.+dz*dz*24000.);
+  float w=weight.x*weight.y/(1.+dz*dz*24000.);
   vec4 c=texture(volume,at);
   if(dz<nearest){best=c;nearest=dz;}
   sum+=c*w;total+=w;

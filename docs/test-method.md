@@ -163,6 +163,8 @@ Run `PLANET_CLIPS=1 node tooling/canopy-smoke.mjs` for the distant canopy. At 1,
 
 Run `PLANET_CLIPS=1 node tooling/floor-smoke.mjs` to record the 2 m lateral move over woodland litter. The probe also samples a 41 × 41 grid at 18 mm intervals in a separate downward view without vegetation. Project each direction onto the drawn terrain and bilinearly sample its displayed luminance. Compare eight walking steps and a fixed-eye rebuild 32 m east with controls at the original screen positions and four adjacent positions 2 px away. Require less than half the RMS error of the best adjacent offset. The terrain slider must reproduce the original patch on restoration.
 
+Run `PLANET_CLIPS=1 node tooling/cloud-motion-smoke.mjs` to capture a descent and return through each weather regime. The probe disables waves and vegetation. Compare the central 720 × 720 RGB patch at 35 s and 95 s against a frozen 90° roll with the patch rotated back. Require exact repeats on rewind, in calm air and with identical wind travel at twice the speed. Clear must be invariant to wind. For a separate 15-view comparison run `PLANET_VIEWPORT_WIDTH=1920 PLANET_VIEWPORT_HEIGHT=1080 node tooling/cloud-structure.mjs`. Set `PLANET_EVIDENCE` separately per build and check the recorded poses before comparing.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.

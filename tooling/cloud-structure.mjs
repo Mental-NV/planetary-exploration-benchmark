@@ -1,12 +1,14 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-cloud-structure';
 const quality=process.env.PLANET_QUALITY??'high';
 const viewport={width:Number(process.env.PLANET_VIEWPORT_WIDTH??640),height:Number(process.env.PLANET_VIEWPORT_HEIGHT??400)};
 const scenes=[
+ ['orbit',50000000,'space',Math.PI/2,0,'.38'],
+ ['regional',400000,'sea',1.22,0,'.38'],
  ['above',12500,'land',.30,0,'.38'],
+ ['overcast',9500,'sea',.78,2100,'.72'],
  ['inside',3450,'sea',.22,0,'.38'],
  ['inside-offset',3450,'sea',.22,4800,'.38'],
  ['inside-storm',3450,'sea',.22,0,'1'],
@@ -20,7 +22,7 @@ const scenes=[
  ['ground-storm',2,'Temperate forest',.08,0,'1'],
 ];
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport,deviceScaleFactor:1});
  const errors=[];
@@ -37,8 +39,28 @@ try {
    document.querySelector('#weather').value=config.weather;
    const p=window.planetProbe,pose=p.galleryPose({...config,yaw:config.altitude===2?.85:Math.PI});
    const c=document.querySelector('canvas'),g=c.getContext('webgl2');
+   const times=[],pixel=new Uint8Array(4);
+   for(let i=0;i<8;i++){
+    const start=performance.now();
+    p.freezeAt(35);
+    g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,pixel);
+    if(i)times.push(performance.now()-start);
+   }
+   // Compare luma several pixels apart to avoid counting the ray jitter
+   // itself as detail. Keep the two axes separate for horizontal bands.
+   const w=Math.min(720,c.width),h=Math.min(360,c.height);
+   const pixels=new Uint8Array(w*h*4);
+   g.readPixels((c.width-w)>>1,(c.height-h)>>1,w,h,g.RGBA,g.UNSIGNED_BYTE,pixels);
+   const luma=i=>.21*pixels[4*i]+.72*pixels[4*i+1]+.07*pixels[4*i+2];
+   let x2=0,y2=0;
+   for(let y=0;y<h-16;y++)for(let x=0;x<w-16;x++){
+    const i=y*w+x;
+    x2+=(luma(i)-luma(i+16))**2;
+    y2+=(luma(i)-luma(i+16*w))**2;
+   }
+   const rms=[x2,y2].map(n=>Math.sqrt(n/((w-16)*(h-16))));
    const png=c.toDataURL('image/png').split(',')[1];
-   return {png,pose,stats:p.stats(),cloudCenter:Number(config.weather)>0?p.cloudCenter():null,glError:g.getError(),lost:g.isContextLost()};
+   return {png,pose,view:p.view(),rms,times,stats:p.stats(),cloudCenter:Number(config.weather)>0?p.cloudCenter():null,glError:g.getError(),lost:g.isContextLost()};
   },{altitude,site,pitch,eastOffset,weather});
   assert.equal(view.glError,0,name);assert.equal(view.lost,false,name);
   if(name.startsWith('inside'))assert.ok(view.pose.worldAltitude>2400&&view.pose.worldAltitude<5300,name);
@@ -46,7 +68,7 @@ try {
   assert.ok(png?.length>1000,name+' missing image');
   await writeFile(dir+'/'+name+'.png',Buffer.from(png,'base64'));
   views.push({name,weather,eastOffset,...view});
-  console.log(name,view.pose.worldAltitude.toFixed(1),view.stats.cloud);
+  console.log(name,...view.rms.map(x=>x.toFixed(2)),view.times.toSorted((a,b)=>a-b)[3].toFixed(1));
  }
  assert.deepEqual(errors,[]);
  await writeFile(dir+'/poses.json',JSON.stringify({quality,errors,views},null,2));

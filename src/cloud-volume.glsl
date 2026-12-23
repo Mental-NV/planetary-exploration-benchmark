@@ -8,7 +8,7 @@ uniform float cloudFootprint;
 float cloudCover(vec3 p){
  return fbm(normalize(p),13.,3,seed^97u)+.09*(noise(p*180.,seed^18u)-.5);
 }
-float cloudDensity(vec3 p,float cover,bool budget){
+float cloudDensity(vec3 p,float cover,bool budget,float stride){
  float altitude=(length(p)-1.)*6371000.;
  vec3 normal=p/length(p);
  // Cloud columns keep a coherent footprint from below to above. Their
@@ -19,15 +19,30 @@ float cloudDensity(vec3 p,float cover,bool budget){
   float band=noise(normal*38.,seed^675u);
   core=mix(core,.5+.5*(band-.5)+.4*(cover-.5),footprint);
  }
- float tower=smoothstep(.35-.15*weather,.72-.12*weather,core);
- float baseHeight=1750.+(1.-tower)*560.;
- float topHeight=2850.+tower*4200.;
- float shape=smoothstep(baseHeight,baseHeight+720.,altitude)*(1.-smoothstep(topHeight-850.,topHeight,altitude));
- float base=noise(p*1350.,seed^519u);
- float lobes=budget?base:base*.67+noise(p*3800.,seed^770u)*.33;
- float edge=cover*.48+core*.44+mix(lobes,.5,footprint)*.08;
- edge-=footprint*.044;
- return shape*smoothstep(.50-.17*weather,.64-.17*weather,edge)*weather*2.7;
+ // A grazing ray may travel several kilometres between samples. Smooth
+ // each octave toward its mean when the ray stride or a pair of display
+ // pixels is wider than a lobe. Both widths are in planet radii.
+ float span=max(stride,2.*cloudFootprint/6371000.);
+ float baseGain=1.-smoothstep(.00028,.0011,span);
+ float lobeGain=1.-smoothstep(.00012,.00049,span);
+ float fineGain=1.-smoothstep(.000025,.00018,span);
+ float base=baseGain>0.?mix(.5,noise(p*1350.,seed^519u),baseGain):.5;
+ float lobe=lobeGain>0.?mix(.5,noise(p*4200.,seed^770u),lobeGain):.5;
+ // Correlate column depth with the rising lobes. Retain the same large
+ // shapes in sun rays, reflections and shadows as in the view march.
+ float cell=mix(.63*base+.37*lobe,.5,footprint);
+ float tower=smoothstep(.35-.15*weather,.72-.12*weather,core+.43*(cell-.5));
+ float baseHeight=1620.+(1.-tower)*630.+240.*(1.-cell);
+ float topHeight=2680.+tower*3870.+610.*cell;
+ float shape=smoothstep(baseHeight,baseHeight+560.,altitude)*(1.-smoothstep(topHeight-920.,topHeight,altitude));
+ if(shape<=0.)return 0.;
+ float edge=cover*.48+core*.44+cell*.08-footprint*.044;
+ if(footprint<1.){
+  float detail=(budget||fineGain<=0.)?.5:mix(.5,noise(p*16300.,seed^341u),fineGain);
+  edge+=(1.-footprint)*(.42*(cell-.5)+.19*(lobe-.5)+.19*(detail-.5));
+ }
+ // Full coverage does not imply uniform optical depth inside the core.
+ return shape*smoothstep(.50-.17*weather,.64-.17*weather,edge)*weather*2.7*(.43+1.14*cell);
 }
 // Advection is tangential. Translating radii as well as directions
 // would drive the entire cloud deck underground after a long flight.
@@ -45,7 +60,7 @@ float cloudOcclusion(vec3 p,vec3 ray){
   float t=hit(p,ray,radius).y;
   if(t<=0.)continue;
   vec3 q=windPoint(p+ray*t);
-  optical+=cloudDensity(q,cloudCover(q),true);
+  optical+=cloudDensity(q,cloudCover(q),true,.00015);
  }
  return 1.-exp(-optical*.86);
 }
@@ -87,9 +102,12 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
   } else macro=cloudCover(windPoint(camera+ray*((start+end)*.5)));
   if(max(macro,backMacro)<.19)return vec4(0.);
  }
- float stormLight=budget?0.:smoothstep(.50,.92,weather);
- // Stable interleaved offsets soften grazing-ray sampling bands.
- float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
+ // Neighboring rays cover the whole interval. Restricting the offset
+ // to its center leaves gaps that line up into layers at grazing angles.
+ ivec2 pixel=ivec2(gl_FragCoord.xy);
+ float phase=hash(ivec3(pixel/3,0),971u);
+ int stratum=(pixel.x%3)*3+pixel.y%3;
+ float jitter=fract(phase+float(stratum)*(4./9.))-.5;
  float trans=1.;
  vec3 lit=vec3(0.);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
@@ -100,29 +118,27 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
    lo=mix(lo,shortRange*(exp(a*growth)-1.),local);
    hi=mix(hi,shortRange*(exp(b*growth)-1.),local);
   }
-  float ds=hi-lo,distance=(hi+lo)*.5+jitter*ds*.66;
+  float ds=hi-lo,distance=(hi+lo)*.5+jitter*ds;
   bool farSide=gap>0.&&distance>=nearLength;
   float fromEye=start+distance+(farSide?gap:0.);
   vec3 p=camera+ray*fromEye;
   vec3 samplePoint=windPoint(p);
   float cover=budget?(farSide?backMacro:macro):cloudCover(samplePoint);
-  float den=cloudDensity(samplePoint,cover,budget);
+  float den=cloudDensity(samplePoint,cover,budget,ds);
   if(den>.005){
-   float cn=budget?den*.52:cloudDensity(windPoint(p+sun*.00024),cover,budget);
-   float illum=smoothstep(-.16,.16,dot(normalize(p),sun));
-   float shadow=exp(-cn*.58);
-   float opacity=1.-exp(-den*ds*1350.);
-   float light=.54+scatter*shadow*.68;
-   float detailLight=stormLight*(1.-smoothstep(.00038,.00155,fromEye));
-   if(detailLight>0.){
-    // Approximate patchy sunward occlusion using one wind-advected light
-    // field. Evaluate it in the cloud, not at camera coordinates.
-    vec3 lamp=samplePoint+sun*.00052;
-    float skyGap=smoothstep(.24,.76,noise(lamp*9200.,seed^904u));
-    float hSample=(length(p)-1.)*6371000.;
-    float interior=smoothstep(2200.,3200.,hSample)*(1.-smoothstep(5100.,6900.,hSample));
-    light*=mix(1.,.44+.81*skyGap,.86*detailLight*interior);
+   float cn=den*.52;
+   if(!budget){
+    float close=cloudDensity(windPoint(p+sun*.00011),cover,true,ds);
+    float high=cloudDensity(windPoint(p+sun*.00039),cover,true,max(.0002,ds));
+    cn=.58*close+.92*high;
    }
+   float illum=smoothstep(-.16,.16,dot(normalize(p),sun));
+   float shadow=exp(-cn*1.14);
+   float opacity=1.-exp(-den*ds*2050.);
+   // Grazing views traverse many kilometres of air before reaching a
+   // cloud. Attenuate the contrast of distant lobes in that path.
+   float haze=smoothstep(.0019,.017,fromEye)*(1.-smoothstep(18000.,65000.,h));
+   float light=mix(.16+(.59+scatter)*shadow,.53+.31*scatter,haze);
    vec3 tint=mix(vec3(.021,.036,.066),vec3(.91,.97,1.04)*light,illum);
    lit+=trans*opacity*tint;
    trans*=1.-opacity;

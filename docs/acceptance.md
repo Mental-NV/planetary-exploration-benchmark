@@ -13,7 +13,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
-| V2 · Clouds and water | Partial | [Channel motion](#channel-motion) and [ocean crests](#ocean-crests) have measured motion. Cloud transitions and blind comparisons remain open. |
+| V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. Landform diversity and long-range canopy continuity need work. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
@@ -28,12 +28,26 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
-| V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
+| V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. Check horizon grain, peak edges and reflection alignment. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+
+### Cloud motion
+
+The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, High 1920 × 1080. All 12 land, water and sky cases reproduced the original patch exactly on rewind. Advancing 60 s with no wind or doubling speed and halving elapsed time also matched exactly. With wind, Clear stayed unchanged. Across the three cloudy presets, the 60 s change exceeded the frozen roll residual in every case. The water measurement includes both shadows and reflections.
+
+| Receiver | Maximum roll RMS | Partly cloudy | Overcast | Storm |
+|---|---:|---:|---:|---:|
+| Land | 0.033 | 2.384 | 0.454 | 0.332 |
+| Water | 0.017 | 1.360 | 0.496 | 0.191 |
+| Sky | 0.352 | 3.416 | 1.502 | 0.482 |
+
+Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
+
+All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
 
 ### Distant canopy
 
