@@ -61,7 +61,7 @@ try {
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
   return p;
  };
- const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
+ const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,1.,1.);}',fragment);
  const u=Object.fromEntries(['cloudFootprint','viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','windScale','weather','cloudSteps','airSteps','treeDensity','waveScale','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const bindWater=waterUniforms(gl,p);
  const terrainProjection=(frame,view=lastView)=>{
@@ -249,8 +249,10 @@ try {
   gl.uniform1f(u.cloudFootprint,alt*lens/h);gl.uniform1f(u.windScale,wind);gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
-  gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
+  // Blended terrain needs a complete background. With opaque terrain the
+  // far-plane triangle can instead fill only untouched depth samples.
+  if(terrainOpacity<1)gl.drawArrays(gl.TRIANGLES,0,3);
   // Both materials share the geometric skyline. A global flight no longer
   // has an eye in this landing frame, even if its old buffers still exist.
   const skyline=landing&&!pendingLanding&&!globe&&viewIsolation!=='sky'&&alt>=4200&&alt<GLOBAL_EXIT&&
@@ -258,6 +260,12 @@ try {
   const wakes=props.wakes(landing,localCamera,alt,treeDensity,quality.value);
   ground.draw({ridge,reflection,wakes,skyline,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
+  if(terrainOpacity===1){
+   gl.useProgram(p);
+   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.EQUAL);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   gl.depthFunc(gl.LESS);gl.disable(gl.DEPTH_TEST);
+  }
   clouds.end({alt,w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});
   if(diagnostics.checked)gpu.end();

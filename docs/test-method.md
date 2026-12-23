@@ -226,6 +226,8 @@ Run `PLANET_CLIPS=1 node tooling/contact-smoke.mjs` to compare High Aster grass,
 
 ### Performance and endurance
 
+Use `PLANET_DEPTH=1 node tooling/prop-batch-views.mjs` to test the background pass with full-buffer comparisons. Set `PLANET_PORT` and `PLANET_EVIDENCE` separately for each build. Set `PLANET_BASELINE` to the earlier directory on the comparison run. These 14 views include maximum swell in Clear and Storm, trees and coast in Storm, night, sky, a downward view and the terrain blend, including 4,199, 4,200 and 4,201 m. Repeat `PLANET_CLIPS=1 node tooling/ridge-motion.mjs` and compare the two `flight` directories for motion.
+
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.
 
 For a separate visibility diagnostic, run `node tooling/prop-batch-views.mjs` with `PLANET_PORT` pointing to the baseline and then the candidate. Give the runs distinct `PLANET_EVIDENCE` directories and set `PLANET_BASELINE` to the first directory for the candidate run. Compare all 13 full RGBA buffers at fixed 1080p. Require identical browser, poses, settings and bytes and no increase in submitted object triangles. The timing loop uses three warmups and twelve redraws with one-pixel readback. For motion, repeat `PLANET_CLIPS=1 node tooling/forest-smoke.mjs` on both ports and compare the two `walk` directories.

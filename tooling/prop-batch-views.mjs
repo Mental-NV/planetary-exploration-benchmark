@@ -10,7 +10,19 @@ try {
  await p.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await p.locator('html').getAttribute('data-rendered'),'true',await p.locator('#status').textContent());
  const rows=[];
- for(const settings of [
+ const depthViews=[
+  ['surf',{altitude:2,site:'sea',pitch:.015,yaw:1.2,light:'morning'},'high',2,1,'0',3],
+  ['storm-surf',{altitude:2,site:'sea',pitch:.015,yaw:1.2,light:'morning'},'high',2,1,'1',3],
+  ['storm-coast',{altitude:2,site:'Coastal',pitch:.04,yaw:.63,light:'morning'},'high',1,1,'1'],
+  ['storm-forest',{altitude:2,site:'Tropical forest',pitch:-.15,yaw:-1.2,light:'morning'},'high',1,1,'1'],
+  ['low-forest',{altitude:2,site:'Tropical forest',pitch:-.15,yaw:-1.2,light:'morning'},'low',1,1,'1'],
+  ['night',{altitude:120,site:'mountain',pitch:.02,light:'night'},'medium',1,1,'.38'],
+  ['sky',{altitude:300,site:'sea',pitch:-1.45,light:'dawn'},'high',1,1,'.38'],
+  ['nadir',{altitude:3250,site:'land',pitch:Math.PI/2},'ultra',1,1,'.72'],
+  ...[4199,4200,4201,10100,16000,18200].map(altitude=>
+   ['alt-'+altitude,{altitude,site:'mountain',pitch:.23,light:'morning'},'high',1,1,'.38'])
+ ];
+ for(const settings of process.env.PLANET_DEPTH==='1'?depthViews:[
  ['ground',{altitude:2,site:'Temperate forest',pitch:.05},'high',0,1],
  ['mixed',{altitude:2,site:'Temperate forest',pitch:-.19,yaw:.63,light:'morning'},'high',1,1],
  ['tropical',{altitude:2,site:'Tropical forest',pitch:-.15,yaw:-1.2,light:'morning'},'high',1,1],
@@ -26,8 +38,8 @@ try {
  ['orbit',{altitude:50000000,site:'space',pitch:1.57},'high',1,1]
  ]){
   const [name]=settings;
-  const row=await p.evaluate(([name,pose,quality,wind,density])=>{
-   for(const [id,value,event] of [['quality',quality,'change'],['weather','0','change'],['wind',wind,'input'],['vegetation-density',density,'input']]){
+  const row=await p.evaluate(([name,pose,quality,wind,density,weather='0',waves=1])=>{
+   for(const [id,value,event] of [['quality',quality,'change'],['weather',weather,'change'],['wind',wind,'input'],['waves',waves,'input'],['vegetation-density',density,'input']]){
     const el=document.getElementById(id);el.value=String(value);el.dispatchEvent(new Event(event,{bubbles:true}));
    }
    const meta=window.planetProbe.galleryPose(pose);

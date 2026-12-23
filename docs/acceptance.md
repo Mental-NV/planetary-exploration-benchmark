@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
-| P1 · Display performance | Unverified | [Visibility checks](#visible-instances) reduce submitted work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
+| P1 · Display performance | Unverified | [Instance culling](#visible-instances) and [background depth testing](#background-depth-testing) reduce rendering work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | Five [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
@@ -80,6 +80,24 @@ The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, Hig
 Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
 
 All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
+
+### Background depth testing
+
+Against `d2fe560` in headless Chrome 159 on Apple M5, [27 fixed 1080p comparisons](../tooling/prop-batch-views.mjs) matched every RGBA byte. The 96 [ridge flight](../tooling/ridge-motion.mjs) PNGs also matched exactly. The masks showed no through-holes. The table gives median milliseconds over twelve draws, each followed by a one-pixel readback after three warmups. The stability run shared the machine.
+
+| Scene | Background first | Depth tested when opaque |
+|---|---:|---:|
+| High tropical forest, Clear | 15.65 | 12.05 |
+| High tropical forest, Storm | 22.90 | 17.95 |
+| Low tropical forest, Storm | 11.55 | 9.15 |
+| High coast, Clear | 24.00 | 15.30 |
+| High coast, Storm | 33.90 | 30.80 |
+| High swell, Storm | 18.45 | 14.10 |
+| High mountain, 4,200 m | 31.85 | 25.15 |
+| High mountain, 4,201 m | 31.85 | 34.30 |
+| High sky | 13.80 | 14.05 |
+
+The blended view at 4,201 m still draws the complete background first. Sky-facing and orbital views have little or no covered area to reject. The Storm coast and mountain approach remain expensive. These timings do not establish presentation rate.
 
 ### Visible instances
 
