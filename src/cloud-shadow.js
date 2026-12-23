@@ -4,6 +4,7 @@
 // plane to keep the sampling lattice fixed during translation and rebases.
 export const SKY_WIDTH=640,SKY_HEIGHT=160;
 export const cloudLayers=`
+const float cloudInner=1.0002354;
 const vec2 shadowRadii=1.+vec2(2750.,4700.)/6371000.;
 vec2 cloudExit(vec3 p,vec3 ray){
  float b=dot(p,ray);

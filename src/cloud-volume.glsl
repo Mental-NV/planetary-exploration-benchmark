@@ -68,7 +68,7 @@ float cloudOcclusion(vec3 p,vec3 ray){
 }
 // x/y: visible outer interval; z/w: transparent gap inside it.
 vec4 cloudIntervals(vec3 camera,vec3 ray,float surface){
- const float inner=1.0002354,outer=1.0011301;
+ const float inner=cloudInner,outer=1.0011301;
  vec2 a=hit(camera,ray,outer),b=hit(camera,ray,inner);
  if(a.y<=0.)return vec4(0.);
  float start=max(a.x,0.),end=a.y;

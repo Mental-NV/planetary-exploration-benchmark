@@ -1,4 +1,5 @@
 import {cloudGrid,SKY_WIDTH,SKY_HEIGHT} from './cloud-shadow.js';
+import {dot} from './world.js';
 
 const vertex=`#version 300 es
 out vec2 uv;
@@ -71,6 +72,9 @@ out vec4 outColor;
 uniform highp sampler2D sceneDepth,sceneColor,volume;
 uniform float exposure;
 uniform bool cloudy,hdr;
+uniform vec3 eyeInView;
+uniform vec2 rayScale;
+#include <cloud-layers>
 vec3 radiance(vec2 at){
  vec3 c=texture(sceneColor,at).rgb;
  return hdr?c:c*c*4.;
@@ -81,6 +85,14 @@ vec3 radiance(vec2 at){
 vec4 filteredCloud(){
  vec2 size=vec2(textureSize(volume,0)),p=uv*size-.5;
  float center=texture(sceneDepth,uv).r;
+ // A narrow branch can miss all nine low-resolution rays. If the eye
+ // and the full-resolution hit both lie inside the inner sphere, their
+ // entire segment is below the cloud layer, regardless of nearby sky.
+ if(center<.99999&&dot(eyeInView,eyeInView)<cloudInner*cloudInner){
+  float z=(exp2(center*25.)-1.)/6371000.;
+  vec3 hit=eyeInView+z*vec3((uv-.5)*rayScale,1.);
+  if(dot(hit,hit)<cloudInner*cloudInner)return vec4(0.);
+ }
  vec4 sum=vec4(0.),best=vec4(0.);
  float total=0.,nearest=2.;
  for(int i=0;i<9;i++){
@@ -110,7 +122,7 @@ void main(){
 export function makeCloudCompositor(gl,program,expand,hdr){
  const cloud=program(vertex,expand(cloudBase)),final=program(vertex,combine);
  const c=Object.fromEntries(['hemisphere','shadowEye','cloudFootprint','sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
- const f=Object.fromEntries(['sceneColor','volume','sceneDepth','exposure','hdr','cloudy'].map(k=>[k,gl.getUniformLocation(final,k)]));
+ const f=Object.fromEntries(['sceneColor','volume','sceneDepth','exposure','hdr','cloudy','eyeInView','rayScale'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
  let dims='',size=[0,0];
@@ -184,6 +196,8 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
   gl.useProgram(final);gl.uniform1f(f.exposure,exposure);
   gl.uniform1i(f.hdr,hdr);gl.uniform1i(f.cloudy,weather>.015);
+  gl.uniform3f(f.eyeInView,dot(camera,rightDir),dot(camera,upDir),dot(camera,forwardDir));
+  gl.uniform2f(f.rayScale,lens*w/h,lens);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(f.sceneDepth,2);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,color);gl.uniform1i(f.sceneColor,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,volume);gl.uniform1i(f.volume,1);
