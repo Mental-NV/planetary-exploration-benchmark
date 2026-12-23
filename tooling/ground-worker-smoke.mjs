@@ -48,6 +48,7 @@ try{
   }finally{worker.terminate();}
  });
  assert.equal(cases.length,6);
- assert.ok(cases.every(x=>x.exact&&x.propsExact&&(x.site?x.trees===15:x.bytes===288072)),JSON.stringify(cases));
+ assert.ok(cases.every(x=>x.exact&&x.propsExact&&(x.site?
+  x.trees===(['river rocks','spillway'].includes(x.site)?18:15):x.bytes===288072)),JSON.stringify(cases));
  console.log(JSON.stringify(cases));
 }finally{await browser.close();}

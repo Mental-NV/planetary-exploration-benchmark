@@ -6,6 +6,10 @@ import {RADIUS,dot,dryTerrain,elevation} from './world.js';
 import {makeRingSource,relief} from './landing.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
+function nearWatershed(frame,basin){
+ return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
+}
+
 export function adaptiveRing(frame,seed,level,quality='high',view=null){
  const basin=basinForSeed(seed),s=2**level,outer=8*s,inner=outer/2;
  const datum=relief(frame.d,seed,basin);
@@ -21,8 +25,13 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   Math.abs(dot(frame.d,b.north)*RADIUS-2.4*b.length)<22000&&
   Math.abs(dot(frame.d,b.east)*RADIUS-.48*b.width)<22000;
  const feeder=nearHead(basin)?basin:nearHead(basin?.secondary)?basin.secondary:null;
- const edgeStep=low?r=>r<=256?64:r<=16384?Math.max(16,Math.min(r/32,feeder?32:Infinity)):r/8:
-  r=>r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
+ const watershed=nearWatershed(frame,basin);
+ function edgeStep(r){
+  if(!low)return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
+  if(watershed&&r<=4096)return Math.max(8,r/128);
+  if(r<=256)return 64;
+  return r<=16384?Math.max(16,Math.min(r/32,feeder?32:Infinity)):r/8;
+ }
  const {d,east,north}=frame;
  const station=feeder&&dot(d,feeder.north)*RADIUS-2.4*feeder.length;
  const dx=feeder&&dot(east,feeder.north),dy=feeder&&dot(north,feeder.north);
@@ -41,6 +50,7 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   index.set(k,i);return i;
  }
  const height=i=>values[10*i+2];
+ const line=i=>values[10*i+6];
  const corners=new Set();
  function split(x,y,w){
   const off=nodes.length;nodes.push(-1,0,0,0);
@@ -54,31 +64,12 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   const upstream=feeder&&level<=11&&Math.abs(station+cx*dx+cy*dy)<4200+w;
   // Test world-space residual in units of projected pixels. Limit the
   // smallest cells by ring scale to bound work even on steep cliffs.
+  const m=vertex(cx,cy),z=height(m);
+  const delta=Math.max(Math.abs(z-(height(a)+height(c))*.5),
+                       Math.abs(z-(height(b)+height(e))*.5));
   let refine=false;
-  if(low){
-   // A cell spanning both banks can put a dry vertex in the middle
-   // of a channel triangle. Spend the Low budget along water only.
-   if(level<=11&&w>Math.max(16,floor,upstream?Math.min(32,range*.04):range*.04)){
-    const m=vertex(cx,cy),line=i=>values[10*i+6];
-    const lo=Math.min(line(a),line(b),line(c),line(e),line(m));
-    const hi=Math.max(line(a),line(b),line(c),line(e),line(m));
-    if(lo<0){
-     // Uniform water needs enough samples for curvature and changes
-     // of gradient, even if the whole cell is below the waterline.
-     refine=hi>=0||Math.abs(height(m)-(height(a)+height(c))*.5)>.02||
-      Math.abs(height(m)-(height(b)+height(e))*.5)>.02;
-    }else refine=lo<w*.03;
-    if(arid&&!refine&&lo>0){
-     const delta=Math.max(Math.abs(height(m)-(height(a)+height(c))*.5),
-                          Math.abs(height(m)-(height(b)+height(e))*.5));
-     refine=delta>range*.002;
-    }
-   }
-  }else if(w>Math.max(floor,s/128)&&level<=14){
-   const z=height(vertex(cx,cy));
-   const delta=Math.max(Math.abs(z-(height(a)+height(c))*.5),
-                        Math.abs(z-(height(b)+height(e))*.5));
-   const shore=[a,b,c,e].some(i=>Math.abs(values[10*i+6])<w*.15);
+  if(!low&&w>Math.max(floor,s/128)&&level<=14){
+   const shore=[a,b,c,e].some(i=>Math.abs(line(i))<w*.15);
    let tolerance=range*.0013*factor*Math.max(1,range/14000);
    if(arid&&level<=10)tolerance*=.85;
    if(view){
@@ -92,6 +83,17 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
     }
    }
    refine=w>s/2||delta>tolerance||(shore&&(w>Math.max(4,range*.008*factor)||(upstream&&w>32)));
+  }
+  // A subpixel height error can still move a river surface by centimetres
+  // between replacements. Bound the vertical error near the landing site,
+  // including cells where a raised bank shares a triangle with open water.
+  const near=watershed&&level<=9&&w>Math.max(8,floor);
+  const distant=low&&level<=11&&w>Math.max(16,floor,upstream?Math.min(32,range*.04):range*.04);
+  if(!refine&&(near||distant)){
+   const lo=Math.min(line(a),line(b),line(c),line(e),line(m));
+   if(lo<0){
+    refine=delta>.02||Math.max(line(a),line(b),line(c),line(e),line(m))>=0;
+   }else if(distant)refine=lo<w*.03||arid&&delta>range*.002;
   }
   if(refine){
    for(let i=0;i<4;i++)nodes[off+i]=split(x+(i&1)*u,y+(i>>1)*u,u);
@@ -190,18 +192,17 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
   }
 }
 
-// Low joins the last regular ring at 256 m with 64 m stitches when
-// the site needs extra sampling for coasts, channels or dry escarpments.
+// Low joins the last regular ring at 32 m for watersheds or 256 m for
+// other coasts and dry escarpments.
 export function refineLow(frame,seed){
  const macro=elevation(frame.d,seed);
  // On low coasts a single coarse triangle can bridge a bay and put a
  // wet point well above sea level, even far from any river mouth.
  if(Math.abs(macro)<250||dryTerrain(frame.d,seed,macro))return true;
- const basin=basinForSeed(seed);
- return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
+ return nearWatershed(frame,basinForSeed(seed));
 }
 export function terrainSource(frame,seed,levels,quality='low',view=null){
  const base=makeRingSource(frame,seed,levels);
- const first=quality==='low'?(refineLow(frame,seed)?6:levels):3;
+ const first=quality!=='low'||nearWatershed(frame,basinForSeed(seed))?3:refineLow(frame,seed)?6:levels;
  return l=>l>=first?adaptiveRing(frame,seed,l,quality,view):base(l);
 }

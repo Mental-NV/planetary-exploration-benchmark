@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.10';
+export const WORLD_VERSION='aster-3.11';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -60,7 +60,7 @@ function fitOutlet(b,seed){
  };
  let mouth=JUNCTION;
  while(mouth> -84000&&floor(mouth)>0)mouth-=100;
- // Eight linear reaches from sea to spillway, shared with the orbital shader.
+ // Eight reaches from sea to spillway, shared with the orbital shader.
  // Bound each downstream station by its upstream neighbor, including flats.
  const stages=new Float32Array(9);
  stages[8]=b.level;
@@ -68,7 +68,14 @@ function fitOutlet(b,seed){
   const t=i/8,y=lerp(mouth,-1.3*b.length,t);
   stages[i]=Math.min(stages[i+1],b.level*t,Math.max(i,floor(y)-4));
  }
- return {...b,mouth,stages};
+ // Equal station spacing lets us express the Hermite tangents in metres
+ // per reach. The harmonic mean preserves monotonicity and flat pools.
+ const tangents=new Float32Array(9);
+ for(let i=1;i<8;i++){
+  const a=stages[i]-stages[i-1],c=stages[i+1]-stages[i];
+  if(a>0&&c>0)tangents[i]=2*a*c/(a+c);
+ }
+ return {...b,level:stages[8],mouth,stages,tangents};
 }
 export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
@@ -147,8 +154,9 @@ export function riverSurface(b,y){
  }
  if(y>=-b.length*1.3)return valleyStage(b,y);
  const t=8*clamp((y-b.mouth)/(-b.length*1.3-b.mouth),0,1);
- const i=Math.min(7,Math.floor(t));
- return lerp(b.stages[i],b.stages[i+1],t-i);
+ const i=Math.min(7,Math.floor(t)),u=t-i;
+ const rise=b.stages[i+1]-b.stages[i],a=b.tangents[i],c=b.tangents[i+1];
+ return b.stages[i]+u*(a+u*(3*rise-2*a-c+u*(a+c-2*rise)));
 }
 // Keep the orbital surface continuous across raised banks. Fade it out
 // over the dry shoulders before reaching the end of the channel profile.
@@ -257,19 +265,20 @@ export function bankMoisture(d,seed){
 
 // Bind the same two planet-fixed frames to the analytic and mesh passes.
 export function waterUniforms(gl,program){
- const fields=['center','east','north','lake','widths','stages[0]','glacier'];
+ const fields=['center','east','north','lake','widths','stages[0]','glacier','tangents[0]'];
  const slots=[0,1].map(i=>fields.map(k=>gl.getUniformLocation(program,'basins['+i+'].'+k)));
  let loaded;
  return seed=>{
   if(seed===loaded)return;
   const b=basinForSeed(seed);
   [b,b?.secondary].forEach((site,i)=>{
-   const [center,east,north,lake,widths,stages,glacier]=slots[i];
+   const [center,east,north,lake,widths,stages,glacier,tangents]=slots[i];
    if(!site){gl.uniform4f(lake,0,0,0,0);return;}
    gl.uniform3fv(center,site.d);gl.uniform3fv(east,site.east);gl.uniform3fv(north,site.north);
    gl.uniform4f(lake,site.width,site.length,site.depth,site.level);
    gl.uniform4f(widths,site.trunk,site.fork,site.estuary,site.mouth);
    gl.uniform1fv(stages,site.stages);
+   gl.uniform1fv(tangents,site.tangents);
    gl.uniform3f(glacier,site.glaciation,site.terminus,riverCenter(site,2.4*site.length));
   });
   loaded=seed;

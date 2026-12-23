@@ -32,7 +32,7 @@ float shoreline(vec3 d,float base,vec3 network){
 }
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
-struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9];};
+struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9],tangents[9];};
 uniform Basin basins[2];
 float glacierAxis(Basin b,float s){
  return mix(b.glacier.z,.48*b.lake.x,smoothstep(0.,4900.,s))+225.*sin(s/790.);
@@ -70,7 +70,8 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice,out vec3 deposits){
   float t=8.*clamp((y-mouth)/(-1.3*len-mouth),0.,1.);
   int j=min(7,int(t));
   float rise=clamp(s,0.,toe);
-  float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008+.00004*rise*rise;
+  float u=t-float(j),a=b.tangents[j],c=b.tangents[j+1],dz=b.stages[j+1]-b.stages[j];
+  float level=b.stages[j]+u*(a+u*(3.*dz-2.*a-c+u*(a+c-2.*dz)))+max(0.,y-1.3*len)*.008+.00004*rise*rise;
   float river=10000.;
   if(y>=mouth-12000.&&beyond<=1200.&&abs(y)>=len*.45){
    float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):inletAxis(b,y,s,beyond);

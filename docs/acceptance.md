@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.10`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.11`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -25,7 +25,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
-| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Verify more tile edges and bank crossings. |
+| W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Check live eviction and repeated crossings on the new profile. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) now include roots, grass and moving foliage. Trees receive shade. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
@@ -34,6 +34,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+
+### Replacement survey
+
+On `9a0facc` the [two-frame survey](../tooling/water-replacements.mjs) found 478 Low water heights outside the 5 cm limit on six seeds and two wet/dry errors. The largest jump was 95.86 cm. On High, Aster and Voyager alone had 240 failures and a 2.52 m jump. Straight reaches met at sharp changes of slope. Smoothing those joins still left triangles that spanned both a bank and shallow water.
+
+With `aster-3.11` and finer shoreline cells, all four presets passed 6,136 wet and 2,093 dry probes each across 168 sections in twelve catchments. Three more probes per preset fell inside the excluded band. The largest replacement change was 2.41 cm on Low and 3.46 cm on Medium, High and Ultra, rounded up. The largest error from the generated level was under 3.46 cm. The [six-seed survey](#six-seed-survey) again found no downstream rises, dry breaks or raised offshore banks.
+
+At 900 m in Chrome 159 on Apple M5, [two origins per bank](../tooling/water-replacement-smoke.mjs) covered the steep Voyager Vale reach, Aster Reed confluence and both survey seeds' estuaries. Low and High at 1920 × 1080 retained 5,736 wet and 4,306 dry probes, with 290 exclusions. All 40,168 pixel classifications matched across the origins and wave settings. The largest spread among generated and drawn water heights was 1.91 cm, rounded up. All 156 High shoreline pairs at 4.5–15.5 km in the outlet, inland and survey checks agreed exactly. Eight lake hovers, orbital bank picks, river motion and five destination replays passed again.
+
+Low now builds 18 adaptive rings near watersheds. [Worker parity](../tooling/ground-worker-smoke.mjs) held at all six sites. The Aster river rock site used 3,950,136 bytes of terrain arrays and the Voyager spillway used 1,819,640. These fixed probes sample independent mesh builds and exclude the ambiguous waterline strip. They leave live eviction, intermediate blends and unsampled banks open.
 
 ### Six-seed survey
 

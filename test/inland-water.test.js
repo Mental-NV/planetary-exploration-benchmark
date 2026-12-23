@@ -72,6 +72,52 @@ import {terrainSource} from '../src/refinement.js';
 // Include the two post-freeze survey draws in future drainage regressions.
 const catchmentSeeds=['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c'];
 
+test('outlet reaches retain their surveyed elevations and join without a change of slope',()=>{
+ for(const name of catchmentSeeds){
+  const primary=basinForSeed(seedFromText(name));
+  for(const b of [primary,primary.secondary]){
+   const span=(-1.3*b.length-b.mouth)/8;
+   let previous=0;
+   for(let i=0;i<=8;i++){
+    const y=b.mouth+i*span,h=riverSurface(b,y),step=.01;
+    assert.ok(Math.abs(h-b.stages[i])<1e-8);
+    const left=(h-riverSurface(b,y-step))/step,right=(riverSurface(b,y+step)-h)/step;
+    assert.ok(Math.abs(left-right)<1e-5,JSON.stringify({name,id:b.id,i,left,right}));
+    if(i===8)break;
+    for(let j=1;j<=64;j++){
+     const level=riverSurface(b,y+span*j/64);
+     assert.ok(level>=previous-1e-8&&level<=b.stages[i+1]+1e-8);
+     previous=level;
+    }
+   }
+  }
+ }
+});
+
+test('steep reaches and shallow estuary edges stay wet at the same height across ring replacements',()=>{
+ for(const [name,id,grade,dy,f] of [
+  ['Voyager','Vale',8,-16,0],['Survey-f82229cb90','Vale',0,-2,1.12],['Survey-c56a77f85c','Reed',0,-2,-1.12]
+ ]){
+  const seed=seedFromText(name),primary=basinForSeed(seed),b=id==='Reed'?primary:primary.secondary;
+  const y=grade===8?-1.3*b.length:b.mouth;
+  const d=watershedDirection(b,riverCenter(b,y+dy)+f*riverHalfWidth(b,y+dy),y+dy);
+  const level=localWaterLevel(d,primary);
+  assert.ok(waterlineFor(d,primary,relief(d,seed,primary))<-.05);
+  for(const quality of ['low','high']){
+   const heights=[[-512,0],[1536,37]].map(([east,north])=>{
+    const frame=landingFrame(watershedDirection(b,riverCenter(b,y)+east,y+north));
+    const datum=relief(frame.d,seed,primary),source=terrainSource(frame,seed,21,quality);
+    const [u,v]=worldToSite(frame,datum,scale(d,RADIUS+level)),rings=new Array(21);
+    const l=Math.ceil(Math.log2(Math.max(Math.abs(u),Math.abs(v))/8));
+    for(const i of [l-1,l,l+1])rings[i]=source(i);
+    assert.ok(meshHeight(rings,u,v,6)<0);
+    return Math.hypot(...relativeToWorld(frame,datum,u,v,meshHeight(rings,u,v)))-RADIUS;
+   });
+   assert.ok(Math.max(level,...heights)-Math.min(level,...heights)<=.05,JSON.stringify({name,id,quality,heights,level}));
+  }
+ }
+});
+
 test('lake beds stay below the water right up to a single inlet and spillway',()=>{
  for(const name of catchmentSeeds){
   const seed=seedFromText(name),primary=basinForSeed(seed);
