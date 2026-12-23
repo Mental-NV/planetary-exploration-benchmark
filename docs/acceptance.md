@@ -17,7 +17,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
 | P1 · Display performance | Unverified | [Visibility checks](#visible-instances) reduce submitted work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
-| P2 · Stability | Partial | Three [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
+| P2 · Stability | Partial | Four [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
 
@@ -399,6 +399,8 @@ The [collision probe](../tooling/collision-smoke.mjs) used seed `123`, High 1920
 The [accelerated controller route](../tooling/route-distance.mjs) on High covered 1,001.30 m walking across 30 swaps, then 50,001.32 m out and 50,000.89 m back across 81 more swaps. Maximum same-time eye corrections were below 0.000002 m. The return ended 4.21 m from the flight start. This uses synchronous idle work and no-op GL. It establishes controller and mesh coverage only.
 
 ### Extended soak
+
+The fourth run, on `9fc4ae5` with `aster-3.10` and river rocks, completed **32 cycles in 1,835.84 seconds** in Chrome 159 on Apple M5 via ANGLE Metal. Every settled orbit restored 26 buffers, 13 vertex arrays, six textures, five framebuffers, seven programs and no other tracked objects. Buffer storage returned from a peak of 1,608,604 to 771,444 bytes and textures from 9,034,360 to 5,669,472 bytes. The terrain peak was 288,072 bytes, one staged job and one active worker. Sampled JS heap peaked at 40,213,157 bytes and ranged from 5,015,763 to 21,762,123 bytes at rest. No unexpected errors were logged.
 
 The [same-tab test](../tooling/stability-soak.mjs) on `76c7500` with `aster-3.9`, Chrome 159 and Apple M5 via ANGLE Metal ran **32 cycles in 1,847.01 seconds**. Each cycle used Low Clear at 640 × 400 for the descent and walk, changed to High Storm at 720 × 450, returned to Low for ascent and reseeded twice. The first moving swap occurred 32.79–33.79 m into the walk. All 32 landings measured 2 m within 1 mm. Every settled orbit restored the initial allocations. No unexpected errors were logged.
 
