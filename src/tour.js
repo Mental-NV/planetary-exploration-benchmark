@@ -3,6 +3,7 @@ import {clamp,lerp,ORBIT_ALTITUDE,RADIUS,unit,add,scale,dot,cross} from './world
 import {localDirection,relief,landingFrame,landingPoint} from './landing.js';
 import {findDestination,findMountainVista} from './destinations.js';
 import {BIOMES} from './biomes.js';
+import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
 const ease=t=>t*t*(3-2*t);
 export const TOUR_DURATION=104;
@@ -34,10 +35,6 @@ export function localLightHour(direction,preset){
  // On short days the sun may cross the horizon without reaching 2.6°.
  return hours.dawn===hours.dusk?solarViewHours(direction,0)[preset]:hours[preset];
 }
-function sunsetHour(direction){
- const t=solarViewHours(direction,.05);
- return t.dusk===null?t.noon+6:t.dusk<t.noon?t.dusk+24:t.dusk;
-}
 export const TOUR_PHASES=Object.freeze([
  [0,'Planetrise'],[12,'Across the terminator'],[26,'Atmospheric entry'],
  [39,'Below the clouds'],[52,'Coastal survey'],[66,'Low over the sea'],
@@ -45,16 +42,20 @@ export const TOUR_PHASES=Object.freeze([
 ]);
 
 export function surveyTransect(frame,seed){
+ const basin=basinForSeed(seed);
  let sea=null,peak=null;
  for(const radius of [400,1000,2200,4000,7600,11400]){
   for(let i=0;i<20;i++){
    const angle=i*Math.PI/10,x=Math.sin(angle)*radius,y=Math.cos(angle)*radius;
-   const h=relief(localDirection(frame,x,y),seed);
-   if(!sea&&h<-9)sea=[x,y];
+   const d=localDirection(frame,x,y),h=relief(d,seed,basin);
+   if(!sea&&h<-9&&localWaterLevel(d,basin)===0&&waterlineFor(d,basin,h)<0)sea=[x,y];
    if(!peak||peak.height<h)peak={x,y,height:h};
   }
  }
- return {sea:sea??[390,230],ridge:peak?[peak.x*.26,peak.y*.26]:[-230,700],hasSea:!!sea,sunset:sunsetHour(frame.d)};
+ const {noon,dusk}=solarViewHours(frame.d,.05);
+ const hasSunset=!polarLight(frame.d)&&dusk!==null;
+ const sunset=hasSunset?(dusk<noon?dusk+24:dusk):noon+6;
+ return {sea:sea??[390,230],ridge:peak?[peak.x*.26,peak.y*.26]:[-230,700],hasSea:!!sea,hasSunset,sunset};
 }
 export function localSurveyElapsed(t,transect){
  const [sx,sy]=transect.sea,[rx,ry]=transect.ridge;
@@ -116,15 +117,26 @@ function lunarLook(direction,alt){
  const aim=rotate(toPlanet,toMoon,.46),frame=landingFrame(direction);
  return {yaw:Math.atan2(dot(aim,frame.east),dot(aim,frame.north)),pitch:Math.asin(clamp(-dot(aim,direction),-1,1))};
 }
+// A coastal biome only guarantees low land. Both shots must fit in the
+// same local frame, so check the nearby water and light before committing.
+function tourCoast(from,daylight,seed){
+ const suitable=d=>{
+  const tr=surveyTransect(landingFrame(d),seed);
+  return tr.hasSea&&tr.hasSunset;
+ };
+ return findDestination(from,daylight,seed,BIOMES.coast,1536,suitable)
+   ??findDestination(from,daylight,seed,BIOMES.coast,3072,suitable)
+   ??findDestination(from,daylight,seed,BIOMES.coast);
+}
 export function cinematicPlan(initial,seed){
  const daylight=sunAtHour(12);
  const mountain=findMountainVista(initial,daylight,seed)?.direction;
  const forest=(findDestination(mountain??initial,daylight,seed,BIOMES.temperate)
    ??findDestination(mountain??initial,daylight,seed,BIOMES.tropical))?.direction;
- const coast=findDestination(forest??initial,daylight,seed,BIOMES.coast)?.direction??landingPoint(initial,seed);
+ const coast=tourCoast(forest??initial,daylight,seed)?.direction??landingPoint(initial,seed);
  const sites={mountain:mountain??coast,forest:forest??coast,coast};
  const tr=surveyTransect(landingFrame(coast),seed);
- const [sx,sy]=tr.hasSea?tr.sea:[0,0];
+ const [sx,sy]=tr.hasSea?tr.sea:tr.ridge;
  const dawn=solarViewHours(sites.mountain,.035),woodLight=solarViewHours(sites.forest);
  const sunset=tr.sunset,coastFrame=landingFrame(coast);
  const sun=sunAtHour(sunset);
@@ -158,9 +170,9 @@ export function cinematicPlan(initial,seed){
  ];
  const scenes=[
   [0,'Planetrise',4],[9,'Orbital horizon',18],[21,'Orbital sunrise',24],[27,'Continental approach',32],
-  [35,'Upper atmosphere',39],[41,'Cloud passage',45],[48,mountain?'Mountain glide':'Coastal ridges',53],
-  [66,forest?'Forested valley':'Lowland survey',72],[88,tr.hasSea?'Low over the sea':'Coastal survey',94],
-  [96,'Ground sunset',101],[102,'Ascent',106],[114,'Planet and moon',116],
+  [35,'Upper atmosphere',39],[41,'Cloud passage',45],[48,mountain?'Mountain glide':'Mountain unavailable · final site',53],
+  [66,forest?'Forested valley':'Forest unavailable · final site',72],[88,tr.hasSea?'Low over the sea':'Sea pass unavailable · land survey',94],
+  [96,tr.hasSunset?'Ground sunset':'Sunset unavailable · ground view',101],[102,'Ascent',106],[114,'Planet and moon',116],
  ];
  return {knots,scenes,sites,hasSea:tr.hasSea,hasMountain:!!mountain,hasForest:!!forest};
 }

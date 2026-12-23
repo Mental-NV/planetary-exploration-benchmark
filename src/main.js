@@ -404,6 +404,7 @@ try {
    usingMesh:alt<16000,worldAlt:(Math.hypot(...previousCamera)-1)*RADIUS,
    sunElevation:Math.asin(clamp(dot(unit(previousCamera),currentSun()),-1,1)),
    view:qa?lastView:undefined,site:qa?[...landing.d]:undefined,
+   waterline:qa&&alt<16000?ground.waterlineAt(nav.x,nav.y):null,
    surface:qa&&alt<16000?ground.heightAt(nav.x,nav.y)+relief(landing.d,seed):null};
  }
  function startTour(){

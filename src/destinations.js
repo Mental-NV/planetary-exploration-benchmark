@@ -4,7 +4,7 @@ import {relief,landingFrame,localDirection} from './landing.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
 
 const goldenAngle=Math.PI*(3-Math.sqrt(5));
-export function findDestination(from,sun,seed,type,maxSamples=1536){
+export function findDestination(from,sun,seed,type,maxSamples=1536,accept=null){
  if(!Object.values(BIOMES).includes(type)||type===BIOMES.sea)return null;
  let best=null,score=-Infinity;
  const offset=hash(81,-93,411,seed)*2*Math.PI;
@@ -19,7 +19,7 @@ export function findDestination(from,sun,seed,type,maxSamples=1536){
   // Prefer sites in daylight near the current view, without declaring
   // rare high-latitude climates unavailable solely because of local night.
   const rank=.8*dot(direction,from)+.7*light+.3*Math.min(0,light);
-  if(rank>score){best={direction,h,type,light};score=rank;}
+  if(rank>score&&(!accept||accept(direction))){best={direction,h,type,light};score=rank;}
  }
  return best;
 }

@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
-| E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. Missing shots can still reuse the coast. |
+| E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The High Clear flight and walk runs returned tracked handles and allocated bytes to initial values. The 30-minute soak and full fault matrix are outstanding. |
 
@@ -84,6 +84,12 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Tour coast checks
+
+On 23 December 2026, the [tour](../src/tour.js) at `6214e5f` flew over dry land at 94 seconds on Voyager and 123. The revised search found ocean on both seeds and preserved the camera poses on Aster and Night. Two additional [regression seeds](../test/tour.test.js) cover a first choice in polar day (`Survey 2`) and a first search with no coastal candidate (`Survey 42`).
+
+Headless Chrome 159.0.8154.113 on Apple M5, ANGLE Metal, sampled all six seeds at High (1920 × 1080) and Low (614 × 345). At 94 seconds the mesh waterline was negative and telemetry reported Ocean on every visit. Eye altitude above mean sea level was 7.00 m on High and 6.87–7.00 m on Low. At 101 seconds all sites were dry with the sun at 2.87°. The [browser test](../tooling/tour-smoke.mjs) also completed the 116-second Aster tour on Low and checked nine interruptions without errors. These checks do not measure display pacing or the visibility of the sun through terrain.
 
 ### Recorded flights
 

@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fromGeo, seedFromText,ORBIT_ALTITUDE,dot} from '../src/world.js';
-import {landingFrame} from '../src/landing.js';
+import {landingFrame,localDirection,relief} from '../src/landing.js';
+import {basinForSeed,localWaterLevel,waterlineFor} from '../src/inland-water.js';
 import {findDestination} from '../src/destinations.js';
 import {BIOMES} from '../src/biomes.js';
-import {TOUR_DURATION,localSurveyElapsed,surveyTransect,tourDirection,sunAtHour} from '../src/tour.js';
+import {TOUR_DURATION,localSurveyElapsed,surveyTransect,tourDirection,sunAtHour,solarViewHours,
+ cinematicPlan,cinematicElapsed,CINEMATIC_DURATION} from '../src/tour.js';
 test('the 104-second tour stays continuous across all camera knots',()=>{
  const tr={ridge:[120,230],sea:[800,-200],hasSea:true};
  assert.ok(Math.abs(localSurveyElapsed(0,tr).alt-ORBIT_ALTITUDE)<1e-4);
@@ -24,9 +26,7 @@ test('the default seed gives a coastal route with a real water waypoint',()=>{
  assert.deepEqual(tourDirection(d,site.direction,24),tourDirection(d,site.direction,50));
 });
 
-test('solar horizon controls solve elevation and distinguish rising from setting',async()=>{
- const {solarViewHours,sunAtHour}=await import('../src/tour.js');
- const {dot}=await import('../src/world.js');
+test('solar horizon controls solve elevation and distinguish rising from setting',()=>{
  for(const d of [fromGeo(.28,.2),fromGeo(-.32,2.4),fromGeo(.15,-2.8)]){
   const sun=t=>dot(d,sunAtHour(t));
   const {dawn,dusk,noon}=solarViewHours(d);
@@ -39,8 +39,30 @@ test('solar horizon controls solve elevation and distinguish rising from setting
  assert.equal(solarViewHours([0,1,0]).dawn,null);
 });
 
-test('expanded route visits three seeded sites and swaps only in analytic space',async()=>{
- const {cinematicPlan,cinematicElapsed,CINEMATIC_DURATION}=await import('../src/tour.js');
+// Survey 2's first coast has continuous daylight. Survey 42 has no
+// coastal candidate on the initial sampling grid.
+for(const name of ['Aster','Voyager','Night','123','Survey 2','Survey 42']){
+ test('tour skims open sea and reaches a real sunset on '+name,()=>{
+  const seed=seedFromText(name),basin=basinForSeed(seed);
+  const plan=cinematicPlan(fromGeo(.31,.53),seed);
+  const pass=cinematicElapsed(94,plan),sunset=cinematicElapsed(101,plan);
+  const sea=localDirection(landingFrame(pass.direction),pass.x,pass.y);
+  const bed=relief(sea,seed);
+  assert.equal(pass.phase,'Low over the sea');
+  assert.ok(Math.abs(pass.alt-7)<1e-8);
+  assert.ok(bed<0&&waterlineFor(sea,basin,bed)<0);
+  assert.equal(localWaterLevel(sea,basin),0);
+  assert.equal(sunset.phase,'Ground sunset');
+  assert.ok(relief(sunset.direction,seed)>localWaterLevel(sunset.direction,basin));
+  const light=delta=>dot(sunset.direction,sunAtHour(sunset.sunHours+delta));
+  assert.ok(Math.abs(light(0)-.05)<1e-8);
+  assert.ok(light(.01)<light(-.01));
+  const midnight=solarViewHours(sunset.direction).noon+12;
+  assert.ok(dot(sunset.direction,sunAtHour(midnight))<0);
+ });
+}
+
+test('expanded route visits three seeded sites and swaps only in analytic space',()=>{
  const p=cinematicPlan(fromGeo(.31,.53),seedFromText('Aster'));
  assert.equal(p.scenes.length,12);
  assert.ok(p.hasSea&&p.hasMountain&&p.hasForest);

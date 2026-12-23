@@ -25,9 +25,9 @@ try {
   const telemetry=await page.locator('#telemetry').textContent();
   if(name==='Forested valley')assert.match(telemetry,/forest/i);
   if(name==='Cloud passage')assert.ok(scene.worldAlt>2500&&scene.worldAlt<5300,JSON.stringify(scene));
-  if(name==='Low over the sea')assert.ok(scene.surface<0&&scene.worldAlt>0&&scene.worldAlt<20,JSON.stringify(scene));
+  if(name==='Low over the sea')assert.ok(scene.waterline<0&&Math.abs(scene.worldAlt-7)<1,JSON.stringify(scene));
   if(name==='Ground sunset'){
-   assert.ok(scene.surface>0&&scene.alt<2.001);
+   assert.ok(scene.waterline>0&&scene.surface>0&&scene.alt<2.001);
    assert.ok(Math.abs(scene.sunElevation-.05)<.003);
   }
   const file=String(index+1).padStart(2,'0')+'.png';
@@ -58,6 +58,17 @@ try {
   await page.waitForFunction(()=>document.querySelector('#telemetry').textContent.includes('Low over the sea'),null,{timeout:110000});
   await page.getByRole('button',{name:'Cinematic tour'}).waitFor({timeout:60000});
   assert.match(await page.locator('#telemetry').textContent(),/ORBIT · 50,000 km/);
+ }
+ for(const seed of ['Voyager','Night','123']){
+  await page.locator('#seed').fill(seed);
+  await page.locator('#regenerate').click();
+  const pass=await page.evaluate(()=>window.planetProbe.tourSample(94));
+  assert.equal(pass.phase,'Low over the sea',seed);
+  assert.ok(pass.waterline<0&&Math.abs(pass.worldAlt-7)<1,seed);
+  assert.match(await page.locator('#telemetry').textContent(),/Ocean/,seed);
+  const sunset=await page.evaluate(()=>window.planetProbe.tourSample(101));
+  assert.equal(sunset.phase,'Ground sunset',seed);
+  assert.ok(sunset.waterline>0&&Math.abs(sunset.sunElevation-.05)<.003,seed);
  }
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({scenes:checks.length,interruptionSamples:9,realTour:process.env.PLANET_REAL_TOUR==='1',errors}));

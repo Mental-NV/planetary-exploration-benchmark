@@ -30,6 +30,8 @@ The [replacement field](../src/terrain-transition.js) projects incoming vertices
 
 The [cinematic director](../src/tour.js) interpolates global directions and local tracks over 116 seconds. Regional changes occur above the mesh blend. Monotone cubic interpolation of log height and local offsets keeps velocity through intermediate knots. Takeover estimates speed from consecutive samples 1 ms apart. It coasts into manual flight, retaining the current light and weather before easing back over three seconds. A transfer above 30 km uses a globe frame at the current shot direction. Tab initiates a gradual landing below 200 m. Optional roll leveling uses exponential decay.
 
+The director checks that one coastal site can host both the 7 m sea pass and the 2 m sunset view. It looks for a wet seabed more than 9 m below sea level within 11.4 km of dry land and checks that the sun sets there. If the usual 1,536 samples yield no match, it tries 3,072 samples. If a shot is still unavailable, the tour continues and the console identifies the substitution. Manual destinations keep their original ranking.
+
 ## Light and surface detail
 
 - [Atmosphere](../src/atmosphere.glsl) integrates Rayleigh and aerosol scattering with scale heights of 8 km and 1.35 km. Solar attenuation uses a bounded air-mass approximation. The model omits ozone, refraction and multiple scattering. The [local light controls](../src/tour.js) use a sun elevation near 2.6° for sunrise and sunset. On short days when the sun stays lower, they use the horizon crossings. During polar day or night, only solar noon is available in this menu.
