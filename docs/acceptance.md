@@ -17,7 +17,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
 | P1 · Display performance | Unverified | [Instance culling](#visible-instances) and [background depth testing](#background-depth-testing) reduce rendering work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
-| P2 · Stability | Partial | Five [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
+| P2 · Stability | Partial | Six [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
 
@@ -463,6 +463,8 @@ The [collision probe](../tooling/collision-smoke.mjs) used seed `123`, High 1920
 The [accelerated controller route](../tooling/route-distance.mjs) on High covered 1,001.30 m walking across 30 swaps, then 50,001.32 m out and 50,000.89 m back across 81 more swaps. Maximum same-time eye corrections were below 0.000002 m. The return ended 4.21 m from the flight start. This uses synchronous idle work and no-op GL. It establishes controller and mesh coverage only.
 
 ### Extended soak
+
+The sixth run on `d2fe560` included the compact instance stream and wind-shaped conifers. Chrome 159 on Apple M5 via ANGLE Metal completed **32 cycles in 1,835.36 seconds**. Every settled orbit restored 30 buffers, 14 vertex arrays, six textures, five framebuffers, seven programs and no other tracked handles. Buffer storage returned from a peak of 1,698,676 to 852,444 bytes and textures from 9,820,792 to 6,455,904 bytes. Terrain peaked at 288,072 bytes with one staged job and one active worker. Sampled JS heap peaked at 42,293,703 bytes and settled between 8,835,324 and 26,447,125 bytes. All 137 framebuffer checks passed, with no unexpected errors. Other tests shared the device.
 
 The fifth run on `7a84eb5` added the contact shadow atlas. Chrome 159 on Apple M5 via ANGLE Metal completed **32 cycles in 1,835.59 seconds**. Each settled orbit restored 27 buffers, 13 vertex arrays, six textures, five framebuffers and seven programs, with no other tracked objects. Buffer usage returned from 1,608,968 to 771,444 bytes and texture usage from 9,820,792 to 6,455,904 bytes. Terrain peaked at 288,072 bytes with one staged job and one active worker. Sampled JS heap peaked at 41,040,562 bytes and settled between 8,553,004 and 26,262,224 bytes. All 141 framebuffer checks passed, with no unexpected errors.
 
