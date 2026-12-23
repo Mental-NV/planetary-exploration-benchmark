@@ -69,6 +69,37 @@ test('the rendered tributary stays wet at a common world point after a patch cha
 import {forkCenter,watershedDirection,waterlineFor,bankMoisture} from '../src/inland-water.js';
 import {terrainSource} from '../src/refinement.js';
 
+test('lake beds stay below the water right up to a single inlet and spillway',()=>{
+ for(const name of ['Aster','Voyager','Night','123']){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   let previous=false,inlets=0,outlets=0;
+   for(let i=0;i<1440;i++){
+    const angle=i*Math.PI/720,x=b.width*Math.cos(angle),y=b.length*Math.sin(angle);
+    const at=r=>watershedDirection(b,x*r,y*r);
+    let lo=.5,hi=1.5;
+    for(let k=0;k<32;k++){
+     const mid=(lo+hi)/2;
+     if(basinShape(at(mid),b)<1)lo=mid;else hi=mid;
+    }
+    for(const step of [.0001,.01,.05]){
+     const inside=at(lo-step),bed=relief(inside,seed,primary);
+     assert.equal(localWaterLevel(inside,primary),b.level);
+     assert.ok(bed<b.level&&waterlineFor(inside,primary,bed)<0,
+      JSON.stringify({name,id:b.id,i,step,bed,level:b.level}));
+    }
+    const outside=at(hi+.0001),bank=relief(outside,seed,primary);
+    const open=localWaterLevel(outside,primary)>0;
+    if(open&&!previous){if(y>0)inlets++;else outlets++;}
+    previous=open;
+    assert.equal(waterlineFor(outside,primary,bank)<0,open);
+    assert.equal(bank<b.level,open);
+   }
+   assert.equal(inlets,1);assert.equal(outlets,1);
+  }
+ }
+});
+
 for(const name of ['Aster','Voyager','Night','123']){
  test(name+' has two independent, continuously wet catchments with downhill outlets',()=>{
   const seed=seedFromText(name),primary=basinForSeed(seed);

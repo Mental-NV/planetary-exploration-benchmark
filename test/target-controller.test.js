@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {controller} from '../tooling/controller-fixture.mjs';
-import {RADIUS,fromGeo,unit,dot,seedFromText} from '../src/world.js';
+import {RADIUS,fromGeo,toGeo,unit,dot,seedFromText} from '../src/world.js';
 import {landingPoint} from '../src/landing.js';
+import {basinForSeed,watershedDirection} from '../src/inland-water.js';
 import {solarViewHours,sunAtHour} from '../src/tour.js';
 
 test('local light distinguishes polar conditions from short days at the selected site',async()=>{
@@ -52,6 +53,18 @@ test('explicit ocean click hovers over the hit, sky clears it, coordinates resto
  assert.ok(Math.abs(probe.eyeClearance()-2)<.01);
  assert.ok(Math.abs((Math.hypot(...probe.view().eye)-1)*RADIUS-2)<.01);
  assert.ok(error(unit(probe.view().eye))<.1);
+});
+
+test('a flooded lake rim is confirmed as water and approached in hover mode',async()=>{
+ const {step,el,probe}=await controller();
+ const b=basinForSeed(seedFromText('Aster')),d=watershedDirection(b,7097,9866);
+ el('coordinates').value=toGeo(d).map(a=>(a*180/Math.PI).toFixed(6)).join(', ');
+ el('locate').click();
+ assert.match(el('status').textContent,/Inland water/);
+ el('flight').click();step(1);step(26999);
+ assert.equal(probe.nav().grounded,false);
+ assert.match(el('telemetry').textContent,/Inland water/);
+ assert.ok(Math.abs((Math.hypot(...probe.view().eye)-1)*RADIUS-b.level-2)<.01);
 });
 
 test('off-center picks survive zoom, odd-sized buffers, reseeding and return',async()=>{

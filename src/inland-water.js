@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,scale,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.4';
+export const WORLD_VERSION='aster-3.5';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -148,8 +148,9 @@ export function basinBed(d,primary,base){
  const r=riverProfile(d,b);
  if(!r||shape<.9)return result;
  const channel=r.surface+r.shape*24;
- // Keep deeper pools at the center. Only support the banks on existing land.
- const support=r.bankRaise*smooth(r.shape+1)*smooth(result/10);
+ // Let the channel deepen the lake, but never raise its bed. Ramp bank
+ // support up over the dry rim before blending into the valley sides.
+ const support=r.bankRaise*smooth(r.shape+1)*smooth(result/10)*smooth((shape-1)/.11);
  const profile=Math.min(channel,result)+Math.max(0,channel-result)*support;
  const bed=lerp(profile,result,smooth((r.shape-.2)/2.3));
  return lerp(result,bed,smooth((shape-.9)/.1)*(1-r.ocean));

@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.4`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.5`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -24,8 +24,8 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
-| W2b · Geographic plausibility | Partial | Both flanks of all eight [landing sections](#coastline-checks) now reach land. Check lake rims, spillways, valley walls and the cold coastal route. |
-| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Reed bank masks](#shoreline-alignment) agree within 2 px. Verify more tile edges, picks and bank crossings. |
+| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. Check valley walls and the cold coastal route. |
+| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
@@ -34,6 +34,12 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. The [woodland floor](#woodland-floor) has a motion and replacement check. Scree, snow and ice still need route checks. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Lake rims
+
+The [rim scan](../test/inland-water.test.js) found raised riverbanks just inside the lake outline on 1,356 of 11,520 bearings with `aster-3.4`. The worst bed was 17.44 m above lake level. With `aster-3.5`, all 34,560 inner samples were underwater. Every lake had one upstream inlet and one downstream outlet. Each dry rim sample was above lake level. This checks the immediate rim. Lower ground can occur farther beyond the rim.
+
+Chrome 159 on Apple M5, High 1920 × 1080, Clear, showed water but labeled all eight [rim probes](../tooling/lake-rim-smoke.mjs) as land on `6825d17`. The eye was 18.61–18.70 m above lake level. On the corrected bed all eight reported inland water and held the eye within 1 mm of 2 m with waves at both 0 and 3. No object roots were found within 25 m. A separate [controller descent](../test/target-controller.test.js) to the Aster Reed probe confirmed water before launch and arrived in hover mode.
 
 ### Woodland floor
 

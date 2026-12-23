@@ -97,6 +97,8 @@ NODE
 
 **W2c · Water continuity.** Generate neighboring tiles in opposite orders and after eviction. At the mouth, junction, lake and tile edges, compare each fixed probe on both rendered meshes against the 5 cm replacement limit. Check both sides of each shore against the wet/dry mask, telemetry, plant roots and picks. Repeat with waves enabled and verify that the same pick and 2 m hover use the mean level. Keep the W1 fixed-pose image check separate.
 
+Run `node --test test/inland-water.test.js` to bisect the shoreline along 1,440 rays per lake in normalized basin coordinates. Sample at 0.0001, 0.01 and 0.05 normalized radii inside the rim and 0.0001 outside. Count contiguous wet arcs on the upstream and downstream sides. Run `node tooling/lake-rim-smoke.mjs` to revisit the largest former bed protrusion at the 0.01 inset on each lake, rounded to the nearest metre. Compare the drawn terrain, eye altitude, telemetry and instance buffers with waves disabled and at maximum.
+
 ### Landscape routes
 
 Cover all four routes across the reference set. Freeze a seed, coordinates, approach, named landmarks, light and input trace for each route before comparing renderers. Apply the same site-selection rules to the two blind seeds and record which routes are available. Log missing features and destinations. A different climate on a blind seed is valid. Changing a seed or splicing unrelated sites to complete a route invalidates that comparison.
