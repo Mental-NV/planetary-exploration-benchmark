@@ -25,7 +25,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
-| W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Check live eviction and repeated crossings on the new profile. |
+| W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings), [lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. Check picks and plant roots during those same crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) now include roots, grass and moving foliage. Trees receive shade. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
@@ -44,6 +44,12 @@ With `aster-3.11` and finer shoreline cells, all four presets passed 6,136 wet a
 At 900 m in Chrome 159 on Apple M5, [two origins per bank](../tooling/water-replacement-smoke.mjs) covered the steep Voyager Vale reach, Aster Reed confluence and both survey seeds' estuaries. Low and High at 1920 × 1080 retained 5,736 wet and 4,306 dry probes, with 290 exclusions. All 40,168 pixel classifications matched across the origins and wave settings. The largest spread among generated and drawn water heights was 1.91 cm, rounded up. All 156 High shoreline pairs at 4.5–15.5 km in the outlet, inland and survey checks agreed exactly. Eight lake hovers, orbital bank picks, river motion and five destination replays passed again.
 
 Low now builds 18 adaptive rings near watersheds. [Worker parity](../tooling/ground-worker-smoke.mjs) held at all six sites. The Aster river rock site used 3,950,136 bytes of terrain arrays and the Voyager spillway used 1,819,640. These fixed probes sample independent mesh builds and exclude the ambiguous waterline strip. They leave live eviction, intermediate blends and unsampled banks open.
+
+### Live bank crossings
+
+The [streaming flight](../tooling/water-stream.mjs) on `53f8b9d` crossed four banks and returned with maximum waves at 100 m, on Low and High in Chrome 159 on Apple M5 at 1920 × 1080. Each leg covered at least 2.72 km along the basin's east axis. The first run saw 26 terrain replacements and 731 samples inside the 480 ms blends. A second run against a pinned copy saw 24 replacements and 675 blend samples.
+
+Across 157,391 point observations the largest water-level spread including the reference level was 1.18 cm, rounded up. No sampled location changed wet/dry state. The minimum eye clearance was 99.79 m, all camera position changes at the instant of replacement were below 1 mm and no swaps were refused. The return ended within 1.32 m of the starting east coordinate. This samples the support mesh during flight. The separate pixel test above covers visible shorelines at rest.
 
 ### Six-seed survey
 
