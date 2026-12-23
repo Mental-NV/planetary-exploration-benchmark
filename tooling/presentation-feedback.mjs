@@ -19,14 +19,13 @@ function gapStats(timestamps){
   over33ms:over(33.3),over50ms:over(50),over100ms:over(100)};
 }
 
-export function analyzePresentationTrace({traceEvents:events},wholePhase=false){
+export function analyzePresentationTrace({traceEvents:events},wholePhase=false,directions=['descent','ascent']){
  if(!Array.isArray(events))throw TypeError('Expected Chrome traceEvents');
- const directions=['descent','ascent'];
  const windows=directions.map(direction=>({direction,
   start:oneMarker(events,wholePhase?'aster:'+direction+':start':enter(direction)),
   end:oneMarker(events,wholePhase?'aster:'+direction+':end':exit(direction))}));
- if(windows.some(({start,end})=>!sameThread(start,end)||start.ts>=end.ts)||
-  !sameThread(windows[0].start,windows[1].start)||windows[0].end.ts>=windows[1].start.ts)
+ if(!windows.length||windows.some(({start,end},i)=>!sameThread(start,end)||start.ts>=end.ts||
+  !sameThread(windows[0].start,start)||(i>0&&windows[i-1].end.ts>=start.ts)))
   throw Error('Flight markers do not describe one ordered renderer thread');
  const renderer=windows[0].start;
  const feedback=events.filter(e=>e.name==='AnimationFrame::Presentation' && sameThread(e,renderer) && Number.isFinite(e.ts));

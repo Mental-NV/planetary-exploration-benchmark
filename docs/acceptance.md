@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. [Four flyovers](#long-forest-approaches) test long approaches. Biome recognition remains open. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. The [latest tour](#integrated-tour) ran in 116.04 s. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Flight controls](#flight-controls), [environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. [Placement scheduling](#placement-scheduling) reduced the worst callback gap through cloud and forest. |
-| P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. The [forest flights](#long-forest-approaches) measure terrain swap time. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
+| P1 · Display performance | Unverified | [Low forest and surf trials](#forest-and-surf) and twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. The [forest flights](#long-forest-approaches) measure terrain swap time. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Pass on `c7ab5cc` | Eleven [extended soaks](#extended-soak) completed. The latest run and separate [recovery checks](#recovery-checks) cover the updated ridges, placement scheduling and outlets. The [horizon](#open-ocean-horizon) and [endpoint timing](#endpoint-draws) changes came later. |
 
 ### Landscape checks
@@ -222,6 +222,25 @@ The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, Hig
 Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
 
 All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
+
+### Forest and surf
+
+The [screening draws](../tooling/landscape-cadence.mjs) on `469b336` used High, 1920 × 1080 at DPR 1 and maximum waves. Night's tropical canopy submitted 1,941 instances and 4,900 shadow casters compared with 930 and 4,272 at the Voyager forest. Voyager's breakers were the most expensive of four coast views, at 16.2 ms in Clear and 20.8 ms in Storm for draw plus readback. The other three ranged from 7.6 to 13.1 ms. All six sites used the mean terrain mesh for any visible water, with no additional deep-water swell triangles.
+
+The following [native trials](test-method.md#performance-and-endurance) used visible Chrome 159.0.8154.113 on Apple M5 via ANGLE Metal. The two builds alternated order on Low fixed at 1920 × 1080, DPR 1. Each pass held W for 112 m at 100 m clearance after 100 warm callbacks. The initial cameras, settings and environment matched exactly before warm-up. All 10,643 motion samples in 24 passes were in focus. No capture, timer queries, readback or allocation tracking ran during movement. Power mode and physical refresh were unrecorded.
+
+| Build | Site | Weather | Callback p50 / p95 / p99 / max (ms) | Max feedback gap (ms) | Dropped / partial reports |
+|---|---|---|---|---:|---:|
+| `e379be2` | Night canopy | Clear | 8.3 / 9.6 / 10.3 / 33.3 | 41.67 | 13 / 1,015 |
+| `469b336` | Night canopy | Clear | 8.3 / 9.9 / 10.4 / 10.4 | 16.67 | 0 / 0 |
+| `e379be2` | Night canopy | Storm | 8.3 / 10.1 / 10.3 / 33.2 | 16.67 | 10 / 1,017 |
+| `469b336` | Night canopy | Storm | 8.3 / 16.0 / 17.1 / 17.8 | 16.67 | 87 / 1,240 |
+| `e379be2` | Voyager breakers | Clear | 8.3 / 10.1 / 10.4 / 10.4 | 25.00 | 3 / 1,028 |
+| `469b336` | Voyager breakers | Clear | 10.0 / 17.6 / 18.2 / 18.6 | 19.55 | 465 / 946 |
+| `e379be2` | Voyager breakers | Storm | 8.3 / 9.8 / 10.3 / 10.4 | 25.00 | 3 / 1,023 |
+| `469b336` | Voyager breakers | Storm | 16.3 / 17.9 / 18.3 / 24.7 | 16.85 | 552 / 832 |
+
+Intervals show the worst value across three trials per row. No callback interval exceeded 33.3 ms. Feedback gaps are between distinct compositor timestamps. Dropped and partial pipeline reports are totals across each set of three. One sequence can have several reports. The higher callback p95 at the river mouth in both weathers motivated a separate test of the [inlet projection](#tidal-inlet). Displayed FPS remains unverified.
 
 ### Warmed flights
 
@@ -774,7 +793,7 @@ The eight VP8 recordings decoded with increasing timestamps. High / Low frame co
 
 The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. Only Reed on `123` qualified then. On `aster-3.6`, [Voyager Reed](#cold-headwaters) also qualifies. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
 
-For P1, both dense-forest and breaking-surf trials on the M5 remain **Unverified**. Use the [native protocol](test-method.md#performance-and-endurance) at fixed 1920 × 1080. Report the worst trial separately for each scene, weather and preset.
+For P1 the [M5 trials](#forest-and-surf) now cover motion in dense forest and breaking surf on Low. Distinct displayed FPS remains **Unverified**.
 
 ## Verification runs
 

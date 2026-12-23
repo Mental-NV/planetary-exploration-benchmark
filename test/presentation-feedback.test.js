@@ -43,3 +43,13 @@ test('rejects missing or cross-renderer markers',()=>{
  assert.throws(()=>analyzePresentationTrace({traceEvents:[]}),/Expected one/);
  assert.throws(()=>analyzePresentationTrace({traceEvents:[...markers('descent',100,200),...markers('ascent',300,400,6)]}),/ordered renderer thread/);
 });
+test('isolates a single approach and rejects overlapping or empty windows',()=>{
+ const marker=(name,ts)=>({name:'aster:'+name,pid:3,tid:5,ts});
+ const trace={traceEvents:[marker('forest:start',100),marker('forest:end',300),
+  marker('surf:start',200),marker('surf:end',400),feedback(99,1),feedback(150,2),feedback(300,3)]};
+ const {forest}=analyzePresentationTrace(trace,true,['forest']);
+ assert.equal(forest.feedbackEvents,1);
+ assert.equal(forest.durationMs,.2);
+ assert.throws(()=>analyzePresentationTrace(trace,true,['forest','surf']),/ordered renderer thread/);
+ assert.throws(()=>analyzePresentationTrace(trace,true,[]),/ordered renderer thread/);
+});

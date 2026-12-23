@@ -347,6 +347,19 @@ Run `node tooling/prop-overdraw-smoke.mjs` against each port with distinct evide
 
 Include the densest forest approach and the most demanding surf view from the frozen routes on the Apple M5. Time each separately under the same protocol. In separate diagnostic replays, report visible instances, shadow casters, water triangles, sprite overdraw where applicable, upload time and queue peaks against declared budgets. Compare each milestone with its predecessor. Still images, software Chromium runs and callback timings cannot establish native display pacing.
 
+For the [landscape trials](../tooling/landscape-cadence.mjs), set `PLANET_CHROMIUM` to an installed Chrome. Serve the pinned baseline and candidate locally on ports 4175 and 4173. Set `PLANET_BASE_REVISION` and `PLANET_REVISION` to their commit IDs. Override the ports with `PLANET_BASE_PORT` and `PLANET_PORT`. Use a new directory per run.
+
+```sh
+run="$(mktemp -d)"
+PLANET_SCREEN=1 PLANET_PORT=4175 PLANET_EVIDENCE="$run/old" node tooling/landscape-cadence.mjs
+PLANET_SCREEN=1 PLANET_COMPARE="$run/old/screen.json" PLANET_EVIDENCE="$run/new" node tooling/landscape-cadence.mjs
+PLANET_QUALITY=low PLANET_EVIDENCE="$run/flight" node tooling/landscape-cadence.mjs
+```
+
+The first two commands use headless Chrome at High. They sample two forest and four coastal poses at the cold and tropical waypoints with waves at 3. Count submitted instances, shadow casters and extra swell triangles. Take the upper median of twelve draws with one-pixel readback after three warm draws. The optional `PLANET_COMPARE` requires identical final pixel buffers at all twelve combinations of pose and weather. Omit it for intentionally different images.
+
+The third command opens visible Chrome. Leave it in focus. Use a single preset or a comma-separated list. It times the fixed Night canopy and Voyager breakers approaches separately at 100 m clearance and local noon. Each begins at simulation time 35 s and warms for 100 callbacks without movement, then holds W for 112 m. The weather clock runs during warm-up. Input time and distance on the last tick can vary. Three paired trials alternate build order in Clear and Storm. Compare the worst callback percentiles and maxima across trials. Use the saved compressed traces for compositor analysis. These short passes exclude worker replacements and do not establish displayed FPS.
+
 Report click-to-first-moving-submission time, p50/p95/p99 and maximum frame interval, plus gaps over 33.3, 50 and 100 ms per phase and over the whole route. Count only distinct, completely presented canvas frames attributable to the moving scene. Report partial, repeated, dropped and unattributable events separately. If the trace cannot distinguish them, mark displayed FPS **Unverified**. Keep rAF cadence, GPU durations and compositor feedback in their own columns.
 
 For the 60 FPS target, use a display capable of at least 60 Hz. Require at least 59.4 distinct frames/s over each moving phase, p95 interval ≤18 ms and no gap over 50 ms in each trial. The 1% rate allowance accommodates fractional refresh. Publish the worst trial. Report missed refreshes even when the sustained rate meets the target.
