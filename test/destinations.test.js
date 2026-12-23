@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fromGeo,unit,seedFromText} from '../src/world.js';
-import {findDestination} from '../src/destinations.js';
+import {basinForSeed} from '../src/inland-water.js';
+import {findDestination,lakeShore,riverBank,surfaceLabel} from '../src/destinations.js';
 import {BIOMES,biomeClimate,classifyBiome} from '../src/biomes.js';
 test('the default seed resolves deterministic forest, desert and coast landing sites',()=>{
  const seed=seedFromText('Aster'),from=fromGeo(.31,.53),sun=unit([.271,.739,.617]);
@@ -22,5 +23,16 @@ test('mountain destination is a low-slope ledge with higher terrain in view',asy
   const site=findMountainVista(from,[.271,.739,.617],seed);
   assert.ok(site && site.maxRise>=290 && site.peaks>=2 && site.slope<.55,name);
   assert.deepEqual(site,findMountainVista(from,[.271,.739,.617],seed));
+ }
+});
+
+test('lake and river destinations keep the selected seed when labeling land and inland water',()=>{
+ for(const seed of ['Night','Aster','123','Voyager'].map(seedFromText)){
+  assert.equal(surfaceLabel(basinForSeed(seed).d,seed),'Inland water');
+  for(const locate of [lakeShore,riverBank]){
+   const point=locate(seed);
+   assert.deepEqual(locate(seed),point);
+   assert.doesNotMatch(surfaceLabel(point,seed),/Ocean|Inland water/);
+  }
  }
 });

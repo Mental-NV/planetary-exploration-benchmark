@@ -1,4 +1,4 @@
-import {localWaterLevel,basinForSeed} from './inland-water.js';
+import {localWaterLevel,basinForSeed,basinShape,riverCenter,riverHalfWidth} from './inland-water.js';
 import {dot,hash} from './world.js';
 import {relief,landingFrame,localDirection} from './landing.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
@@ -59,4 +59,29 @@ export function findMountainVista(from,sun,seed){
   }
  }
  return best;
+}
+
+export function lakeShore(seed){
+ const b=basinForSeed(seed);
+ if(!b)return null;
+ let lo=0,hi=b.length*1.5;
+ for(let i=0;i<18;i++){
+  const middle=(lo+hi)/2;
+  if(basinShape(localDirection(b,0,middle),b)<1)lo=middle;else hi=middle;
+ }
+ return localDirection(b,0,hi+150);
+}
+
+export function riverBank(seed){
+ const b=basinForSeed(seed);
+ if(!b)return null;
+ const y=b.length*1.65;
+ return localDirection(b,riverCenter(b,y)+riverHalfWidth(b,y)+220,y);
+}
+
+export function surfaceLabel(d,seed){
+ const h=relief(d,seed),water=localWaterLevel(d,basinForSeed(seed));
+ if(h<water)return water>0?'Inland water':'Ocean';
+ const {temperature,moisture}=biomeClimate(d,h,seed);
+ return classifyBiome(h,temperature,moisture);
 }
