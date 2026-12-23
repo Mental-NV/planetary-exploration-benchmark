@@ -16,12 +16,23 @@ import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarg
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
-panelToggle.addEventListener('click',()=>{
- const expanded=panelBody.hidden;
- panelBody.hidden=!expanded;
+const seedEntry=document.querySelector('#seed-entry');
+function expandPanel(expanded){
+ seedEntry.hidden=panelBody.hidden=!expanded;
  panelToggle.setAttribute('aria-expanded',String(expanded));
  panelAction.textContent=expanded?'− Collapse':'+ Expand';
-});
+}
+panelToggle.addEventListener('click',()=>expandPanel(panelBody.hidden));
+const compact=window.matchMedia?.('(max-width:560px), (max-width:760px) and (max-height:360px)');
+if(compact){
+ const fitPanel=()=>{
+  panelToggle.closest('aside').classList.toggle('compact',compact.matches);
+  // Keep the focused control available when rotating a small screen.
+  expandPanel(!compact.matches||panelBody.contains(document.activeElement)||seedEntry.contains(document.activeElement));
+ };
+ fitPanel();
+ compact.addEventListener('change',fitPanel);
+}
 try {
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});
  if(!gl)throw Error('WebGL 2 is required.');
@@ -33,7 +44,7 @@ try {
   contextLost=true;
   cancelAnimationFrame(idleFrame);haltUpdates();
   document.documentElement.dataset.rendered='lost';
-  for(const control of document.querySelectorAll('#panel-body input, #panel-body select, #panel-body button'))control.disabled=true;
+  for(const control of document.querySelectorAll('aside input, aside select, aside button:not(#panel-toggle)'))control.disabled=true;
   const retry=document.createElement('button');retry.type='button';retry.textContent='Reload demo';
   retry.addEventListener('click',()=>location.reload(),{once:true});
   status.replaceChildren('Graphics context lost. ',retry);

@@ -5,12 +5,16 @@
 <span id="marker" hidden aria-hidden="true"></span>
 <header><span>ASTER / 01</span><strong>Planetary Survey</strong></header>
 <aside aria-label="Flight controls">
-<button type="button" id="panel-toggle" aria-expanded="true" aria-controls="panel-body"><span>FLIGHT CONSOLE</span><span id="panel-action">− Collapse</span></button>
-<div id="panel-body">
+<button type="button" id="panel-toggle" aria-expanded="true" aria-controls="seed-entry panel-body"><span>FLIGHT CONSOLE</span><span id="panel-action">− Collapse</span></button>
+<div id="seed-entry">
 <label>Planet seed <input id="seed" value="Aster" maxlength="64"></label>
 <button id="regenerate">Regenerate</button>
+</div>
+<div id="primary">
 <button id="flight">Descend</button>
 <button id="tour">Cinematic tour</button>
+</div>
+<div id="panel-body">
 <output id="telemetry">Initializing renderer…</output>
 <details><summary>Environment &amp; telemetry</summary>
 <output id="flight-data"></output>

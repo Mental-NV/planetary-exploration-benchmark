@@ -606,6 +606,8 @@ The [continuous flight check](../tooling/continuous-flight.mjs) used the same br
 
 ### Hidden console
 
+On `34bc614`, the centre of the startup globe was behind the console at 320 × 400, 375 × 667 and 667 × 320. At 320 × 400 a click there hit **Descend**. With the compact console the [selection check](../tooling/compact-smoke.mjs) reached the canvas at all three sizes and 1920 × 1080. At default zoom the console cleared the full disc by at least 3.6 CSS px even after selecting a target. Both primary actions stayed visible. The 27 keyboard controls remained reachable on all three small screens. Resizing with the seed field focused preserved focus. Desktop Tab order, context loss and launch controls passed in Chrome 159.
+
 On `76c7500`, pressing **Tab** after clicking the canvas and hiding the HUD left the pilot grounded. The [manual flight check](../tooling/global-flight-smoke.mjs) now verifies lift-off, landing, canvas focus and **Esc** revealing and focusing the console. Normal focus traversal before clicking the canvas still works. [Console checks](../tooling/console-smoke.mjs) passed in Chrome at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
 
 ### Focus loss

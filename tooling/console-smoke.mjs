@@ -25,9 +25,14 @@ try {
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'panel-toggle');
   assert.equal(await page.locator('#flight').textContent(),'Descend');
+  const compact=await panel.evaluate(e=>e.classList.contains('compact'));
+  if(!(await body.isVisible()))await activate(toggle);
+  assert.ok(await body.isVisible());
   await activate(toggle);
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.equal(await body.isVisible(),false);
-  assert.ok((await panel.boundingBox()).height<60);
+  assert.ok((await panel.boundingBox()).height<(compact?90:60));
+  assert.equal(await page.locator('#flight').isVisible(),compact);
+  assert.equal(await page.locator('#tour').isVisible(),compact);
   await activate(toggle);
   assert.equal(await toggle.getAttribute('aria-expanded'),'true');
   await activate(page.locator('#panel-body details').first().locator('summary'));

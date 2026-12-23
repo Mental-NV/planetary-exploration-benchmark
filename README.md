@@ -16,6 +16,8 @@ Open http://127.0.0.1:4173/. There is no install or build step, and the app does
 
 Back in orbit, **Descend to selected site** revisits your confirmed destination. Choose **Automatic** under **Environment** to clear it. To revisit after a reset, save the seed and coordinates, then use **Set target** with the same seed.
 
+On small screens, **Flight console** starts collapsed so you can select a point on the globe. Choose **Expand** for the seed, telemetry and settings. The flight and tour buttons stay available with the console collapsed.
+
 **Environment** contains weather, time of day, graphics quality and destinations. Try **Mountain range** at **Sunset**, or switch to **Storm** before a descent. Press **H** to hide the HUD, **F** for fullscreen, and **R** to reset. The **Controls reference** lists the full keyboard controls. Change **Planet seed** and click **Regenerate** for a different world.
 
 To explore a watershed, choose **Reed river mouth** or **Vale river mouth** under **Destination**. The pilot lands on a bank about 6.5 km upstream of the outlet. **River valley** and **Lake shore** visit Reed’s headwaters. The `aster-3.2` generator fits river mouths to the coastline. Earlier bank coordinates can now be offshore. Save the generator version with the seed and coordinates when comparing visits.
