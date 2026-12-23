@@ -1,6 +1,6 @@
 import {approachPitch,routeDirection,transferLook,descentTime,MESH_START,smoothRange as ease} from './flight.js';
 import {STAGED_PROPS_MAX_OFFSET} from './surface-props.js';
-import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
+import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,orbitalDatum,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
 import {makeGroundRenderer} from './ground.js';
@@ -226,7 +226,7 @@ try {
   const opacity=landing ? 1-ease(4200,MESH_START,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=coordinateInput.disabled=locate.disabled=!!landing||!!tour;
-  const pin=!landing&&selection&&scale(selection.point,1+localWaterLevel(selection.point,basinForSeed(seed))/RADIUS);
+  const pin=!landing&&selection&&scale(selection.point,1+orbitalDatum(selection.point,basinForSeed(seed))/RADIUS);
   const pixel=pin&&projectMarker(pin,orbitView,w,h);
   marker.hidden=!pixel;
   if(pixel){marker.style.left=pixel[0]*canvas.clientWidth/w+'px';marker.style.top=pixel[1]*canvas.clientHeight/h+'px';}

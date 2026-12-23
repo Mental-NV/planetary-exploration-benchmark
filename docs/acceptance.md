@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Verify the complete walking and flight routes in motion. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
+| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick, [raised banks](#raised-banks) and a [bank replay](#destination-replay). More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -34,6 +34,12 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Raised banks
+
+The old picker could move a ray from the channel onto a dry bank, then revert to the sphere while leaving the marker at water height. On Aster Reed this displaced the pin by up to 1.73 px at 400 km and 31.21 px at a diagnostic 23 km. With a continuous projection, all 15,392 [test rays](../test/navigation.test.js) across both rivers, four seeds, two altitudes and two lens settings reprojected within 0.1 px.
+
+Chrome 159 at High 1920 × 1080 placed all 56 [bank pins](../tooling/bank-pick-smoke.mjs) at the clicked pixel after dragging and zooming to 400 km. All 19 inland-water and 37 dry selections agreed with the adjacent surface mask. In the Reed transition check, the maximum shoreline displacement was 2 px on descent, 1 px on ascent and 1 px in the overhead survey. The sea horizon stayed within 1 px.
 
 ### Understory
 

@@ -108,11 +108,15 @@ export function riverSurface(b,y){
  const i=Math.min(7,Math.floor(t));
  return lerp(b.stages[i],b.stages[i+1],t-i);
 }
-// The orbital ray can hit the mean sphere beside an elevated channel.
-// Estimate the level at that station before testing the actual wet footprint.
-export function stationLevel(d,primary){
+// Keep the orbital surface continuous across raised banks. Fade it out
+// over the dry shoulders before reaching the end of the channel profile.
+// Only localWaterLevel decides whether a destination is actually wet.
+export function orbitalDatum(d,primary){
  const b=basinAt(d,primary);
- return b?riverSurface(b,dot(d,b.north)*RADIUS):0;
+ if(!b)return 0;
+ const lake=(basinShape(d,b)-1)*b.depth;
+ const channel=(riverProfile(d,b)?.shape??2.5)*24;
+ return riverSurface(b,dot(d,b.north)*RADIUS)*(1-smooth(Math.min(lake,channel)/60));
 }
 export function forkCenter(b,y){
  const distance=Math.max(0,y-JUNCTION);

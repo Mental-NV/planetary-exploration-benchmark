@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromGeo,seedFromText,dot,RADIUS,scale,unit} from '../src/world.js';
+import {fromGeo,seedFromText,dot,RADIUS,scale,unit,cross} from '../src/world.js';
 import {localDirection,landingFrame,landingPoint,makeRing} from '../src/landing.js';
-import {basinForSeed,watershedDirection,riverCenter,localWaterLevel} from '../src/inland-water.js';
+import {basinForSeed,watershedDirection,riverCenter,riverHalfWidth,localWaterLevel,orbitalDatum} from '../src/inland-water.js';
 import {meshHeight} from '../src/ground.js';
 import {makeNavigation,move,cameraLook,projectMarker,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
@@ -122,5 +122,32 @@ test('oblique orbital picks intersect the same elevated lake and sloping river a
   assert.ok(Math.hypot(...unit(hit).map((n,i)=>n-target[i]))*RADIUS<.01);
   const pixel=projectMarker(scale(hit,1+localWaterLevel(hit,b)/RADIUS),view,1920,1080);
   assert.ok(Math.hypot(pixel[0]-x,pixel[1]-v)<.01);
+ }
+});
+
+test('picking across raised banks keeps both dry and wet pins on the original ray',()=>{
+ for(const name of ['Aster','Voyager','Night','123']){
+  const primary=basinForSeed(seedFromText(name));
+  for(const b of [primary,primary.secondary]){
+   const y=-30000,edge=riverCenter(b,y)+riverHalfWidth(b,y);
+   for(const alt of [23000,400000])for(const [offset,lens] of [[.52,.78],[.98,1.17]]){
+    const d=watershedDirection(b,edge+alt*offset,y),r=unit(cross(b.north,d));
+    const worldCamera=scale(d,1+alt/RADIUS),f=scale(d,-1),up=cross(d,r);
+    const view={worldCamera,f,r,up,lens};
+    let dry=0,wet=0;
+    // Sample rays in image space via the mean sphere, independently of
+    // the height refinement used to pick and display the pin.
+    for(let dx=-1200;dx<=1200;dx+=5){
+     const [x,v]=projectMarker(watershedDirection(b,edge+dx,y),view,1920,1080);
+     const hit=orbitalPick(worldCamera,f,r,up,lens,x,v,1920,1080,primary);
+     const h=orbitalDatum(hit,primary),water=localWaterLevel(hit,primary);
+     if(water>0){wet++;assert.ok(Math.abs(water-h)<.001);}
+     else if(h>0)dry++;
+     const [a,c]=projectMarker(scale(hit,1+h/RADIUS),view,1920,1080);
+     assert.ok(Math.hypot(a-x,c-v)<.1,`${name} ${b.id} at ${alt} m, ${dx} m from bank`);
+    }
+    assert.ok(wet>0&&dry>0);
+   }
+  }
  }
 });

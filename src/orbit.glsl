@@ -63,20 +63,20 @@ void main(){
 #endif
  if(p.x>0.){
    vec3 q=normalize(camera+p.x*d);
+   // Match orbitalPick on both sides of the raised shoreline.
+   vec3 network=drainage(q);
+   float level=0.;
+   for(int i=0;i<12;i++){
+    float next=network.y*(1.-smoothstep(0.,60.,network.x));
+    if(abs(next-level)<.1)break;
+    level=next;
+    float t=hit(camera,d,1.+level/6371000.).x;
+    if(t<=0.)break;
+    q=normalize(camera+t*d);
+    network=drainage(q);
+   }
    float h=elevation(q),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
-   vec3 network=drainage(q);
-   if(network.y>0.){
-    // Project twice to converge on the sloping river at oblique angles.
-    vec3 candidate=q;
-    for(int i=0;i<2;i++){
-     float t=hit(camera,d,1.+network.y/6371000.).x;
-     if(t<=0.)break;
-     candidate=normalize(camera+t*d);
-     network=drainage(candidate);
-    }
-    if(network.x<3.){q=candidate;h=elevation(q);}
-   }
    float wet=shoreline(q,h,network);
 #ifdef EDGE_MASK
    outColor=surfaceMask(wet);return;
