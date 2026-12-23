@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. [Four flyovers](#long-forest-approaches) test long approaches. Biome recognition remains open. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. The [latest tour](#integrated-tour) ran in 116.04 s. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Flight controls](#flight-controls), [environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. [Placement scheduling](#placement-scheduling) reduced the worst callback gap through cloud and forest. |
-| P1 · Display performance | Unverified | [Low forest and surf trials](#forest-and-surf) and twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. The [forest flights](#long-forest-approaches) measure terrain swap time. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
+| P1 · Display performance | Unverified | [Low forest and surf trials](#forest-and-surf) and twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. [Upload costs](#upload-costs) and [forest flights](#long-forest-approaches) cover buffer calls and terrain swap time. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Pass on `c7ab5cc` | Eleven [extended soaks](#extended-soak) completed. The latest run and separate [recovery checks](#recovery-checks) cover the updated ridges, placement scheduling and outlets. The [horizon](#open-ocean-horizon) and [endpoint timing](#endpoint-draws) changes came later. |
 
 ### Landscape checks
@@ -52,6 +52,8 @@ The first adjustment faded with camera altitude. It introduced a 37-level blue s
 ### Blind review
 
 A fresh [review kit](../tooling/review-kit.mjs) compares `e379be2` with `961f77b`. All 38 still poses and 384 motion samples matched in camera and environment. The two captures used the same `aster-3.13` generator. Three candidate stills changed from the earlier `c7ab5cc` kit, inside clouds, at the coastline and over open ocean. The offline check decoded all 36 images, played all seven videos and verified export and scoring with 29 synthetic answers. The answer key is separate. This kit has no independent scores.
+
+After the [bed optimization](#bed-evaluation), all 38 fixed views, 384 frames of the four paired flights and 288 frames of the three water clips matched the candidate PNG files in this kit byte for byte. The separate live startup screenshot differed. It sampled 28.3 ms of simulation time compared with 30.8 ms on the earlier run and is outside the fixed comparison.
 
 The [motion comparison](../tooling/motion-review.mjs) adds four pairs to the offline form. The original `f5fbe4c` control failed exact camera equality at the atmospheric horizon after the change to radial height. We retained that rejection. On `e379be2` and `c7ab5cc` the same 38 High still poses and all 384 pairs of camera and environment samples matched exactly. An initial descent from 5,350 to 3,450 m stayed inside opaque cloud. The 8,500 to 1,100 m replacement showed the top, gray interior and water on exit. The other paths crossed the forest edge, coast and Voyager ridge. The [form test](../tooling/review-smoke.mjs) verified frame stepping, seven videos, 36 images and 29 synthetic answers. At 1× all seven four-second clips completed with zero dropped frames in headless Chrome 159 on Apple M5.
 
@@ -92,6 +94,16 @@ At eleven High poses the [inlet check](../tooling/inlet-smoke.mjs) matched all 5
 The original four reaches also passed all 48 pairs, with a maximum shift of 1 px in 142,196 directed comparisons. The additional projection costs time. In isolated High runs against `d768410`, the median of nine draws with a one-pixel readback changed from 9.5 to 9.4 ms at 8 m, 10.3 to 15.6 ms at 50 m, 9.6 to 22.6 ms at 200 m, 10.1 to 25.9 ms at 700 m and 11.3 to 21.1 ms at 1 km. The oblique and distant pixels in the overlap can evaluate both projections. These timings include synchronization and do not measure displayed frames.
 
 A second attempt to restrict local projection to a 2 m band missed seven Low replacements, including a separate shoreline 572 px away. I kept the original width. Instead, both projections now skip eleven noise samples when the hill weight is zero. Against `e6b36d6`, all eleven full color buffers and all eleven masks repeated byte for byte. Isolated High medians fell from 21.6 to 19.4 ms at 200 m, 22.6 to 20.1 ms at 400 m, 25.1 to 22.1 ms at 700 m and 21.0 to 19.5 ms at 1 km. The earlier 700 m pair went from 25.3 to 22.4 ms. These draws still cost more than the original mesh lookup. All fourteen [background views](#background-depth-testing) also repeated exactly. Their upper medians varied by −3.1 to +2.3 ms, including 22.7 to 25.0 ms on the storm coast.
+
+### Bed evaluation
+
+On the [Voyager surf approach](#forest-and-surf) the camera looks down a wide estuary. Most rays near the eye intersect a channel deeper than the surrounding bed. Both projections now use a [lower bound](architecture.md#watersheds) to skip hill and fine grain samples wherever those terms cannot affect the depth.
+
+At High fixed 1920 × 1080 on Chrome 159 and Apple M5, all twelve [screening images](../tooling/landscape-cadence.mjs) matched `6444cc2` in every channel. With three warm draws and twelve timed draws per view, the upper median draw plus synchronized readback at Voyager breakers fell from 16.4 to 13.3 ms in Clear and from 20.6 to 17.4 ms in Storm. Changes at the other ten views ranged from −0.3 to +0.5 ms. The measurements ran sequentially on the two local servers.
+
+All eleven [inlet masks](../tooling/inlet-smoke.mjs) matched the original at 8–1,000 m, with 54,328 wet and 19,478 dry probes agreeing with the CPU after 14,634 margin exclusions. The exact color check failed at 50 m. A raw RGBA comparison isolated one red channel at column 671, row 645 from the bottom. Its value changed from 100 to 99. The remaining ten poses were identical. The inlet redraw median at 700 m fell from 22.7 to 20.3 ms. This still costs more than the earlier mesh approximation. The repeated candidate run matched all eleven masks and color buffers of the first optimized run. Its 96-frame camera and wave reversal matched all 48 original frames on return.
+
+All 216 High regional comparisons across mouths, sources, junctions, lake margins and forks had zero displacement in 1,356,394 directed shoreline checks. The 96 Low and High local 1 km replacements again showed no displacement across 357,148 checks. The 108 inlet pairs over 27 heights from 8 to 1,800 m shifted by at most 1 px across 535,764 comparisons. On the four original reaches all 48 pairs stayed within 1 px across 142,196 checks. The waves-off and maximum-wave contours agreed exactly.
 
 ### Replacement survey
 
@@ -241,6 +253,19 @@ The following [native trials](test-method.md#performance-and-endurance) used vis
 | `469b336` | Voyager breakers | Storm | 16.3 / 17.9 / 18.3 / 24.7 | 16.85 | 552 / 832 |
 
 Intervals show the worst value across three trials per row. No callback interval exceeded 33.3 ms. Feedback gaps are between distinct compositor timestamps. Dropped and partial pipeline reports are totals across each set of three. One sequence can have several reports. The higher callback p95 at the river mouth in both weathers motivated a separate test of the [inlet projection](#tidal-inlet). Displayed FPS remains unverified.
+
+### Upload costs
+
+The [separate moving diagnostic](../tooling/landscape-cadence.mjs) used High headless Chrome 159 on Apple M5 with the [bed optimization](#bed-evaluation), 1920 × 1080 and DPR 1. Each 112 m pass remained inside one terrain window. No terrain worker or replacement was pending during any sample. Placement queued at most one idle callback against the four-band limit. The longest slices exceeded the 5 ms target by up to 0.4 ms. They include the work to finish a group of cells or upload a batch.
+
+| Approach | Weather | Peak submitted instances | Peak instance stream (bytes) | Buffer calls | Total CPU time in buffer calls (ms) | Idle slices | Longest slice (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Night canopy | Clear | 1,975 | 55,468 | 260 | 1.3 | 19 | 5.4 |
+| Night canopy | Storm | 1,974 | 55,440 | 247 | 2.8 | 22 | 5.4 |
+| Voyager breakers | Clear | 1 | 28 | 243 | 1.0 | 13 | 5.0 |
+| Voyager breakers | Storm | 1 | 28 | 213 | 0.4 | 13 | 5.1 |
+
+These are main-thread calls to `bufferData` during motion. Individual calls took at most 0.1 ms at the available clock precision. The measurements exclude site setup and asynchronous GPU work. Other tests shared the device.
 
 ### Warmed flights
 

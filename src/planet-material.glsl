@@ -12,7 +12,14 @@ float elevation(vec3 d){
  float c=(fbm(w,2.75,5,seed)-.467)*18000.;
  return c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
 }
-float lowlandElevation(vec3 d,float base){
+// Each lattice sample lies in [0,1]. Valleys and foothills can lower a
+// positive base by at most (.48*740 + .47*123)/490 of its height. The
+// ridge only adds height and the last grain band subtracts at most .611 m.
+// Round both limits outwards so the cheaper test cannot fill an inlet.
+float bedFloor(float base,float beach){
+ return base-.85*max(0.,base)+beach-.62;
+}
+float lowlandElevation(vec3 d,float base,float beach){
  float hills=0.;
  if(base>0.){
   float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
@@ -21,18 +28,16 @@ float lowlandElevation(vec3 d,float base){
   hills=min(base/490.,1.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.);
  }
  return base+hills
-  +(fbm(d,8400.,5,seed^317u)-.48)*55.+(fbm(d,290000.,4,seed^201u)-.47)*1.3;
+  +beach+(fbm(d,290000.,4,seed^201u)-.47)*1.3;
 }
-// Match the lowland bands in naturalRelief where they can change wetness.
-// Outside this interval the bounded detail cannot cross sea level.
-float coastalElevation(vec3 d,float base){
- if(base< -30.||base>200.)return base;
- return lowlandElevation(d,base);
+float lowlandElevation(vec3 d,float base){
+ return lowlandElevation(d,base,(fbm(d,8400.,5,seed^317u)-.48)*55.);
 }
 float shoreline(vec3 d,float base,vec3 network){
- // A channel can cut through land, but its damp shoulder cannot fill
- // an ocean inlet. Match waterlineFor on both sides of the outlet.
- return min(coastalElevation(d,base),network.x);
+ if(base< -30.||base>200.)return min(base,network.x);
+ float beach=(fbm(d,8400.,5,seed^317u)-.48)*55.;
+ if(network.x<=bedFloor(base,beach))return network.x;
+ return min(lowlandElevation(d,base,beach),network.x);
 }
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.

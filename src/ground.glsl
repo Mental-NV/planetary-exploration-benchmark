@@ -80,8 +80,16 @@ float outletLine(vec3 ray,float level){
  vec3 d=radial+v/6371000.;
  float c=shoreGradient.w+dot(shoreGradient.xyz,v);
  float base=c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
+ // The trunk has reached its full width here. Project onto its
+ // elevated surface separately from the adjacent open sea.
+ float t=surfaceDepth(eye-level,cosine);
+ vec2 p=(shoreStation.xy+t*vec2(dot(ray,shoreEast),dot(ray,shoreNorth)))*(1.-level/6371000.);
+ float cx=1650.*sin(p.y/5200.)+740.*sin(p.y/2100.);
+ float channel=24.*(abs(p.x-cx)/shoreStation.z-1.);
  float bed=base;
  if(base>=-30.&&base<=200.){
+  float beach=(shoreBand(v,10,5,317u)-.48)*55.;
+  if(channel<=bedFloor(base,beach))return channel;
   float hills=0.;
   if(base>0.){
    float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
@@ -89,14 +97,9 @@ float outletLine(vec3 ray,float level){
    float foothills=shoreBand(v,5,5,572u)-.47;
    hills=(base/490.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.);
   }
-  bed+=hills+(shoreBand(v,10,5,317u)-.48)*55.+(shoreBand(v,15,4,201u)-.47)*1.3;
+  bed+=hills+beach+(shoreBand(v,15,4,201u)-.47)*1.3;
  }
- // The trunk has reached its full width here. Project onto its
- // elevated surface separately from the adjacent open sea.
- float t=surfaceDepth(eye-level,cosine);
- vec2 p=(shoreStation.xy+t*vec2(dot(ray,shoreEast),dot(ray,shoreNorth)))*(1.-level/6371000.);
- float cx=1650.*sin(p.y/5200.)+740.*sin(p.y/2100.);
- return min(bed,24.*(abs(p.x-cx)/shoreStation.z-1.));
+ return min(bed,channel);
 }
 // Carry the remainder for cells such as 24 m grass patches that do not
 // divide the 8192 m block exactly.

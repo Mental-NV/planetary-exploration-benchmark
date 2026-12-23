@@ -1,8 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {RADIUS,continentalHeight,dot,noise,scale,seedFromText} from '../src/world.js';
+import {RADIUS,continentalHeight,dot,elevation,fbm,naturalRelief,noise,scale,seedFromText} from '../src/world.js';
 import {basinForSeed,riverCenter,watershedDirection} from '../src/inland-water.js';
 import {outletOrigin} from '../src/outlet-origin.js';
+
+test('the shader bed floor cannot hide a deeper coastal inlet',()=>{
+ // Keep the conservative bound in planet-material.glsl valid if the
+ // generator changes its valley, foothill or grain amplitudes.
+ assert.ok(.85>(.48*740+.47*123)/490);
+ assert.ok(.62>.47*1.3);
+ let skipped=0,inlets=0;
+ for(const name of ['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c']){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   for(let dy=-1500;dy<=1500;dy+=100)for(let i=-16;i<=16;i++){
+    const y=b.mouth+dy,offset=i/12;
+    const d=watershedDirection(b,riverCenter(b,y)+offset*b.estuary,y);
+    const base=elevation(d,seed);
+    if(base< -30||base>200)continue;
+    const beach=(fbm(d,8400,5,seed^317)-.48)*55;
+    const lower=base-.85*Math.max(0,base)+beach-.62;
+    const channel=24*(Math.abs(offset)-1),bed=naturalRelief(d,seed);
+    assert.ok(lower<=bed);
+    if(channel<=lower){
+     skipped++;
+     assert.equal(Math.min(bed,channel),channel);
+    }
+    if(channel>0&&bed<0)inlets++;
+   }
+  }
+ }
+ assert.ok(skipped>0&&inlets>0);
+});
 
 test('close estuary samples retain the planetary noise phase across twelve outlets',()=>{
  for(const name of ['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c']){
