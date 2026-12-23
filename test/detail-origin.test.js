@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {detailOrigin,DETAIL_BLOCK} from '../src/detail-origin.js';
-import {RADIUS} from '../src/world.js';
+import {detailOrigin,DETAIL_BLOCK,soilOrigin} from '../src/detail-origin.js';
+import {RADIUS,scale,unit} from '../src/world.js';
 
 test('terrain sampling coordinates preserve sign and precision around the whole globe',()=>{
  for(const camera of [[1,-.00015,.34],[-.65,-.87,-.35],[0,0,0],[.45,1.03,-.33]]){
@@ -32,5 +32,30 @@ test('world lattice neighbors stay identical when the camera crosses a block edg
     assert.ok(Math.abs(shaderOffset+block[0]*DETAIL_BLOCK-world)<.001);
    }
   }
+ }
+});
+
+test('soil cells keep their phase across a change in elevation and the nearest 64 m origin',()=>{
+ for(const sign of [-1,1]){
+  const edge=sign*(63000*64+32);
+  const target=unit([edge+.38,0,Math.sqrt(RADIUS**2-(edge+.38)**2)]);
+  const point=scale(target,RADIUS),anchors=[];
+  for(const [delta,altitude] of [[-.125,3941],[.125,3941.055]]){
+   const x=edge+delta;
+   const direction=[x/RADIUS,0,Math.sqrt(1-(x/RADIUS)**2)];
+   const {anchor,offset}=soilOrigin(scale(direction,1+altitude/RADIUS));
+   anchors.push(anchor[0]);
+   for(let j=0;j<3;j++){
+    assert.ok(Math.abs(offset[j])<=32);
+    const relative=point[j]-direction[j]*RADIUS;
+    const local=Math.fround(Math.fround(offset[j])+Math.fround(relative));
+    for(const frequency of [4,16,64,128]){
+     const cell=anchor[j]*frequency;
+     assert.equal(cell,cell|0);
+     assert.ok(Math.abs((cell+local*frequency)/frequency-point[j])<.000005);
+    }
+   }
+  }
+  assert.equal(anchors[1]-anchors[0],64);
  }
 });

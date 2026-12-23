@@ -1,13 +1,26 @@
-// V3b forest floor, grassland and dry control, with and without vegetation.
+// V3b forest floor, grassland, alpine slopes and dry controls, with and without vegetation.
+import {createHash} from 'node:crypto';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {launchBrowser,demoURL} from './headless-browser.mjs';
 import {BIOMES} from '../src/biomes.js';
+import {fromGeo} from '../src/world.js';
+import {landingFrame,localDirection} from '../src/landing.js';
+import {sites} from './ridge-sites.mjs';
 
+const scree=process.env.PLANET_SCREE==='1';
+const dry=landingFrame(fromGeo(-3.5*Math.PI/180,104.5*Math.PI/180));
+const bench=localDirection(landingFrame(sites[0][1]),2200,0);
+const talus=[
+ ['apron',localDirection(dry,0,-1510),1.42,false],
+ ['dune',localDirection(dry,0,-150),1.42,false],
+ ['bench',bench,1.42,false],['slope',bench,.66,true],
+ ...sites.map(([seed,d])=>['ridge-'+seed,d,1.42,false,'morning',seed])
+];
 const dir=process.env.PLANET_EVIDENCE??'evidence/floor';
 // Compare the same ground points in each image. A material that sticks
 // to the camera would give a better match at the original pixel instead.
-async function trackFloor(site){
+async function trackFloor({site,seed}){
  const {RADIUS,scale,fromGeo,unit,seedFromText}=await import('/src/world.js');
  const {localDirection,landingFrame,relief}=await import('/src/landing.js');
  const {projectMarker,worldToSite,rebaseView}=await import('/src/navigation.js');
@@ -47,7 +60,7 @@ async function trackFloor(site){
  for(let i=1;i<=8;i++){p.walkTo(i*.024,i*.005);moves.push(compare());}
  const pose=p.galleryPose({site,altitude:2,...look,light:'morning',eastOffset:32});
  const frame=landingFrame(fromGeo(pose.lat,pose.lon));
- const [x,y,z]=worldToSite(frame,relief(frame.d,seedFromText('Aster')),scale(first.eye,RADIUS));
+ const [x,y,z]=worldToSite(frame,relief(frame.d,seedFromText(seed)),scale(first.eye,RADIUS));
  p.shiftTo(x,y,2,rebaseView(origin,frame,look));
  p.shiftTo(x,y,z-p.nav().terrain);
  const eyeShift=RADIUS*Math.hypot(...p.view().eye.map((v,i)=>v-first.eye[i]));
@@ -63,13 +76,17 @@ try{
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('h');
- for(const [name,site,pitch,plants,light='morning'] of [
+ for(const [name,site,pitch,plants,light='morning',seed='Aster'] of scree?talus:[
   ['stand','temperate',.32,true],['moss','temperate',.84,true],['floor','temperate',1.42,false],
   ['tropical','tropical',.62,true],['tropical-floor','tropical',1.42,false,'noon'],['desert','desert',1.42,false],
   ['meadow','land',.21,true],['turf','land',1.42,false],['grassland','grass',.6,true],['soil','grass',1.42,false]
  ]){
-  const row=await page.evaluate(({site,pitch,plants,light})=>{
+  const row=await page.evaluate(({site,pitch,plants,light,seed})=>{
    const p=planetProbe,canvas=document.querySelector('#sky'),gl=canvas.getContext('webgl2');
+   if(document.querySelector('#seed').value!==seed){
+    document.querySelector('#seed').value=seed;
+    document.querySelector('#regenerate').click();
+   }
    document.querySelector('#weather').value='0';
    document.querySelector('#vegetation').checked=plants;
    const meta=p.galleryPose({site,altitude:2,yaw:.63,pitch,light});
@@ -98,22 +115,19 @@ try{
    }
    return {meta,stats:p.stats(),view:p.view(),env:p.environment(),clearance:p.eyeClearance(),
     error:gl.getError(),times,changed,signal:Math.sqrt(signal/(512*512*3)),gradient:Math.sqrt(gradient/(511*512*3))};
-  },{site:BIOMES[site]??site,pitch,plants,light});
+  },{site:BIOMES[site]??site,pitch,plants,light,seed});
   const median=[...row.times].sort((a,b)=>a-b)[4];
-  const sample={name,median,...row};
+  const sample={name,seed,median,...row};
   samples.push(sample);
   console.log(name,median.toFixed(2),row.signal.toFixed(2),row.gradient.toFixed(2));
   assert.equal(row.changed,0);assert.equal(row.error,0);assert.ok(Math.abs(row.clearance-2)<.01);
   assert.deepEqual(row.stats.resolution,[1920,1080]);
   assert.equal(row.stats.quality,'high');
   await page.screenshot({path:dir+'/'+name+'.png'});
-  if(['floor','turf','soil'].includes(name)){
-   sample.track=await page.evaluate(trackFloor,BIOMES[site]??site);
-   console.log('reframe',sample.track.reframe);
-  }
-  if(['moss','meadow'].includes(name)&&process.env.PLANET_CLIPS==='1'){
-   const path=dir+(name==='moss'?'/walk':'/meadow-walk');
+  if(['moss','meadow','slope','apron','dune'].includes(name)&&process.env.PLANET_CLIPS==='1'){
+   const path=dir+'/'+(name==='moss'?'walk':name+'-walk');
    await mkdir(path,{recursive:true});
+   sample.frames=[];
    for(let i=0;i<96;i++){
     const {data,clearance,error}=await page.evaluate(i=>{
      const p=planetProbe,canvas=document.querySelector('#sky');
@@ -122,16 +136,25 @@ try{
      p.freezeAt(35+i/24);
      return {data:canvas.toDataURL('image/png').split(',')[1],clearance:p.eyeClearance(),
       error:canvas.getContext('webgl2').getError()};
-    },i);
+    },scree?Math.min(i,95-i):i);
     assert.ok(Math.abs(clearance-2)<.01);assert.equal(error,0);
-    await writeFile(path+'/'+i+'.png',Buffer.from(data,'base64'));
+    const bytes=Buffer.from(data,'base64');
+    sample.frames.push(createHash('sha256').update(bytes).digest('hex'));
+    if(scree&&i>=48)assert.equal(sample.frames[i],sample.frames[95-i]);
+    await writeFile(path+'/'+i+'.png',bytes);
    }
+   assert.ok(new Set(sample.frames).size>=48);
+  }
+  if(scree?!plants:['floor','turf','soil'].includes(name)){
+   sample.track=await page.evaluate(trackFloor,{site:BIOMES[site]??site,seed});
+   console.log('reframe',sample.track.reframe);
   }
  }
  assert.deepEqual(errors,[]);
  for(const {name,track} of samples){
   if(!track)continue;
   assert.equal(track.error,0);assert.ok(track.eyeShift<.001);
+  if(scree&&process.env.PLANET_RECORD==='1')continue;
   for(const step of track.moves){
    assert.ok(step.tracked<step.screen/2&&step.tracked<step.shift/2,name+' motion');
   }

@@ -14,6 +14,8 @@ uniform vec3 detailOffset;
 uniform int wakeCount;
 uniform vec4 wakeSources[8];
 uniform ivec3 detailBlock;
+uniform ivec3 soilAnchor;
+uniform vec3 soilOffset;
 uniform uint seed;
 uniform bool depthOnly;
 uniform int cloudSteps;
@@ -41,20 +43,27 @@ float terrainCloud(vec3 p,vec3 relativeWorld){
  float shade=cloudMap(uv,p,sun);
  return rim>0.?mix(shade,cloudOcclusion(p,sun),rim):shade;
 }
-// The integer block survives a landing-frame rebase. Only bounded floats
-// are used for interpolation, keeping sub-meter detail away from planet-scale
-// rounding. Carry the remainder for cells such as 24 m grass patches
-// that do not divide the 8192 m block exactly.
-float terrainNoise(vec3 meters,float cell,uint salt){
- int cells=int(8192./cell);
- vec3 p=(meters+vec3(detailBlock)*(8192.-cell*float(cells)))/cell;
- ivec3 i=ivec3(floor(p))+detailBlock*cells;
+float latticeNoise(vec3 p,ivec3 origin,uint salt){
+ ivec3 i=ivec3(floor(p))+origin;
  vec3 t=fract(p);t=t*t*(3.-2.*t);
  uint s=seed^salt;
  return mix(mix(mix(hash(i,s),hash(i+ivec3(1,0,0),s),t.x),
  mix(hash(i+ivec3(0,1,0),s),hash(i+ivec3(1,1,0),s),t.x),t.y),
  mix(mix(hash(i+ivec3(0,0,1),s),hash(i+ivec3(1,0,1),s),t.x),
  mix(hash(i+ivec3(0,1,1),s),hash(i+ivec3(1,1,1),s),t.x),t.y),t.z);
+}
+// Carry the remainder for cells such as 24 m grass patches that do not
+// divide the 8192 m block exactly.
+float terrainNoise(vec3 meters,float cell,uint salt){
+ int cells=int(8192./cell);
+ vec3 p=(meters+vec3(detailBlock)*(8192.-cell*float(cells)))/cell;
+ return latticeNoise(p,detailBlock*cells,salt);
+}
+// Fine soil bands divide each metre into a whole number of cells.
+float soilBand(vec3 p,float pixel,int frequency,uint salt){
+ float gain=1.-smoothstep(.2,.8,pixel*float(frequency));
+ if(gain<=0.)return .5;
+ return mix(.5,latticeNoise(p*float(frequency),soilAnchor*frequency,salt),gain);
 }
 float terrainBand(vec3 meters,float pixel,float cell,uint salt){
  float gain=1.-smoothstep(.2,.8,pixel/cell);
@@ -135,6 +144,44 @@ vec4 bankStones(vec3 meters,vec3 radial,float cell,float pixel,out vec3 slope){
   material+=weight.z*g;slope.xy+=weight.z*g.xy*g.w;
  }
  return material;
+}
+// Slabs split along flat faces with a diagonal break at one or both ends.
+// The jitter and radius leave room for the filtered rim within one cell.
+// Return coverage, pigmentation, facet height and contact shade.
+vec4 shards(vec2 meters,ivec2 anchor,float pixel,int frequency){
+ vec2 p=meters*float(frequency)-.5,f=fract(p);
+ ivec2 id=ivec2(floor(p))+anchor*frequency;
+ float aa=clamp(pixel*float(frequency),.002,.08);
+ vec4 layer=vec4(0.);
+ for(int i=0;i<4;i++){
+  ivec2 o=ivec2(i&1,i>>1);
+  ivec3 cell=ivec3(id+o,frequency);
+  vec2 jitter=vec2(hash(cell,seed^472u),hash(cell,seed^962u))-.5;
+  vec2 d=f-vec2(o)-.60*jitter;
+  float v=hash(cell,seed^965u),radius=.22+.34*v;
+  if(dot(d,d)>(radius+.12)*(radius+.12))continue;
+  float tint=hash(cell,seed^967u),angle=6.283185*fract(17.*v);
+  vec2 axis=vec2(cos(angle),sin(angle));
+  float s=dot(d,axis),t=dot(d,vec2(-axis.y,axis.x));
+  float width=radius*(.29+.48*fract(19.*tint));
+  float rim=min(width-abs(t),radius-length(d));
+  rim=min(rim,.9*radius-abs(.84*s+.64*t+.15*radius*(v-.5)));
+  float cover=smoothstep(-aa,aa,rim);
+  float facet=min(.18*radius+.09*s-.16*t,.55*max(0.,rim));
+  layer.xy=mix(layer.xy,vec2(1.,tint),cover);
+  layer.z=max(layer.z,facet/float(frequency));
+  layer.w=max(layer.w,1.-smoothstep(.0,.04+aa,-rim));
+ }
+ return layer;
+}
+vec4 screeLayer(vec3 p,vec3 radial,float pixel,int frequency){
+ vec3 w=pow(abs(radial),vec3(12.));
+ w/=dot(w,vec3(1.));
+ vec4 layer=vec4(0.);
+ if(w.x>.001)layer+=w.x*shards(p.yz,soilAnchor.yz,pixel,frequency);
+ if(w.y>.001)layer+=w.y*shards(p.xz,soilAnchor.xz,pixel,frequency);
+ if(w.z>.001)layer+=w.z*shards(p.xy,soilAnchor.xy,pixel,frequency);
+ return layer;
 }
 // Each 12.5 cm cell can shed a curled leaf or a blade of thatch. Only the four
 // surrounding centers can overlap this fragment, including their rims.
@@ -281,6 +328,10 @@ void main(){
  float rise=dot(relativeWorld,normalize(worldCamera));
  float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
  vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
+ // R (fragmentDirection - eyeDirection), evaluated without differencing
+ // planet-scale positions. The curvature correction is for nearby ground.
+ vec3 soilPos=soilOffset+(relativeWorld-normalize(worldCamera)*(rise+bend))
+  /(1.+(swellInfo.x+rise+bend)/6371000.);
  vec3 ground=base;
  // Let grassland grade into the woodland floor, leaving cliffs, shores,
  // dry basins and snow to their respective materials.
@@ -290,7 +341,7 @@ void main(){
  float floorWeight=(zones.x+grass)*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
  float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
  float desert=zones.w*textures*smoothstep(80.,290.,waterline);
- float microHeight=0.,roughness=.9,moisture=0.;
+ float microHeight=0.,roughness=.9,moisture=0.,talus=0.;
  if(textures>0.&&waterline> -1.5){
   float patches=terrainBand(meters,pixel,512.,66u);
   float ribs=terrainBand(meters,pixel,32.,147u);
@@ -315,6 +366,9 @@ void main(){
    float broken=smoothstep(.34,.65,.64*patches+.36*ribs);
    rock=mix(rock,rock*vec3(.59,.64,.68),seam*broken*.41);
    surface=mix(surface,rock,exposed*.85);
+   talus=highland*textures*(1.-max(zones.w,max(zones.y,zones.z)))
+    *smoothstep(2300.,2850.,reliefM)*(1.-smoothstep(.165,.35,incline))
+    *smoothstep(5.,10.,waterline);
   }
   ground=mix(base,surface,textures);
   if(desert>0.){
@@ -330,26 +384,19 @@ void main(){
    vec3 sandstone=mix(vec3(.114,.038,.015),vec3(.53,.295,.141),.41*strata+.31*mineral+.28*breaks);
    sandstone*=1.-.44*seam;
    vec3 rubble=mix(vec3(.12,.066,.034),vec3(.41,.235,.12),mineral);
-   vec3 eroded=mix(rubble,sandstone,face)*(.54+.56*grains+.36*speck);
-   float scree=(1.-sand)*(1.-face)*(1.-smoothstep(.05,.4,pixel));
-   float chips=0.;
-   if(scree>0.){
-    vec3 slope;
-    vec4 debris=bankStones(meters+.11*vec3(ribs,speck,grains),wNormal,.5,pixel,slope);
-    chips=scree*debris.w*smoothstep(.22,.47,.6*grains+.4*speck);
-    eroded=mix(eroded,vec3(.11,.065,.038)*(.4+2.9*debris.z)*(.25+1.6*speck),chips);
-    n=normalize(n+desert*chips*.84*(slope*tangentToWorld));
-   }
-   float grainsFine=terrainBand(floorMeters,pixel,.015625,951u);
+   float sandPatch=soilBand(soilPos,pixel,4,256u);
+   vec3 eroded=mix(rubble,sandstone,face)*(.54+.56*grains+.36*sandPatch);
+   talus+=desert*(1.-sand)*(1.-face);
+   float grainsFine=soilBand(soilPos,pixel,64,951u);
    // Use an integer number of ripples per origin block, so that a
    // landing-frame replacement preserves the phase at ground level.
    float rippleGain=1.-smoothstep(.025,.12,pixel);
-   float ripple=.5+.5*sin(6.2831853*dot(floorMeters,vec3(1.,4.,-1.))+7.*grains+2.6*speck);
+   float ripple=.5+.5*sin(6.2831853*dot(soilPos,vec3(1.,4.,-1.))+7.*grains+2.6*sandPatch);
    float wind=rippleGain*(ripple-.5);
    vec3 drift=mix(vec3(.30,.149,.063),vec3(.62,.425,.216),.46*ribs+.23*grains+.31*grainsFine);
-   drift*=1.+.21*wind;
+   drift*=1.+.21*wind+.26*(soilBand(soilPos,pixel,128,953u)-.5);
    ground=mix(ground,mix(eroded,drift,sand),desert);
-   microHeight=desert*mix(.061*speck+.18*grains-.045*seam,.009*wind+.0015*grainsFine,sand);
+   microHeight=desert*mix(.061*sandPatch+.18*grains-.045*seam,.009*wind+.0015*grainsFine,sand);
    roughness=mix(.75,.94,sand);
   }
   if(floorWeight>0.){
@@ -393,6 +440,36 @@ void main(){
    float cushion=smoothstep(.31,.67,.55*fleck+.45*tufts+moistureBias);
    microHeight+=.023*cushion+(.010+.009*meadow)*tufts+(.005*grit+.002*fuzz)*(1.-cover);
    ground=mix(ground,bed,floorWeight);
+  }
+  talus*=1.-smoothstep(.09,.49,pixel);
+  if(talus>0.){
+   float fines=soilBand(soilPos,pixel,64,961u);
+   float grit=soilBand(soilPos,pixel,128,963u);
+   float clumps=soilBand(soilPos,pixel,8,969u);
+   float incline=1.-clamp(dot(tangentToWorld*n,wNormal),0.,1.);
+   float loose=smoothstep(.31,.67,.53*grains+.47*clumps+incline+.12*desert);
+   vec3 dust=mix(base*vec3(.85,.65,.49),vec3(.17,.13,.099),loose);
+   dust=mix(dust,vec3(.19,.084,.037),desert);
+   dust*=.28+.61*clumps+.52*fines+.46*grit;
+   float relief=.027*clumps+.003*fines+.00085*grit;
+   float facets=0.;
+   for(int i=0;i<2;i++){
+    int frequency=i==0?16:4;
+    float gain=1.-smoothstep(.03,.16,pixel*float(frequency));
+    if(gain<=0.)continue;
+    vec4 chip=screeLayer(soilPos,wNormal,pixel,frequency);
+    float tint=chip.y/max(.001,chip.x);
+    float scatter=gain*smoothstep(-.14,.42,loose);
+    float cover=chip.x*scatter;
+    vec3 stone=mix(vec3(.066,.06,.059),vec3(.305,.288,.259),tint);
+    stone*=mix(vec3(1.),vec3(1.13,.62,.34),desert)*(.50+.54*fines+.46*grit);
+    dust=mix(dust*(1.-.56*chip.w*scatter),stone,cover);
+    relief+=chip.z*gain*(.24+.52*loose);
+    facets=max(facets,cover);
+   }
+   ground=mix(ground,dust,talus);
+   microHeight=mix(microHeight,relief,talus);
+   roughness=mix(roughness,mix(.92,.56,facets),talus);
   }
   if(frost>0.){
    vec3 normal=tangentToWorld*n;
@@ -460,7 +537,7 @@ void main(){
  // evaluated outside the material branches to retain complete pixel quads.
  vec3 dx=dFdx(cameraRelative),dy=dFdy(cameraRelative);
  vec3 u=cross(dy,n),v=cross(n,dx);
- float reliefWeight=max(desert,max(floorWeight,frost));
+ float reliefWeight=max(max(desert,talus),max(floorWeight,frost));
  vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
  float normalWeight=max(reliefWeight,crownGain);
  if(normalWeight>0.)groundN=normalize(n-normalWeight*gradient/max(1.,1.4*length(gradient)));

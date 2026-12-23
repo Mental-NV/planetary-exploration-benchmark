@@ -32,7 +32,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. The [lake margin](#lake-margin) now keeps a narrow reflection under grazing light. Nine [depth sections](#depth-sections) compare overhead and grazing views of the same margin. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
-| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. [Scree and sand](#scree-and-sand) have matched walking and reframe tests at nine sites. Check the blend into bare rock on steeper faces. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. The [crown check](#forest-edge-replacement) tracks trees on both sides of 48 swaps. [Broadleaf sprays](#broadleaf-sprays) follow their twigs through wind and reversal. Review longer approaches through the fade ranges. |
 
 ### Night forest
@@ -469,6 +469,14 @@ The [floor check](../tooling/floor-smoke.mjs) used High 1920 × 1080, Aster, Cle
 The first implementation let a height change under a fixed eye shift the litter. After a 32 m change of terrain origin, luminance error at 1,681 fixed directions fell from 8.94 to 1.55 levels RMS on a 0–255 scale with radial projection. The nearest tested 2 px offset gave 6.51. Eight small walking steps scored 1.44–2.21 versus 19.43–25.20 at the original screen pixels. Mesh differences, lighting and filtering all affect this comparison.
 
 The median of nine draw and one-pixel readback times rose from 6.9 to 8.4 ms looking down without plants and from 11.6 to 13.7 ms in the stand. These diagnostic samples include synchronization. The forest return, seven terrain detail controls and six Reed views passed separately. Large-scale motion and display performance remain unverified.
+
+### Scree and sand
+
+The [ground check](../tooling/floor-smoke.mjs) used Chrome 159 on Apple M5, High 1920 × 1080 at DPR 1 in Clear morning light. All ten camera poses and environments matched `54479df`. In self-review the Aster bench at 3,023 m gained angular chips among patches of soil and grass. The previous material looked almost uniform. The canyon apron lost its smooth rounded stones and fine diagonal striping. The dune kept its ripples. Snow at the 123 ridge retained the same measured detail contrast.
+
+At each of nine downward views the probe compared 1,681 fixed directions. After rebuilding the mesh 32 m east, the ratio of tracked luminance error to the best 2 px offset fell from 0.97 to 0.21 on the apron, 0.82 to 0.44 on the dune and 1.04 to 0.13 on the bench. Low contrast limited the original bench comparison. The first revision still reached 0.55 during a step and 0.54 after a rebuild. With softer height gradients and finer sand, all 72 step ratios were below 0.47 and all nine rebuild ratios below 0.45. Eye drift stayed below 6 µm. All 144 pairs matched exactly on the three 96-frame fixed-time reversals.
+
+The extra detail costs time. Median draw plus synchronized readback across nine draws rose from 7.1 to 9.2 ms on the apron and 4.8 to 7.1 ms on the bench. The Node suite overlapped part of the second run. These figures do not isolate GPU time or measure display cadence.
 
 ### Grassland floor
 
