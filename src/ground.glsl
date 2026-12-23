@@ -75,6 +75,18 @@ float terrainBand(vec3 meters,float pixel,float cell,uint salt){
  if(gain<=0.)return .5;
  return mix(.5,terrainNoise(meters,cell,salt),gain);
 }
+// Trace a few seconds upstream. Fade between overlapping tracks before
+// restarting either one so bends cannot stretch the foam indefinitely.
+vec3 driftMaterial(vec3 p,float pixel){
+ return vec3(terrainBand(p,pixel,1.,734u),terrainBand(p,pixel,.25,491u),
+             terrainBand(p,pixel,.0625,413u));
+}
+vec3 currentMaterial(vec3 p,vec3 velocity,float pixel){
+ float t=fract(seconds/8.);
+ float a=t-.5,b=fract(t+.5)-.5;
+ return mix(driftMaterial(p-8.*velocity*a,pixel),driftMaterial(p-8.*velocity*b,pixel),
+            smoothstep(0.,.5,abs(a)));
+}
 // Jittered stone centers on a planet-fixed plane. The second closest
 // center bounds each rounded rim and leaves a sand seam between stones.
 vec4 gravel(vec2 meters,ivec2 block,float cell,float pixel){
@@ -147,7 +159,8 @@ void main(){
 
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
- vec3 network=drainage(wNormal);
+ vec4 current;
+ vec3 network=drainage(wNormal,current);
  // Resample narrow coastal features that can fit between distant vertices.
  // At walking distances keep the triangle field used for contact and roots.
  float waterline=meshLine;
@@ -237,8 +250,23 @@ void main(){
  phase+=warp*vec3(5.,4.,3.);
  vec3 worldSlope=waveVectors*(vec3(.17,.055,.022)*cos(phase)*gain);
  worldSlope+=vec3(warp.z,warp.x,warp.y)*.12;
+ // Near shallow lake margins the wind has little fetch. Keep some
+ // residual capillary motion in calm water.
+ float exposure=smoothstep(1.,28.,-network.x)*smoothstep(0.,1.6,windScale);
+ worldSlope*=mix(1.,.07+.82*exposure,freshwater);
+ float foam=0.;
+ float river=current.w*(1.-smoothstep(.25,.8,pixel));
+ if(river>0.&&ocean>0.){
+  float speed=length(current.xyz);
+  vec3 stream=currentMaterial(meters,current.xyz,pixel);
+  vec3 chop=stream-.5;
+  float riffles=smoothstep(.35,2.4,speed);
+  worldSlope=mix(worldSlope,worldSlope*.12+chop*mix(.10,.24,riffles),river);
+  float streak=.48*stream.x+.34*stream.y+.18*stream.z;
+  foam=river*smoothstep(.615,.81,streak)*(.30+.55*riffles)*min(waveScale,1.);
+ }
  vec3 localSlope=worldSlope*tangentToWorld;
- vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale*mix(1.,.55,freshwater),0.));
+ vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale,0.));
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  if(ocean>0.&&detail>0.){
@@ -248,14 +276,14 @@ void main(){
   skyReflection=mix(skyReflection,vec3(.66,.69,.72),clouds*.84);
  }
  float spec=shadowLight*pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+terrainBand(detailOffset+relativeWorld,pixel,4.,946u));
+ float shore=(1.-smoothstep(0.,16.,abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale*gain.x+terrainBand(meters,pixel,4.,946u));
  sea*=mix(.47,1.,shadowLight);
  // Attenuate the bed along the optical path. Reflections remain on top.
  float path=max(0.,-waterline)/max(.18,dot(eye,waterN));
  vec3 transmission=exp(-path*vec3(1.45,.87,.68));
  sea=mix(sea,ground*lit,bank*transmission);
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
- sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
+ sea=mix(sea,vec3(.71,.81,.82),max(foam,shore*.62*(1.-max(freshwater,current.w))))*(.027+.973*daylight);
  vec3 dry=ground*lit;
  if(bank>0.&&ocean<1.)dry+=bank*daylight*bankReflection(groundN,eye,damp,shadowLight);
  vec3 c=mix(dry,sea,ocean);

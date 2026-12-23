@@ -595,10 +595,12 @@ try {
    stop();status.textContent='';setLanding(region==='water'?b.d:region==='dry'?localDirection(b,0,b.length*2):lakeShore());
    settled=true;nav.grounded=false;alt=a;nav.pitch=a>3000?1.28:.07;[lat,lon]=toGeo(landing.d);render();
    return {geo:[lat,lon],level:b.level,local:localWaterLevel(landing.d,b),wet:basinShape(landing.d,b)<1};
-  }, watershedScene(id,y,altitude){
+  }, freezeAt(s){
+   paused=true;seconds=s;render();
+  }, watershedScene(id,y,altitude,east=null){
    const primary=basinForSeed(seed),b=id==='Reed'?primary:primary?.secondary;
    if(!b||id!==b.id)throw Error('Unavailable catchment '+id);
-   const x=riverCenter(b,y)+(altitude<2000?riverHalfWidth(b,y)+145:0);
+   const x=east??(riverCenter(b,y)+(altitude<2000?riverHalfWidth(b,y)+145:0));
    stop();restore=null;paused=true;seconds=35;
    setLanding(watershedDirection(b,x,y));settled=true;nav.grounded=false;alt=altitude;
    [lat,lon]=toGeo(landing.d);solarHours=solarViewHours(landing.d).noon;

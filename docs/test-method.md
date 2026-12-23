@@ -121,6 +121,8 @@ For every scene record **better**, **unchanged**, **worse** or **inconclusive**,
 
 For a fixed Reed bank comparison, run `node tooling/bank-smoke.mjs` with the server on port 4173. The [probe](../tooling/bank-smoke.mjs) saves six 2 m poses and stills. Positive offsets are metres inland from the analytic east bank. Compare the Clear and Overcast edge at the same pose. For each pose, the probe toggles terrain detail and measures the RGB byte RMS difference over a 512 × 256 patch starting at (704, 180) from the lower left. Check the dry gravel and submerged bed both respond and the eye, basis and clearance stay fixed.
 
+For river motion, run `PLANET_CLIPS=1 node tooling/flow-smoke.mjs` to capture four 24 Hz sequences and eight fixed views. The probe aims the top of the image downstream using the CPU centerline. It searches vertical shifts from −44 to +44 pixels for the smallest squared green-channel difference at a 0.25 s interval. It checks the direction in five reaches, compares apparent speed at the bend and pool and tests lake motion with two wind settings. Each patch must repeat exactly after rewinding the clock. The speed estimate assumes a locally flat surface 12 m below the eye. Inspect the oblique views separately.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.

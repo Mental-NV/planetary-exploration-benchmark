@@ -13,7 +13,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
-| V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
+| V2 · Clouds and water | Fail | [Channel motion](#channel-motion) follows the river. Ocean crests still lack displacement. |
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
@@ -30,10 +30,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
-| V2c · Water motion | Fail | The Low ripple check covers phase continuity. [Waves](../src/ground.glsl) perturb normals only, repeated fronts are visible and rivers lack downstream flow. Verify the three water types in unlabeled clips. |
+| V2c · Water motion | Fail | [Channel motion](#channel-motion) and lake shelter checks pass. Ocean waves perturb normals only. Verify crests, breakers and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
 | V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### Channel motion
+
+The [motion probe](../tooling/flow-smoke.mjs) used High 800 × 450 Clear in Chrome 159 on Apple M5, looking down from 12 m. On the `c09bc33` shaders, the best image shifts over 0.25 s at the bend, fork and lake outlet were −3, −4 and 0 px along the downstream axis. With advection enabled the shifts were +28 px at the bend and fork, +8 px in the pool and outlet and +25 px at the mouth. These correspond to about 2.35, 0.67 and 2.10 m/s respectively. The measurement follows rendered detail and includes reflection changes.
+
+The exposed lake patch changed by 10.01 RGB levels RMS against 1.30 at the sheltered margin and 1.09 in calm conditions. Restoring the clock reproduced all eight patches byte for byte. Two render-and-read calls per pose averaged 2.5–3.3 ms per call across poses under shared load. This includes synchronization and cannot measure display FPS. The Low ripple check stayed below 3.6% relative RMS through both origin changes. The bend, mouth, exposed lake and sheltered lake each have 60 fixed-step frames at 24 Hz locally. Tracking past fixed rocks, long journeys and blind identification remain open.
 
 ### Reed bank checks
 

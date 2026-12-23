@@ -21,7 +21,8 @@ float shoreline(vec3 d,float base,vec3 network){
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
 struct Basin {vec3 center,east,north;vec4 lake,widths;float stages[9];};
 uniform Basin basins[2];
-vec3 drainage(vec3 d){
+vec3 drainage(vec3 d,out vec4 current){
+ current=vec4(0.);
  for(int i=0;i<2;i++){
   Basin b=basins[i];
   if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
@@ -38,16 +39,39 @@ vec3 drainage(vec3 d){
    float width=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
    float tip=max(0.,(y-len*2.4+width)/width);
    river=max(length(vec2((p.x-cx)/width,tip))-1.,(len*.55-abs(y))/1200.);
+   // Follow the derivative of the same centerline toward decreasing y.
+   float slope=y<0.?1650./5200.*cos(y/5200.)+740./2100.*cos(y/2100.):
+    1550./2700.*cos((y-len*.55)/2700.)+660./1450.*cos(y/1450.);
    if(y>=-42000.&&y< -22000.){
     float dist=y+42000.;
     float fork=cx+.78*dist+460.*sin(dist/1800.);
-    river=min(river,length(vec2(p.x-fork,max(0.,y+24000.)))/b.widths.y-1.);
+    float branch=length(vec2(p.x-fork,max(0.,y+24000.)))/b.widths.y-1.;
+    slope+=smoothstep(0.,850.,dist)*smoothstep(-.15,.15,river-branch)*(.78+460./1800.*cos(dist/1800.));
+    river=min(river,branch);
+   }
+   if(river<.12){
+    // Sample the grade between stage midpoints to avoid seams at stations.
+    float reachLength=(-1.3*len-mouth)/8.;
+    float station=clamp(t-.5,0.,7.);
+    int k=min(6,int(station));
+    float grade=mix(b.stages[k+1]-b.stages[k],b.stages[k+2]-b.stages[k+1],station-float(k))/reachLength;
+    grade*=smoothstep(-600.,600.,-y-1.3*len);
+    grade+=.008*smoothstep(-600.,600.,y-1.3*len);
+    float speed=(.64+1.82*smoothstep(0.,.04,grade))*mix(.48,1.,smoothstep(0.,.6,-river));
+    // Let the channel reach into the lake and lose coherence in the surf.
+    float reach=smoothstep(-.28,-.04,shape)*(1.-smoothstep(-.04,.12,river));
+    reach*=smoothstep(mouth-1900.,mouth+500.,y);
+    current=vec4(-normalize(b.north+slope*b.east)*speed,reach);
    }
   }
   float wet=.16*(1.-smoothstep(0.,2.5,min(7.*shape,river)));
   return vec3(min(shape*b.lake.z,river*24.),level,wet);
  }
  return vec3(10000.,0.,0.);
+}
+vec3 drainage(vec3 d){
+ vec4 unused;
+ return drainage(d,unused);
 }
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);
