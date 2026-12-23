@@ -201,8 +201,18 @@ float fracture(vec2 meters,ivec2 block,float pixel,float cell,float warp,uint sa
  }
  return gain*shade;
 }
+// The water and the wet margin see the same sky. Broaden the footprint
+// on rough stone so its reflection stays softer than the adjacent water.
+vec3 reflectedLight(vec3 reflected,float spread){
+ float azimuth=dot(reflected.xy,reflected.xy)>1e-10?atan(reflected.y,reflected.x):0.;
+ vec2 uv=vec2(azimuth/6.283185307,asin(clamp(reflected.z,0.,1.))/1.570796327);
+ vec2 texel=vec2(spread)/vec2(textureSize(reflectedSky,0));
+ vec3 encoded=.25*(texture(reflectedSky,uv+texel).rgb+texture(reflectedSky,uv-texel).rgb+
+  texture(reflectedSky,uv+vec2(texel.x,-texel.y)).rgb+texture(reflectedSky,uv+vec2(-texel.x,texel.y)).rgb);
+ return 4.*encoded*encoded;
+}
 // GGX reflection for wet banks, damp soil, leaves and glacier ice.
-vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow){
+vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow,vec3 fill){
  vec3 halfVector=normalize(eye+sunLocal);
  float v=clamp(dot(n,eye),.01,1.),l=clamp(dot(n,sunLocal),0.,1.);
  float h=clamp(dot(n,halfVector),0.,1.);
@@ -211,8 +221,8 @@ vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow){
  float distribution=a2/(3.141593*d*d);
  float visibility=.5/max(.001,l*sqrt(v*v*(1.-a2)+a2)+v*sqrt(l*l*(1.-a2)+a2));
  float fresnel=.03+.97*pow(1.-clamp(dot(eye,halfVector),0.,1.),5.);
- vec3 sky=vec3(.11,.18,.25)*damp*(.025+.975*pow(1.-v,5.));
- return sky+vec3(shadow*l*distribution*visibility*fresnel);
+ vec3 sky=fill*damp*(.025+.975*pow(1.-v,5.));
+ return sky+vec3(shadow*l*distribution*visibility*fresnel)*waterSun(sunLocal.z);
 }
 void main(){
  // clip.w is forward distance in metres; reciprocal clip.w is perspective-correct.
@@ -550,13 +560,8 @@ void main(){
  vec3 skyReflection=vec3(0.);
  if(ocean>0.&&detail>0.){
   vec3 reflected=reflect(-eye,normalize(mix(meanWaterN,waterN,.42)));
-  float azimuth=dot(reflected.xy,reflected.xy)>1e-10?atan(reflected.y,reflected.x):0.;
-  vec2 uv=vec2(azimuth/6.283185307,asin(clamp(reflected.z,0.,1.))/1.570796327);
   // Four bilinear taps span the jitter pattern of the cloud march.
-  vec2 texel=vec2(.72)/vec2(textureSize(reflectedSky,0));
-  vec3 encoded=.25*(texture(reflectedSky,uv+texel).rgb+texture(reflectedSky,uv-texel).rgb+
-   texture(reflectedSky,uv+vec2(texel.x,-texel.y)).rgb+texture(reflectedSky,uv+vec2(-texel.x,texel.y)).rgb);
-  skyReflection=4.*encoded*encoded;
+  skyReflection=reflectedLight(reflected,.72);
  }
  vec3 glint=vec3(0.);
  if(ocean>0.){
@@ -612,8 +617,17 @@ void main(){
  sea+=glint*beam;
  sea=mix(sea,vec3(.71,.81,.82)*ambient,foam);
  vec3 dry=ground*lit;
- if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,beam);
- if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,beam);
+ if(bank>0.&&ocean<1.){
+  float rough=mix(.77,.30,damp);
+  vec3 bounce=vec3(0.);
+  if(damp>0.){
+   vec3 reflected=reflect(-eye,groundN);
+   float smoothness=1.-rough;
+   bounce=reflectedLight(reflected,12.*rough)*smoothstep(-.1,.08,reflected.z)*smoothness*smoothness;
+  }
+  dry+=bank*daylight*surfaceReflection(groundN,eye,rough,damp,beam,bounce);
+ }
+ if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,beam,vec3(.11,.18,.25));
  vec3 c=mix(dry,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
