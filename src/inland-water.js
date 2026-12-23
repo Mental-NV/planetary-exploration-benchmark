@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.9';
+export const WORLD_VERSION='aster-3.10';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -237,6 +237,16 @@ export function localWaterLevel(d,primary){
  if(basinShape(d,b)<1)return b.level;
  const r=riverProfile(d,b);
  return r&&r.shape<0?r.surface:0;
+}
+// Only a shallow, moving reach can support an emergent river rock.
+// Keep lake shelves, surf and the open sea clear.
+export function riverRockDepth(d,primary,bed){
+ const b=basinAt(d,primary);
+ if(!b||basinShape(d,b)<1.15)return 0;
+ const r=riverProfile(d,b);
+ if(!r||r.shape>=0||r.surface<5)return 0;
+ const depth=r.surface-bed;
+ return depth>=.12&&depth<=.80?depth:0;
 }
 export function bankMoisture(d,seed){
  const b=basinAt(d,basinForSeed(seed));

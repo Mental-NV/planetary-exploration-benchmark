@@ -10,7 +10,7 @@ const offsets=[[0,0],[m,0],[-m,0],[0,m],[0,-m],[d,d],[-d,-d]];
 // Root of any visible instance is within its clipping radius plus its
 // largest mesh/wind displacement. All shadow casters are inside these
 // bounds as well on the current ±160 m light-space cube.
-const visible={grass:132,flower:131,shrub:134,reed:133,deadfall:136,stone:405,
+const visible={grass:132,flower:131,shrub:134,reed:133,deadfall:136,stone:405,riverRock:405,
  conifer:1460,pine:1460,palm:1460,broadleaf:1460,youngFir:380,youngBroadleaf:380};
 function inside(values,[x,y],radius){
  const out=[];

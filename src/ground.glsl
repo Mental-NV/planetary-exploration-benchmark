@@ -9,6 +9,8 @@ out vec4 outColor;
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds,waveScale,terrainDetail;
 uniform vec3 detailOffset;
+uniform int wakeCount;
+uniform vec4 wakeSources[8];
 uniform ivec3 detailBlock;
 uniform uint seed;
 uniform bool depthOnly;
@@ -84,6 +86,24 @@ float terrainBand(vec3 meters,float pixel,float cell,uint salt){
 vec3 driftMaterial(vec3 p,float pixel){
  return vec3(terrainBand(p,pixel,1.,734u),terrainBand(p,pixel,.25,491u),
              terrainBand(p,pixel,.0625,413u));
+}
+// A short bow wave splits into two trails. The envelope stays with the
+// boulder while the breakup pattern follows the advected river material.
+float rockWake(vec2 flow,vec3 stream,float pixel){
+ float white=0.;
+ for(int i=0;i<wakeCount;i++){
+  vec4 rock=wakeSources[i];
+  vec2 p=(localPos.xy-rock.xy)/rock.z;
+  float down=dot(flow,p),side=abs(dot(vec2(-flow.y,flow.x),p));
+  if(down< -1.||down>6.||side>2.)continue;
+  float width=.11+.055*max(0.,down)+pixel/rock.z;
+  float rim=abs(length(vec2(side,min(0.,down)))-(.52+.14*down+.32*(stream.y-.5)));
+  float arms=(1.-smoothstep(.0,width,rim))*(1.-smoothstep(.5,5.5,down));
+  float eddy=(1.-smoothstep(.0,.68,side))*smoothstep(.32,.85,down)*(1.-smoothstep(1.,4.,down));
+  float bubbles=smoothstep(.32,.66,dot(stream,vec3(.39,.4,.21)));
+  white=max(white,rock.w*max(arms*(.32+.68*bubbles),eddy*bubbles*.82));
+ }
+ return white;
 }
 vec3 currentMaterial(vec3 p,vec3 velocity,float pixel){
  float t=fract(seconds/8.);
@@ -508,6 +528,10 @@ void main(){
   worldSlope=mix(worldSlope,worldSlope*.12+chop*mix(.10,.24,riffles),river);
   float streak=.48*stream.x+.34*stream.y+.18*stream.z;
   foam=river*smoothstep(.615,.81,streak)*(.30+.55*riffles)*min(waveScale,1.);
+  if(wakeCount>0){
+   vec2 flow=normalize((current.xyz*tangentToWorld).xy);
+   foam=max(foam,river*min(waveScale,1.)*rockWake(flow,stream,pixel));
+  }
  }
  vec3 localSlope=worldSlope*tangentToWorld;
  // The last graded reach meets a horizontal sea. Fade the geometric

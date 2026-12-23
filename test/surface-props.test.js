@@ -7,7 +7,8 @@ import {trees} from '../src/tree-mesh.js';
 import {BIOMES} from '../src/biomes.js';
 import {findDestination} from '../src/destinations.js';
 import {sunAtHour} from '../src/tour.js';
-import {basinForSeed,watershedDirection,riverCenter,riverHalfWidth,waterlineFor} from '../src/inland-water.js';
+import {basinForSeed,localWaterLevel,watershedDirection,riverCenter,riverHalfWidth,waterlineFor} from '../src/inland-water.js';
+import {selectWakes} from '../src/props-renderer.js';
 
 test('each tree adds deterministic root and twig geometry to a persistent trunk and crown',()=>{
  const meshes=new Set();
@@ -50,6 +51,53 @@ test('seeded details are deterministic, use mesh clearance, and exclude sea',()=
  }
  const wet=scatterSurface(landingFrame(landingPoint(d,seed,'sea')),seed,height);
  assert.equal(Object.values(wet).reduce((n,v)=>n+v.length,0),0);
+});
+
+test('emergent rocks keep their riverbed depth and seeded identity across frames',()=>{
+ const seed=seedFromText('Aster'),b=basinForSeed(seed),y=-38000;
+ const center=watershedDirection(b,riverCenter(b,y)+riverHalfWidth(b,y)-16,y);
+ const frame=landingFrame(center),next=landingFrame(localDirection(frame,113,35));
+ const scatter=f=>scatterSurface(f,seed,()=>0,[0,0],['stone']).riverRock;
+ const rocks=scatter(frame),other=scatter(next);
+ // Instance x/y are orthographic metres at the bed radius.
+ const project=(f,x,y)=>{
+  const scale=RADIUS/(RADIUS+relief(watershedDirection(f,x,y),seed,b));
+  return watershedDirection(f,x*scale,y*scale);
+ };
+ let count=0;
+ for(let i=0;i<rocks.length;i+=6){
+  const [x,y,z,size,,variation]=rocks.slice(i,i+6);
+  if(Math.hypot(x,y)>150)continue;
+  count++;
+  const dir=project(frame,x,y),water=localWaterLevel(dir,b);
+  const bed=relief(dir,seed,b);
+  assert.ok(water>=5&&bed<water);
+  assert.ok(Math.abs((water-bed)+z+.03)<.002);
+  assert.ok(size*.68+z>0);
+  const j=other.findIndex((v,index)=>index%6===5&&v===variation)-5;
+  assert.ok(j>=0);
+  assert.equal(size,other[j+3]);
+  assert.equal(z,other[j+2]);
+  const moved=project(next,other[j],other[j+1]);
+  assert.ok(RADIUS*Math.hypot(...dir.map((v,k)=>v-moved[k]))<.01);
+ }
+ assert.ok(count>=2);
+ assert.equal(scatter(landingFrame(b.d)).length,0);
+});
+
+test('wake selection respects the preset prefix, density, range and last-slot fade',()=>{
+ const rocks=new Float32Array([
+  10,0,0,2,0,.1, 21,0,0,3,0,.2, 0,25,0,1,0,.3, 0,82,0,2,0,.1, 5,0,0,2,0,.8
+ ]);
+ const out=new Float32Array(8),camera=[0,0,0];
+ assert.equal(selectWakes(rocks,4,camera,1,out),2);
+ assert.deepEqual([...out.slice(0,3)],[10,0,2]);
+ assert.ok(Math.abs(out[7]-4/18)<1e-6);
+ assert.equal(selectWakes(rocks,5,camera,.15,out),1);
+ assert.equal(out[3],1);
+ assert.equal(selectWakes(rocks,5,camera,1,out),2);
+ assert.equal(out[0],5);
+ assert.equal(selectWakes(rocks,5,[0,0,100],1,out),0);
 });
 
 test('adjacent streamed windows reuse identical instance transforms',()=>{

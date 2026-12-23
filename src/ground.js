@@ -109,6 +109,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky'])u[name]=gl.getUniformLocation(program,name);
+ u.wakeCount=gl.getUniformLocation(program,'wakeCount');
+ u.wakeSources=gl.getUniformLocation(program,'wakeSources[0]');
  gl.useProgram(program);
  for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
  gl.uniformMatrix3fv(u.swellVectors,false,SWELL_VECTORS);
@@ -256,7 +258,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   if(!frame||alt>=6500||quality()==='low')return null;
   return shadowMap(rings,[frame.east,frame.north,frame.d].map(axis=>dot(axis,sun)),camera,previousWeight());
  }
- function draw({ridge,reflection,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
+ function draw({ridge,reflection,wakes,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
@@ -272,6 +274,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   const surface=detailOrigin(worldCamera);
   gl.uniform3iv(u.detailBlock,surface.block);gl.uniform3fv(u.detailOffset,surface.offset);
   gl.uniform1f(u.treeDensity,treeDensity);
+  gl.uniform1i(u.wakeCount,wakes?.count??0);
+  if(wakes?.count)gl.uniform4fv(u.wakeSources,wakes.data);
   gl.uniform1f(u.terrainDetail,terrainDetail);
   gl.uniform1f(u.windScale,wind);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);

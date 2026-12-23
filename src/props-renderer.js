@@ -2,11 +2,32 @@ import {dot,cross,unit} from './world.js';
 import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
 import {groundCover} from './ground-cover.js';
+const rock=k=>k==='stone'||k==='riverRock';
+const qualityCount=(item,preset)=>preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
+
+// Draw wakes only for rocks in the visible instance prefix. Fade them at
+// the distance limit and before a denser reach can replace the last slot.
+export function selectWakes(rocks,count,camera,density,out){
+ const near=[];
+ for(let i=0;i<count*6;i+=6){
+  if(rocks[i+5]>density)continue;
+  const d=Math.hypot(rocks[i]-camera[0],rocks[i+1]-camera[1],rocks[i+2]-camera[2]);
+  if(d<80)near.push({i,d});
+ }
+ near.sort((a,b)=>a.d-b.d);
+ const n=Math.min(near.length,out.length/4),limit=near[n]?.d??80;
+ for(let j=0;j<n;j++){
+  const {i,d}=near[j];
+  out[4*j]=rocks[i];out[4*j+1]=rocks[i+1];out[4*j+2]=rocks[i+3];
+  out[4*j+3]=Math.min(1,(limit-d)/18);
+ }
+ return n;
+}
 // Keep each preset as a prefix so shadows can still draw it in one call.
 export function packPropBatches(data,kind){
  const lower=kind==='grass'?.32:.48,mid=.72;
  const ordered=new Float32Array(data.length);
- const size=groundCover.includes(kind)?48:saplings.includes(kind)?84:kind==='stone'?128:256;
+ const size=groundCover.includes(kind)?48:saplings.includes(kind)?84:rock(kind)?128:256;
  const groups=[new Map(),new Map(),new Map()];
  for(let i=0;i<data.length;i+=6){
   const lane=data[i+5]<lower?0:data[i+5]<mid?1:2,bins=groups[lane];
@@ -219,6 +240,13 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  let shadowCache=null;
  let prepared=null,siteSeed=0,sampleHeight=null;
+ const rocks=items.find(item=>item.k==='riverRock');
+ const sources={data:new Float32Array(8*4),count:0};
+ function wakes(frame,camera,alt,density,preset){
+  if(!frame||prepared!==frame||alt>=80||density<=0||!rocks.count)return null;
+  sources.count=selectWakes(rocks.ordered,qualityCount(rocks,preset),camera,density,sources.data);
+  return sources;
+ }
  const anchors={},pending=new Map(),cells=makePropCellCache();
  let rendered={draws:0,triangles:0,instances:0};
  function upload(values,kinds){
@@ -227,6 +255,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    if(!kinds.includes(item.k))continue;
    const data=values[item.k];item.count=data.length/6;
    const {ordered,batches,lowCount,midCount}=packPropBatches(data,item.k);
+   if(item===rocks)rocks.ordered=ordered;
    item.groups=batches;item.lowCount=lowCount;item.midCount=midCount;
    const packed=new Float32Array(item.count*7);
    const moving=terrain.previousWeight()>0;
@@ -242,6 +271,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  function releaseSite(){
   if(!prepared)return;
   prepared=null;sampleHeight=null;pending.clear();cells.clear();shadowCache=null;
+  rocks.ordered=null;
   for(const key of Object.keys(anchors))delete anchors[key];
   for(const item of items){
    item.count=item.lowCount=item.midCount=0;item.groups=[];
@@ -296,7 +326,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   let casters=0;
   for(const item of items){
    if(['grass','flower','reed'].includes(item.k))continue;
-   const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
+   const count=qualityCount(item,preset);
    if(!count)continue;
    gl.uniform1i(shadowU.tree,item.detail>0);
    gl.bindVertexArray(item.vao);gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
@@ -335,10 +365,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.uniform1f(u.density,density);gl.uniform1f(u.windScale,wind);
   for(const item of items){
    const range=visibleAt[item.k];
-   const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
+   const count=qualityCount(item,preset);
    if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
-   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'?3:item.k==='deadfall'?0:1);gl.uniform1f(u.maxRange,range);
+   gl.uniform1i(u.organic,item.detail?2:rock(item.k)?3:item.k==='deadfall'?0:1);gl.uniform1f(u.maxRange,range);
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
    const branchRange=(preset==='low'?54:preset==='medium'?94:145)*(saplings.includes(item.k)?.55:1);
    let start=-1,length=0,near=false;
@@ -393,5 +423,5 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   }finally{gl.bindBuffer(gl.ARRAY_BUFFER,previous);}
   return instances;
  }
- return {setSite,releaseSite,shadow,draw,readInstances,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ return {setSite,releaseSite,shadow,wakes,draw,readInstances,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

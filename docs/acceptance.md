@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.9`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.10`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -30,7 +30,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Review glint across the horizon. |
-| V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Verify foam past rocks and the three water types in unlabeled clips. |
+| V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
@@ -168,6 +168,12 @@ In the fixed High 1080p stand, 5,845 submitted instances used 1,626,979 triangle
 The [forest probe](../tooling/forest-smoke.mjs) captured nine Aster views at a fixed 1920 × 1080 in Chrome 159 on Apple M5, Clear, morning. Compared with `baa22ad`, separate boughs replace the repeated tiers. The 2 m view by the trunk resolves bark and root flares. The tropical foliage still shows angular leaf clusters. At the 2 m mixed stand, High submitted 566,786 prop triangles in 200 draws, compared with 613,098 in 163 draws before the change. Low submitted 279,836 triangles in 67 draws. Median render and one-pixel readback took 7.65 ms on High and 4.60 ms on Low across eight samples each. These short measurements cannot establish display FPS.
 
 The first High replay after Low produced the same camera and prop counts but a different image. The gallery had used the preceding view to refine the terrain. The corrected probe projects the requested pose during preparation. The return and wind rewind now match the original image byte for byte. Six [staged placement comparisons](../tooling/props-swap-pixels.mjs) had zero differing pixels. Worker placements matched the main thread on Aster and Voyager. The shadow test verified the caster cutoff at altitude and at night. The terrain heights and water levels are unchanged from `aster-3.2`.
+
+### River rocks
+
+On Aster Reed the [wake probe](../tooling/wake-smoke.mjs) found two emergent boulders within 15 m. On High 1920 × 1080 in Chrome 159 on Apple M5, the downstream strips gained 7.20 and 10.63 red levels on average, with zero gain upstream. Both patterns moved **14 px downstream in 0.25 s**, about 1.14 m/s, with normalized dot products of 0.985 and 0.984. The signal vanished at zero density. The crops and the 96-frame joint view returned exactly after rewind. Twelve draws per setting including a 640 × 1080 readback took 16.3 ms at the upper median with objects off and 16.7–17.0 ms with objects on. These timings include all nearby objects.
+
+The [worker check](../tooling/ground-worker-smoke.mjs) matched Low mesh and instance data at all six sites, including this reach. The [placement tests](../test/surface-props.test.js) check identity, bed depth and positions through an origin change. All eight lake rim hovers still held 2 m clearance. The wakes approximate local foam transport. Rocks have no separate collision surface.
 
 ### Shoal foam
 

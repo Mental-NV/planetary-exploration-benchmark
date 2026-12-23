@@ -17,6 +17,7 @@ try{
     ['Aster',.31,.53],['Voyager',-.73,1.48],
     ['Night',.06988288970020505,-.07270860830244578,'cape'],
     ['Aster',-3.5*Math.PI/180,104.5*Math.PI/180,'dunes'],
+    ['Aster',.1290780647771925,1.8867611990834436,'river rocks'],
     ['Voyager',.766736189273968,.8491802770531802,'spillway']
    ]){
     const seed=seedFromText(word),d=fromGeo(lat,lon);
@@ -39,13 +40,14 @@ try{
      }
     });
     const control=scatterSurface(target,seed,(x,y)=>meshHeight(rings,x,y));
+    if(site==='river rocks'&&!control.riverRock.length)throw Error('Missing river rocks');
     const propsExact=Object.entries(control).every(([k,a])=>a.length===props[k].length&&a.every((v,i)=>Object.is(v,props[k][i])));
     rows.push({word,site,bytes,exact,propsExact,trees:rings.filter(r=>r.tree).length});
    }
    return rows;
   }finally{worker.terminate();}
  });
- assert.equal(cases.length,5);
+ assert.equal(cases.length,6);
  assert.ok(cases.every(x=>x.exact&&x.propsExact&&(x.site?x.trees===15:x.bytes===288072)),JSON.stringify(cases));
  console.log(JSON.stringify(cases));
 }finally{await browser.close();}

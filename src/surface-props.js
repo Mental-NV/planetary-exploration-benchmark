@@ -1,19 +1,19 @@
 import {RADIUS,hash,noise,scale,clamp,dot,dryTerrain,elevation} from './world.js';
 import {localDirection,relief,landingFrame} from './landing.js';
 import {rebaseHeading} from './navigation.js';
-import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
+import {basinForSeed,localWaterLevel,riverRockDepth,waterlineFor} from './inland-water.js';
 import {planetCells} from './planet-cells.js';
 import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
 import {treeMesh,trees,canopy,saplings} from './tree-mesh.js';
 import {groundCover,coverMesh} from './ground-cover.js';
 
 const EMPTY=()=>new Float32Array();
-const shapes=[...trees,...groundCover,'stone'];
+const shapes=[...trees,...groundCover,'stone','riverRock'];
 export const propBands={
  forest:{key:10,spacing:24,extent:2030,range:1430,step:460,kinds:canopy},
  grove:{key:40,spacing:8,extent:510,range:357,step:104,kinds:saplings},
  grass:{key:20,spacing:3,extent:168,range:128,step:32,kinds:groundCover},
- stone:{key:30,spacing:11,extent:640,range:400,step:180,kinds:['stone']}
+ stone:{key:30,spacing:11,extent:640,range:400,step:180,kinds:['stone','riverRock']}
 };
 const visibleAt=Object.fromEntries(Object.values(propBands).flatMap(b=>b.kinds.map(k=>[k,b.range])));
 export {shapes,visibleAt};
@@ -37,6 +37,11 @@ export function makePropCellCache(){
 function plantForCell(dir,rnd,seed,level,band,basin){
  if(level<=0)return null;
  const line=waterlineFor(dir,basin,level);
+ if(band==='stone'&&line<0&&rnd(3)<.13){
+  const depth=riverRockDepth(dir,basin,level);
+  if(depth)return {kind:'riverRock',depth,size:1.55+1.35*rnd(4),cellFrame:landingFrame(dir),
+   heading:rnd(5)*6.28318,variation:rnd(6)};
+ }
  if(line<.15||level<localWaterLevel(dir,basin)+.15)return null;
  const {temperature,moisture,ice}=biomeClimate(dir,level,seed);
  if(ice>.01)return null;
@@ -103,7 +108,9 @@ function plantForCell(dir,rnd,seed,level,band,basin){
 function appendInstance(out,frame,meshHeight,plant,x,y){
  const {kind,size,cellFrame,heading,variation}=plant;
  const yaw=Math.PI/2-rebaseHeading(cellFrame,frame,Math.PI/2-heading);
- out[kind].push(x,y,meshHeight(x,y)-.03,size,yaw,variation);
+ // On water the mesh is the support plane. Embed these rocks in the
+ // underlying bed while preserving the water height used for hovering.
+ out[kind].push(x,y,meshHeight(x,y)-.03-(plant.depth??0),size,yaw,variation);
 }
 export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
@@ -187,6 +194,8 @@ export function makePropMesh(kind,detail=false){
  if(trees.includes(kind))treeMesh(kind,tri,detail);
  else if(kind==='stone'){
   lathe([[0,-.08],[.57,.02],[.64,.26],[.43,.55],[.23,.67],[0,.74]],7,[.35,.32,.27],[0,0],.85);
+ } else if(kind==='riverRock'){
+  lathe([[0,-.13],[.49,0],[.58,.22],[.45,.46],[.28,.61],[0,.68]],9,[.29,.29,.27],[0,0],.52);
  } else coverMesh(kind,tri);
  return new Float32Array(a);
 }
