@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
-| P1 · Display performance | Unverified | [Instance culling](#visible-instances) and [background depth testing](#background-depth-testing) reduce rendering work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
+| P1 · Display performance | Unverified | [First use](#first-use), [instance culling](#visible-instances) and [background depth testing](#background-depth-testing) have measured controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | Six [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
@@ -92,6 +92,20 @@ The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, Hig
 Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
 
 All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
+
+### First use
+
+In visible Chrome 159 on Apple M5, Low 1920 × 1080 Clear, the first descent on `36154c2` had a 116.7 ms callback interval near 12.8 km and a 49.9 ms interval near 690 m. The revised first flight peaked at 18.1 ms. The next original run peaked at 16.8 ms. All three used fresh browser profiles without a warm-up and recorded zero background motion samples. These runs cannot separate driver caching from the change. The first run's 3,222 descent feedback sequences shared 3,048 distinct timestamps. A separate warmed run also included partial pipeline reports. Distinct displayed canvas frames remain unverified.
+
+The [first-use diagnostic](../tooling/first-use.mjs) used fresh shader variants in four alternating pairs on the same M5, in headless Chrome 159 at Low 1080p. It compared each first draw plus one-pixel readback with four repeats. Startup includes navigation, GPU preparation and first readback.
+
+| Measurement in ms | `36154c2` | Prepared at startup |
+|---|---:|---:|
+| Startup median | 354.2 | 468.5 |
+| First reflection at 12,999 m | 97.3–106.0 | 11.4–11.6 |
+| First forest at 600 m | 37.2–37.5 | 6.5–7.3 |
+
+With the normal shaders, all 14 fixed [comparison views](../tooling/prop-batch-views.mjs) reproduced the original RGBA buffers exactly. One 57.42 s stability cycle restored the same settled resource counts and byte totals as the sixth extended run. All 11 framebuffer checks passed. Worker comparisons, terrain recovery, deliberate context loss, cloud shadows and delayed placement reversals passed separately.
 
 ### Background depth testing
 

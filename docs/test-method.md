@@ -356,6 +356,8 @@ For a deterministic long route without Chrome, run `PLANET_QUALITY=high node too
 
 ## Native performance
 
+For a separate first-use diagnostic, run `node tooling/first-use.mjs` with the original build on `PLANET_BASE_PORT` (default 4175) and the revision on `PLANET_PORT` (default 4173). The probe alternates build order in four pairs. An unreachable color branch beyond the viewport gives the sky and foreground fragment shaders a new cache key in each tab. Record navigation to first readback and the first five draws including readback at 12,999 m and 600 m. Use ordinary, unmodified shaders for flight traces and full-buffer comparisons. The diagnostic only separates the location of first-use cost.
+
 Use a visible, hardware-accelerated Chrome window. Keep it in the foreground. This example uses the macOS Chrome path and a fresh output directory. Set the path to the installed executable on other platforms.
 
 ```sh

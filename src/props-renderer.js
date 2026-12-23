@@ -277,6 +277,20 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  const anchors={},pending=new Map(),cells=makePropCellCache();
  let rendered={draws:0,triangles:0,instances:0,uploadBytes:0};
+ let initialized=false;
+ function initializePasses(){
+  if(initialized)return;
+  initialized=true;
+  // Match the real scene attachments and instance layout at startup.
+  // A zero-size instance collapses its first triangle to one point.
+  const {vao,instances}=items[0];
+  gl.useProgram(p);gl.bindVertexArray(vao);gl.enable(gl.DEPTH_TEST);
+  gl.bindBuffer(gl.ARRAY_BUFFER,instances);
+  gl.bufferData(gl.ARRAY_BUFFER,28,gl.STATIC_DRAW);
+  gl.drawArraysInstanced(gl.TRIANGLES,0,3,1);
+  gl.bufferData(gl.ARRAY_BUFFER,0,gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
+ }
  function upload(values,kinds){
   shadowCache.length=0;
   for(const item of items){
@@ -470,5 +484,5 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   }finally{gl.bindBuffer(gl.ARRAY_BUFFER,previous);}
   return instances;
  }
- return {setSite,releaseSite,shadow,wakes,draw,readInstances,counts:()=>rendered,shadowCounts:()=>({draws:shadowDraws,triangles:shadowTriangles}),anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ return {initializePasses,setSite,releaseSite,shadow,wakes,draw,readInstances,counts:()=>rendered,shadowCounts:()=>({draws:shadowDraws,triangles:shadowTriangles}),anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

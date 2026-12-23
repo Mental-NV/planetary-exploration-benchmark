@@ -243,6 +243,7 @@ try {
    sun,seed,weather:weatherAmount,seconds,cloudSteps:preset.cloud,wind}):null;
   const [cw,ch]=clouds.begin(w,h,preset.volume);
   ground.initializePasses();
+  props.initializePasses();
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
   bindWater(seed);
   // The opaque local mesh already supplies the canopy at low altitude.

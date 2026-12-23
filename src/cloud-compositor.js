@@ -129,6 +129,9 @@ export function makeCloudCompositor(gl,program,expand,hdr){
  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,sky,0);
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Reflected sky framebuffer incomplete');
+ // Prepare the RGBA8 pipeline before the first crossing of 13 km.
+ // Vertex IDs 3, 4 and 5 all map to the same corner, writing no pixels.
+ gl.useProgram(cloud);gl.drawArrays(gl.TRIANGLES,3,3);
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  function reflectSky({frame,camera,shadowEye,sun,seed,weather,seconds,cloudSteps,wind}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
