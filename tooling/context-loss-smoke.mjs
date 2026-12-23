@@ -1,11 +1,11 @@
-import {launchBrowser} from './headless-browser.mjs';
+import {launchBrowser,demoURL} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:640,height:400}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto('http://127.0.0.1:4173/?qa');
+ await page.goto(demoURL+'?qa');
  const ready=()=>page.waitForFunction(()=>document.documentElement.dataset.rendered==='true',null,{timeout:45000});
  await ready();
  await page.evaluate(()=>{

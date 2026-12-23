@@ -1,4 +1,4 @@
-import {launchBrowser} from './headless-browser.mjs';
+import {launchBrowser,demoURL} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 const browser=await launchBrowser();
 try{
@@ -6,7 +6,7 @@ try{
  const errors=[];
  page.on('pageerror', e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
- await page.goto('http://127.0.0.1:4173/?qa');
+ await page.goto(demoURL+'?qa');
  await page.waitForFunction(()=>document.documentElement.dataset.rendered==='true',null,{timeout:35000});
  const pose=await page.evaluate(()=>{
   document.querySelector('#quality').value='low';

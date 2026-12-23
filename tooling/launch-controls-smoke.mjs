@@ -1,4 +1,4 @@
-import {launchBrowser} from './headless-browser.mjs';
+import {launchBrowser,demoURL} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {observeGL} from './gl-observer.mjs';
 
@@ -8,7 +8,7 @@ try{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(observeGL);
- await page.goto('http://127.0.0.1:4173/?qa&traceLaunch=1&launchDelay=6000');
+ await page.goto(demoURL+'?qa&traceLaunch=1&launchDelay=6000');
  await page.waitForFunction(()=>!!window.planetProbe);
  await page.evaluate(()=>{for(const [id,value] of [['quality','low'],['weather','0']]){const el=document.getElementById(id);el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));}});
  const baseline=await page.evaluate(()=>window.resourceSnapshot());

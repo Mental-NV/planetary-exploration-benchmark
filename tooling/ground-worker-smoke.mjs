@@ -1,9 +1,9 @@
-import {launchBrowser} from './headless-browser.mjs';
+import {launchBrowser,demoURL} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 const browser=await launchBrowser();
 try{
  const page=await browser.newPage();
- await page.goto('http://127.0.0.1:4173/');
+ await page.goto(demoURL);
  const cases=await page.evaluate(async()=>{
   const {fromGeo,seedFromText}=await import('/src/world.js');
   const {meshHeight}=await import('/src/ground.js');
