@@ -12,15 +12,23 @@ try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
- const springs=process.env.PLANET_SHORES==='springs',all=springs||process.env.PLANET_SHORES==='all';
- const sites=(all?['Aster','Voyager','Night','123']:['Aster']).flatMap(seed=>{
+ const group=process.env.PLANET_SHORES??'flight';
+ assert.ok(['flight','all','springs','inland','survey'].includes(group),'Unknown PLANET_SHORES group');
+ const all=group!=='flight';
+ const reference=['Aster','Voyager','Night','123'],survey=['Survey-f82229cb90','Survey-c56a77f85c'];
+ const seeds=group==='survey'?survey:group==='inland'?[...reference,...survey]:all?reference:['Aster'];
+ const sites=seeds.flatMap(seed=>{
   const primary=basinForSeed(seedFromText(seed));
-  return (all?[primary,primary.secondary]:[primary]).map(b=>{
-   const y=springs?2.4*b.length+b.glaciation*b.terminus-850:b.mouth+6500;
+  return (all?[primary,primary.secondary]:[primary]).flatMap(b=>{
+   const y=b.mouth+6500;
    const frame=landingFrame(watershedDirection(b,riverCenter(b,y),y));
    const outlet=watershedDirection(b,riverCenter(b,b.mouth),b.mouth);
    const yaw=Math.atan2(dot(outlet,frame.east),dot(outlet,frame.north));
-   return {seed,basin:b.id,y,yaw};
+   const coast={seed,basin:b.id,y,yaw,phases:all?['survey','mouth']:['descent','ascent','survey']};
+   const head={seed,basin:b.id,y:2.4*b.length+b.glaciation*b.terminus-850,phases:[group==='survey'?'head':'survey']};
+   if(group==='inland')return [{seed,basin:b.id,y:-b.length,phases:['spillway']},
+    {seed,basin:b.id,y:b.junction,phases:['junction']}];
+   return group==='survey'?[coast,head]:[group==='springs'?head:coast];
   });
  });
  for(const masks of [true,false]){
@@ -32,13 +40,13 @@ try{
    for(const id of ['weather','waves','wind'])document.getElementById(id).value='0';
    document.querySelector('#vegetation').checked=false;
   });
-  for(const {seed,basin,y,yaw} of sites){
+  for(const {seed,basin,y,yaw,phases} of sites){
    await page.evaluate(seed=>{
     document.querySelector('#seed').value=seed;
     document.querySelector('#regenerate').click();
    },seed);
    if(all)await page.evaluate(([id,y,h])=>planetProbe.watershedScene(id,y,h),[basin,y,4500]);
-   for(const phase of springs?['survey']:all?['survey','mouth']:['descent','ascent','survey']){
+   for(const phase of phases){
     if(!all)await page.evaluate(([id,y,h])=>planetProbe.watershedScene(id,y,h),[basin,y,phase==='survey'?4500:250]);
     for(const alt of [15500,10000,4500])for(const mode of masks?['far','near']:['normal']){
      const sample=await page.evaluate(async({alt,phase,mode,yaw})=>{
@@ -46,7 +54,7 @@ try{
       const gl=document.querySelector('#sky').getContext('webgl2');
       const {drawingBufferWidth:w,drawingBufferHeight:h}=gl;
       if(phase==='mouth')planetProbe.shiftTo(0,0,alt,{yaw,pitch:Math.atan2(alt,6500)});
-      const state=planetProbe.horizonScene(alt,mode,phase==='mouth'?'survey':phase);
+      const state=planetProbe.horizonScene(alt,mode,['descent','ascent'].includes(phase)?phase:'survey');
       state.phase=phase;
       const result={state,pose:planetProbe.view(),env:planetProbe.environment(),stats:planetProbe.stats()};
       if(mode!=='normal'){
@@ -62,7 +70,7 @@ try{
       result.error=gl.getError();
       return result;
      },{alt,phase,mode,yaw});
-     Object.assign(sample.state,{seed,basin});
+     Object.assign(sample.state,{seed,basin,y});
      assert.equal(sample.error,0);
      assert.deepEqual(sample.stats.resolution,[1920,1080]);
      assert.equal(sample.stats.quality,'high');

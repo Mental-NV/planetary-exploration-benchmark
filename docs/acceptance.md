@@ -10,7 +10,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). Review the projected landmarks throughout the flight. |
-| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
+| W1 · Terrain | Fail | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. Distant ridge silhouettes shifted by up to 65 px between passes on `9fc4ae5`. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
@@ -221,6 +221,10 @@ Switching terrain detail from zero to one preserved the eye and basis exactly in
 The [estuary comparison](../tooling/estuary-smoke.mjs) traced the rectangular bank on `123` Vale to a moisture threshold overriding sea level at damp channel margins. On `0015298`, both passes classified the same 776 submerged samples as land, including a bed 14.82 m below sea level. The shader now checks coastal relief even along a raised river.
 
 At 4.5 km in Chrome 159 on Apple M5, High 1920 × 1080, the revised masks each agreed with all 1,290 wet and 6,797 dry samples. Another 233 ambiguous points were excluded. The rectangular extension disappeared from the `123` Vale composite. The 48 [outlet comparisons](#eight-outlets) still matched in both directions with 208,715 shoreline pixels per pass. These checks cover fixed poses and exclude animated surf.
+
+### Survey and inland shores
+
+On `9fc4ae5`, Chrome 159 on Apple M5, High 1920 × 1080, the [shoreline check](../tooling/shoreline-smoke.mjs) compared mean water with both passes at 4.5, 10 and 15.5 km. The two survey seeds added 36 views with 32,382 overhead shore pixels, 79,404 facing the mouths and 16,977 at the headwaters. All six seeds also contributed 72 views with 96,578 shore pixels around lake outlets and 102,456 at confluences. The maximum difference in both directions was **0 px** across all 108 pairs. This measures agreement at fixed poses. Errors shared by both projections remain possible.
 
 ### Eight outlets
 
