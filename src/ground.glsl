@@ -82,11 +82,14 @@ float outletLine(vec3 ray,float level){
  float base=c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
  float bed=base;
  if(base>=-30.&&base<=200.){
-  float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
-  float valleys=shoreBand(v,0,5,468u)-.48;
-  float foothills=shoreBand(v,5,5,572u)-.47;
-  bed+=clamp(base/490.,0.,1.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.)
-   +(shoreBand(v,10,5,317u)-.48)*55.+(shoreBand(v,15,4,201u)-.47)*1.3;
+  float hills=0.;
+  if(base>0.){
+   float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
+   float valleys=shoreBand(v,0,5,468u)-.48;
+   float foothills=shoreBand(v,5,5,572u)-.47;
+   hills=(base/490.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.);
+  }
+  bed+=hills+(shoreBand(v,10,5,317u)-.48)*55.+(shoreBand(v,15,4,201u)-.47)*1.3;
  }
  // The trunk has reached its full width here. Project onto its
  // elevated surface separately from the adjacent open sea.

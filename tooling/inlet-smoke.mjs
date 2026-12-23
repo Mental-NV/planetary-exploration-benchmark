@@ -1,6 +1,6 @@
 // A narrow bar separates a tidal inlet from the elevated river on seed
 // 123. Check both edges against the CPU model and replay the approach.
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {launchBrowser,demoURL} from './headless-browser.mjs';
@@ -19,6 +19,8 @@ async function inspect({altitude,mask}){
  const {drawingBufferWidth:w,drawingBufferHeight:h}=gl;
  const pixels=new Uint8Array(4*w*h);
  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),
+  x=>x.toString(16).padStart(2,'0')).join('');
  if(!mask){
   const times=[];
   for(let i=0;i<9;i++){
@@ -26,7 +28,7 @@ async function inspect({altitude,mask}){
    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
    times.push(performance.now()-start);
   }
-  return {view,stats,median:times.sort((a,b)=>a-b)[4],error:gl.getError()};
+  return {view,hash,stats,median:times.sort((a,b)=>a-b)[4],error:gl.getError()};
  }
  const {orbitalPick}=await import('/src/navigation.js');
  const {seedFromText}=await import('/src/world.js');
@@ -51,7 +53,7 @@ async function inspect({altitude,mask}){
   if(line<0)wet++;else dry++;
   if(pixels[4*(y*w+x)+(line<0?2:0)]<=100)errors.push({x,y,line});
  }
- return {view,stats,wet,dry,excluded,edges,errors,error:gl.getError()};
+ return {view,hash,stats,wet,dry,excluded,edges,errors,error:gl.getError()};
 }
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
@@ -77,6 +79,12 @@ try{
   }
  }
  assert.deepEqual(masks.map(r=>r.view),views.map(r=>r.view));
+ if(process.env.PLANET_COMPARE){
+  const control=JSON.parse(await readFile(process.env.PLANET_COMPARE,'utf8'));
+  const images=rows=>rows.map(({altitude,view,hash})=>({altitude,view,hash}));
+  assert.deepEqual(images(masks),images(control.masks),'inlet masks');
+  assert.deepEqual(images(views),images(control.views),'inlet colors');
+ }
  if(process.env.PLANET_CLIPS==='1'){
   await mkdir(dir+'/flight',{recursive:true});
   for(let i=0;i<96;i++){
