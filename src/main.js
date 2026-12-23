@@ -25,10 +25,12 @@ function expandPanel(expanded){
 panelToggle.addEventListener('click',()=>expandPanel(panelBody.hidden));
 const compact=window.matchMedia?.('(max-width:560px), (max-width:760px) and (max-height:360px)');
 if(compact){
+ const panel=panelToggle.closest('aside');
  const fitPanel=()=>{
-  panelToggle.closest('aside').classList.toggle('compact',compact.matches);
-  // Keep the focused control available when rotating a small screen.
-  expandPanel(!compact.matches||panelBody.contains(document.activeElement)||seedEntry.contains(document.activeElement));
+  panel.classList.toggle('compact',compact.matches);
+  // Keep the whole tab sequence available during a resize, including
+  // when focus is on one of the always-visible flight buttons.
+  expandPanel(!compact.matches||(!panelBody.hidden&&panel.contains(document.activeElement)));
  };
  fitPanel();
  compact.addEventListener('change',fitPanel);

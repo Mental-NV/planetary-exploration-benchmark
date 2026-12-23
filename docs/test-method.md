@@ -21,7 +21,9 @@ Use this section with the [v2 specification](benchmark.md) and [scorecard](accep
 | Edge cases · C1, W1 | Cross ±180° longitude, both poles, all cube-face edge orientations and corners if used, and the local/global transition at 18–23 km or its successor. Reverse during pending terrain work. Test exact pole vectors separately. | Finite orthonormal basis, continuous heading, complete edges and no stalls at the site limit. Test pause/resume, boost, rapid descent, input blur and roll. Inspect fixed-pose pairs immediately before and after replacement. |
 | Tour and UI · E1 | Run the entire tour in real time. In separate runs interrupt during cloud entry, low flight and both regional transfers, including immediately before and after each transfer. Try all shortcuts and adjust each setting independently. | Verify control on the next input, camera and environment continuity, shot coverage and duration. Check startup, selection and hidden HUD at desktop size and 320 × 400. Keep an uncut capture separate from timing. |
 
-For small screens run `node tooling/compact-smoke.mjs` and `node tooling/console-smoke.mjs`. Compare the projected globe radius with the closest point on the console. Double-click the centre at startup, then check the marker, selection message, hidden HUD and focus restoration. Expand the console, resize with the seed field focused and Tab through the controls with Environment open. Each focused control must receive a hit at its centre. Collapse again and start a flight. Use `PLANET_BASELINE=1` on the first script to record startup overlap on an older build.
+For small screens run `node tooling/compact-smoke.mjs` and `node tooling/console-smoke.mjs`. Compare the projected globe radius with the closest point on the console. Double-click the centre at startup, then check the marker, selection message, hidden HUD and focus restoration. Expand the console, resize with focus on the tour button, weather selector and seed field in turn, then Tab through the controls with Environment open. Each focused control must receive a hit at its centre. Collapse again and start a flight. Use `PLANET_BASELINE=1` on the first script to record startup overlap on an older build.
+
+Run `node tooling/environment-smoke.mjs` for isolated changes to the environment controls. Hold the clock at 35 s and the drawing buffer at 1920 × 1080. Read RGB immediately after each control event. Require a difference of at least four levels in a channel on more than 100 pixels. Restore the setting, then require the original view, light and image exactly. Use orbit for graphics, weather, sun, exposure and field of view, the sea for waves, the forest for materials and objects, and both forest and the cloud layer for wind.
 
 For global navigation run `node tooling/great-circle-smoke.mjs` with the local demo and `PLANET_CHROMIUM` set. Cross 23 km upward and 18 km downward at each site. Subtract the commanded change in height before comparing eye positions across a tick. At 800 km hold W, D and Shift at speed scale 6 for 306 virtual ticks of 50 ms. Define the great-circle plane using the initial radial and the intended diagonal travel direction. Check signed progress, perpendicular distance scaled to the planet radius and the camera axes against rotation in the original plane.
 
@@ -358,6 +360,8 @@ export PLANET_REVISION="$(git rev-parse HEAD)" PLANET_HEADLESS=1
 run="$(mktemp -d)"
 PLANET_EVIDENCE="$run/journey" node tooling/journey-smoke.mjs
 PLANET_EVIDENCE="$run/target" node tooling/target-smoke.mjs
+PLANET_EVIDENCE="$run/controls" node tooling/environment-smoke.mjs
+PLANET_EVIDENCE="$run/compact" node tooling/compact-smoke.mjs
 node tooling/global-flight-smoke.mjs
 PLANET_EVIDENCE="$run/console" node tooling/console-smoke.mjs
 PLANET_EVIDENCE="$run/tour" PLANET_REAL_TOUR=1 node tooling/tour-smoke.mjs

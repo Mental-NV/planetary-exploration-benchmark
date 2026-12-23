@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
-| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
+| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. [Environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. Review shot framing and motion in playback. |
 | P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances) and [background depth testing](#background-depth-testing) have controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Partial | Six [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
@@ -617,6 +617,12 @@ On `4f6ea42`, switching to orbit with **O** at 23.006 km and starting a descent 
 On 23 December 2026 the [controller tests](../test/flight-controller.test.js) preserved the pose through **O** and descent from global flight near 23, 50, 110 and 160 km. The [browser check](../tooling/global-flight-smoke.mjs) measured a 1,004.95 m jump on the old build and 0 m after the fix. At the start of the mesh blend the direction under the eye matched the selected bank within 1 cm. The run used headless Chrome 159, Aster, Low and an 800 × 500 CSS viewport. This checks camera alignment. Shoreline and ridge motion during the blend still need visual comparison.
 
 The [continuous flight check](../tooling/continuous-flight.mjs) used the same browser and preset with a 16-second terrain delay from high orbit. Descent held at 18 km. The site was ready 162.5 ms before the mesh blend began, and the round trip finished without browser errors.
+
+### Environment controls
+
+The [settings check](../tooling/environment-smoke.mjs) covered 18 independent changes in Chrome 159 on Apple M5 at fixed 1920 × 1080. Each changed at least 36,428 pixels by four or more levels in a channel. Returning to the original setting reproduced every RGB byte. At 50,000 km, turning off wind after 35 s changed the image by only two levels at most. In the cloud deck and at 2 m among trees it changed 181,194 and 478,414 pixels respectively by at least four levels. The original field-of-view slider rounded 1.00 to 1.01 and could only reach 1.49. The finer step preserves the 1.01 default framing and accepts 0.65, 1.00 and 1.50 exactly.
+
+Resizing to a compact screen during keyboard navigation sometimes closed the panel between the tour button and the environment controls. A focused tour button reproduced the collapse on `338cd3a` at 320 × 400. The panel now stays open through a resize with focus on the tour button, weather selector or seed at all three compact sizes. All 27 controls remained reachable. The material slider and plant and rock controls now describe their separate effects.
 
 ### Hidden console
 

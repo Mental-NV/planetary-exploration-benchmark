@@ -49,11 +49,16 @@ try{
    if(width!==1920){
     await page.keyboard.press('Enter');
     assert.ok(await page.locator('#seed').isVisible());
-    await page.locator('#seed').focus();
-    await page.setViewportSize({width:1024,height:768});
-    await page.setViewportSize({width,height});
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'seed');
     await page.locator('#panel-body details').first().evaluate(details=>details.open=true);
+    for(const id of ['tour','weather','seed']){
+     await page.setViewportSize({width:1024,height:768});
+     await page.waitForSelector('aside:not(.compact)');
+     await page.locator('#'+id).focus();
+     await page.setViewportSize({width,height});
+     await page.waitForSelector('aside.compact');
+     assert.equal(await page.evaluate(()=>document.activeElement.id),id);
+     assert.ok(await page.locator('#panel-body').isVisible(),'Panel closed while resizing with focus on '+id);
+    }
     const focusable=page.locator('aside :is(button,input,select,summary):enabled, aside summary');
     const order=await focusable.evaluateAll(nodes=>nodes.map(el=>el.id||el.textContent));
     for(const expected of order.slice(order.indexOf('seed')+1)){

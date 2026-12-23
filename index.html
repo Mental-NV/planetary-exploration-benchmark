@@ -28,16 +28,16 @@
 <label>Cloud density <input id="cloud-density" type="range" min="0" max="1.5" step=".05" value="1"></label>
 <label>Wind speed <input id="wind" type="range" min="0" max="4" step=".1" value="1"></label>
 <label>Wave intensity <input id="waves" type="range" min="0" max="3" step=".1" value="1"></label>
-<label>Field of view <input id="fov" type="range" min=".65" max="1.5" step=".03" value="1"></label>
+<label>Field of view <input id="fov" type="range" min=".65" max="1.5" step=".01" value="1.01"></label>
 <label>Auto exposure <input id="adapt" type="checkbox"></label>
 <label>Exposure <input id="exposure" type="range" min=".25" max="2.5" step=".05" value="1"></label>
-<label>Terrain texture <input id="terrain-detail" type="range" min="0" max="1" step=".05" value="1"></label>
-<label>Vegetation density <input id="vegetation-density" type="range" min="0" max="1" step=".05" value="1"></label>
+<label>Material detail <input id="terrain-detail" type="range" min="0" max="1" step=".05" value="1"></label>
+<label>Plant &amp; rock density <input id="vegetation-density" type="range" min="0" max="1" step=".05" value="1"></label>
 </div>
 <label>Destination <select id="destination"><option value="">Automatic</option><option value="pin">Coordinates</option></select></label>
 <div id="target-entry"><input id="coordinates" aria-label="Latitude, longitude in degrees" placeholder="Latitude, longitude" autocomplete="off"><button id="locate">Set target</button></div>
 <label>Auto-level roll <input type="checkbox" id="horizon"></label>
-<label>Surface detail <input type="checkbox" id="vegetation" checked></label>
+<label>Show plants &amp; rocks <input type="checkbox" id="vegetation" checked></label>
 <label>Frame diagnostics <input type="checkbox" id="diagnostics"></label>
 </details><output id="perf" hidden></output><small id="hints">Drag to orbit · Scroll to zoom · R to reset</small>
 <details id="controls-reference"><summary>Controls reference</summary>
