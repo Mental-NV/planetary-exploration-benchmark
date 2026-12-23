@@ -33,7 +33,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. The [crown check](#forest-edge-replacement) tracks trees on both sides of 48 swaps. Review longer approaches through the fade ranges. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. The [crown check](#forest-edge-replacement) tracks trees on both sides of 48 swaps. [Broadleaf sprays](#broadleaf-sprays) follow their twigs through wind and reversal. Review longer approaches through the fade ranges. |
 
 ### Night forest
 
@@ -461,6 +461,14 @@ The revised [probe](../tooling/forest-edge-smoke.mjs) used Chrome 159 on Apple M
 In the four Low views at 100 m the largest count of pixels changing by over 16 channel levels fell from 592,983 to 15,294. At 1 km the trigger moved from 7.6 to 1.2 km, so the two builds use different outgoing frames. These are projections of points on in-frame tree instances. Occlusion and the exact boundary of a moving crown are outside this metric. Individual shifts still reached 3.33 px on Medium.
 
 Staging across all rings in these trials took 1.8–2.8 ms on Low and 4.3–8.3 ms on High, up from 0.4–1.2 and 1.6–5.9 ms respectively under shared load. Earlier requests mean more replacements during cruise below 2.5 km. The two ordinary Low worker fixtures used 2,008,352 and 2,071,904 terrain bytes. All seven worker fixtures matched synchronous generation. The 8, 12 and 22 m moving handoffs kept the eye within 1 cm, then landed within 1 mm of 2 m clearance.
+
+### Broadleaf sprays
+
+The [backlit view](../tooling/contact-smoke.mjs) used Aster, High 1920 × 1080 at DPR 1 in Chrome 159 on Apple M5. At frames 0, 12, 24 and 36 the large triangular patches on `e584b85` gave way to individual blades with a central vein. An early attempt left stems floating beside the twigs. A [mesh check](../test/surface-props.test.js) now requires the base of every spray to coincide with a persistent crown vertex on mature and young trees.
+
+In the 48 outbound frames the mean number of blue sky pixels rose from 203,502 to 283,481. Neighbour pairs crossing the silhouette rose from 29,369 to 53,803. This view looked better in self-review, though the sprays still repeat and can look flat edge-on. All 96 camera poses matched and each build reproduced all 48 return frames exactly. Both submitted 31,456 triangles over 26 visible instances in the initial view. The grass and rock shadow counts stayed unchanged. Fewer pixels around the roots darkened by four green levels, down from 244,496 to 220,711 with the cutouts.
+
+The backlit median draw and readback was 5.6 ms on both builds in a matched run. Looking into the crown cost 15.6 ms, previously 13.5 ms, with other tests sharing the device. The separate forest replay still restored its High image after Low.
 
 ### Forest replay
 

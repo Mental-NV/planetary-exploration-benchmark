@@ -79,6 +79,43 @@ vec3 plantModel(vec3 position,mat2 rotate,int organic,float rnd,float time,float
  }
  return model;
 }`;
+// Each broadleaf detail triangle fans out from its bud at (0,0).
+// The same local coordinates follow the deformed twig in both passes.
+const sprayVertex=`
+uniform highp int sprayStart;
+out vec2 sprayUV;
+flat out float spraySeed;
+void setSpray(float rnd,vec3 color){
+ spraySeed=-1.;sprayUV=vec2(0.);
+ if(sprayStart<0||gl_VertexID<sprayStart||color.g<=color.r)return;
+ int corner=gl_VertexID%3;
+ sprayUV=corner==0?vec2(0.):vec2(corner==1?-.5:.5,1.);
+ spraySeed=fract(rnd*17.+float(gl_VertexID/3)*.618034);
+}`;
+const sprayFragment=`
+in vec2 sprayUV;
+flat in float spraySeed;
+// Return the signed margin, axial distance and signed offset from
+// the midrib. Opposing blade pairs share the same tapered profile.
+vec3 blade(vec2 p,vec2 a,vec2 b,float width){
+ vec2 v=b-a;
+ vec2 q=vec2(dot(p-a,v),dot(p-a,vec2(-v.y,v.x)))/dot(v,v);
+ return vec3(4.*q.x*(1.-q.x)-abs(q.y)/width,q.x,q.y/width);
+}
+vec3 fuller(vec3 a,vec3 b){return a.x>b.x?a:b;}
+vec3 spray(){
+ vec2 p=sprayUV;
+ float s=spraySeed-.5;
+ p.x+=.12*s*p.y*p.y;
+ float side=sign(p.x);
+ p.x=abs(p.x);
+ vec3 leaf=blade(p,vec2(0.,.56),vec2(0.,.99),.19);
+ p.y+=side*(.028+.036*s);
+ leaf=fuller(leaf,blade(p,vec2(0.,.12),vec2(.17,.48+.12*s),.16));
+ leaf=fuller(leaf,blade(p,vec2(0.,.30),vec2(.26-.08*s,.68),.16));
+ leaf=fuller(leaf,blade(p,vec2(0.,.50),vec2(.37,.91-.07*s),.15));
+ return fuller(leaf,vec3(min(.4-40.*p.x,8.*(.68-p.y)),0.,0.));
+}`;
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -101,7 +138,9 @@ flat out float bark;
 flat out float rangeLimit;
 #include <atmosphere>
 ${treeForm}
+${sprayVertex}
 void main(){
+ setSpray(instance.z,material);
  float yaw=instance.y,len=instance.x,rnd=instance.z;
  mat2 rotate=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
  vec3 model=plantModel(position,rotate,organic,rnd,time,windScale);
@@ -153,9 +192,11 @@ uniform mat3 tangentToWorld;
 in float distanceToEye;
 in vec3 localPoint;
 flat in float bark;
+uniform highp int sprayStart;
 flat in float rangeLimit;
 out vec4 outColor;
 #include <scene-output>
+${sprayFragment}
 float grain(vec2 p){
  vec2 i=floor(p),f=fract(p);
  f=f*f*(3.-2.*f);
@@ -202,7 +243,17 @@ void main(){
   float canopy=grain((p.xy+p.z*vec2(.36,.67))*6.);
   float leaves=grain((p.xz-p.y*vec2(.67,.92))*19.);
   float cover=.57*canopy+.43*leaves;
-  if(cover<.36*nearby)discard;
+  if(spraySeed>=0.){
+   vec3 leaf=spray();
+   if(mix(1.,leaf.x,nearby)<0.)discard;
+   float fold=.10*clamp(leaf.z*6.,-1.,1.);
+   float midrib=1.-smoothstep(.018,.075,abs(leaf.z));
+   float vein=abs(fract((leaf.y-.18*abs(leaf.z))*7.)-.5);
+   float ribs=(1.-smoothstep(.01,.13,vein))*max(0.,leaf.x);
+   float detail=(.31*midrib+.17*ribs)*(1.-smoothstep(4.,12.,distanceToEye));
+   vec3 tint=mix(vec3(.64,.74,.72),vec3(1.16,1.05,.72),spraySeed);
+   c*=mix(vec3(1.),tint+.58*max(0.,leaf.x)+fold+vec3(1.3,1.,.54)*detail,nearby);
+  }else if(cover<(sprayStart>=0?.58:.36)*nearby)discard;
   c*=mix(1.,.34+.95*canopy+.51*leaves,nearby);
  }
  float fade=1.-smoothstep(rangeLimit*.76,rangeLimit,distanceToEye);
@@ -223,8 +274,11 @@ uniform vec2 span;
 uniform float density;
 uniform int organic;
 uniform float time,windScale;
+layout(location=2) in vec3 material;
 ${treeForm}
+${sprayVertex}
 void main(){
+ setSpray(instance.z,material);
  float a=instance.y;
  vec3 model=plantModel(position,mat2(cos(a),sin(a),-sin(a),cos(a)),organic,instance.z,time,windScale);
  vec3 p=center+vec3(0.,0.,previousWeight*rootDelta)+instance.x*model;
@@ -233,10 +287,13 @@ void main(){
 }`;
 const shadowFS=`#version 300 es
 precision highp float;
-void main(){}
+${sprayFragment}
+void main(){
+ if(spraySeed>=0.&&spray().x<0.)discard;
+}
 `;
 export function makePropsRenderer(gl,makeProgram,terrain){
- const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale','cloudy','reflectedSky','sun','tangentToWorld','worldCamera'].map(k=>[k,gl.getUniformLocation(p,k)]));
+ const p=makeProgram(vs,fs),u=Object.fromEntries(['sprayStart','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale','cloudy','reflectedSky','sun','tangentToWorld','worldCamera'].map(k=>[k,gl.getUniformLocation(p,k)]));
  const bindShadow=shadowUniforms(gl,p),bindRidge=ridgeUniforms(gl,p);
  function pointInstances(start){
   for(let i=3;i<=5;i++)gl.vertexAttribPointer(i,i===5?1:3,gl.FLOAT,false,28,28*start+12*(i-3));
@@ -252,10 +309,11 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   for(let i=3;i<=5;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1);}
   pointInstances(0);
   gl.bindVertexArray(null);
-  return {k,vao,instances,vertices:mesh.length/9,detail:detail.length/9,count:0,groups:[]};
+  const sprayStart=k==='broadleaf'||k==='youngBroadleaf'?mesh.length/9:-1;
+  return {k,vao,instances,sprayStart,vertices:mesh.length/9,detail:detail.length/9,count:0,groups:[]};
  });
  const shadowProgram=makeProgram(shadowVS,shadowFS);
- const shadowU=Object.fromEntries(['previousWeight','lightBasis','origin','span','density','organic','time','windScale'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
+ const shadowU=Object.fromEntries(['sprayStart','previousWeight','lightBasis','origin','span','density','organic','time','windScale'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
  const closeBuffer=gl.createBuffer();
  const visibleBuffer=gl.createBuffer(),stream=makeVisibleStream();
  const depth=gl.createTexture(),shadowFbo=gl.createFramebuffer();
@@ -401,6 +459,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
     if(!count)continue;
     if(index&&!ranges.has(item))continue;
     gl.uniform1i(shadowU.organic,materialKind(item));
+    gl.uniform1i(shadowU.sprayStart,item.sprayStart);
     gl.bindVertexArray(item.vao);gl.bindBuffer(gl.ARRAY_BUFFER,index?closeBuffer:item.instances);
     const vertices=item.vertices+(index?item.detail:0);
     for(const group of index?ranges.get(item):item.groups){
@@ -454,6 +513,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.bufferData(gl.ARRAY_BUFFER,visible.data,gl.STREAM_DRAW);
   for(const {item,range,branchRange,start,length,extra} of visible.batches){
    gl.bindVertexArray(item.vao);
+   gl.uniform1i(u.sprayStart,item.sprayStart);
    gl.uniform1i(u.organic,materialKind(item));gl.uniform1f(u.maxRange,range);
    gl.bindBuffer(gl.ARRAY_BUFFER,visibleBuffer);
    pointInstances(start);

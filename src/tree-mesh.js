@@ -88,7 +88,9 @@ export function treeMesh(kind,tri,detail){
       const angle=k*goldenAngle+b;
       const bud=add(p,radial(angle,.04*rnd(i+j,k),.12*(rnd(i+k,j)-.5)));
       const leaf=scale(green,.77+.69*rnd(i+j,k));
-      tri(bud,add(bud,radial(angle-.78,.067,.028)),add(bud,radial(angle+.78,.067,.052)),leaf);
+      // Anchor every spray at the end of the twig. Only the two
+      // outside corners follow the randomized bud offset.
+      tri(p,add(bud,radial(angle-.78,.067,.028)),add(bud,radial(angle+.78,.067,.052)),leaf);
      }
     }
    }

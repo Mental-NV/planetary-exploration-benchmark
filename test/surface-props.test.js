@@ -27,6 +27,23 @@ test('each tree adds deterministic root and twig geometry to a persistent trunk 
  assert.equal(meshes.size,trees.length);
 });
 
+test('broadleaf sprays start at persistent crown vertices on each size of tree',()=>{
+ for(const kind of ['broadleaf','youngBroadleaf']){
+  const base=makePropMesh(kind),detail=makePropMesh(kind,true),tips=new Set(),buds=new Set();
+  for(let i=0;i<base.length;i+=9){
+   if(base[i+7]>base[i+6])tips.add(base.slice(i,i+3).join());
+  }
+  // The shader uses the first corner of every green detail triangle as the stem.
+  for(let i=0;i<detail.length;i+=27){
+   if(detail[i+7]<=detail[i+6])continue;
+   const start=detail.slice(i,i+3).join();
+   assert.ok(tips.has(start),kind+' detached stem');
+   buds.add(start);
+  }
+  assert.ok(buds.size>=50);
+ }
+});
+
 test('flagged pine crowns and shoots grow downwind while the collar stays at the root',()=>{
  for(const detail of [false,true]){
   const mesh=makePropMesh('windPine',detail),leaves=[];

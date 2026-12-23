@@ -1,4 +1,5 @@
 import {mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {launchBrowser} from './headless-browser.mjs';
 import {BIOMES} from '../src/biomes.js';
@@ -82,14 +83,48 @@ try{
   },BIOMES[site]);
   const basis=landingFrame(eye.map(v=>v/Math.hypot(...eye)));
   const azimuth=Math.atan2(dot(sun,basis.east),dot(sun,basis.north)),elevation=Math.asin(dot(sun,basis.d));
-  const r=await page.evaluate(inspect,{name,kind,azimuth,elevation});
-  results.push({name,site,...r});
+  const r={name,site,...await page.evaluate(inspect,{name,kind,azimuth,elevation})};
+  results.push(r);
   console.log(name,r.count,r.mean,r.peak,r.steady,r.rewind,r.motion,r.repeat,r.shadowWork,r.times.toSorted((a,b)=>a-b)[4]);
   await page.screenshot({path:dir+'/'+name+'.png'});
   assert.equal(r.error,0);
   assert.deepEqual(r.stats.resolution,[1920,1080]);
   assert.ok(Math.abs(r.clearance-r.altitude)<.01);
   assert.equal(r.steady,0);assert.equal(r.rewind,0);
+  if(name==='backlight'&&process.env.PLANET_LEAVES==='1'){
+   await mkdir(dir+'/leaves',{recursive:true});
+   const frames=r.frames=[];
+   for(let i=0;i<96;i++){
+    const step=Math.min(i,95-i);
+    const {png,...frame}=await page.evaluate(({step,cx,cy,look})=>{
+     const p=planetProbe,canvas=document.querySelector('#sky'),gl=canvas.getContext('webgl2');
+     document.querySelector('#wind').value='1';
+     const side=.65*Math.cos(Math.PI*step/47);
+     p.shiftTo(cx+side*Math.cos(look.yaw),cy-side*Math.sin(look.yaw),2,look);
+     p.freezeAt(35+step/24);
+     const a=new Uint8Array(4*1920*1080);
+     gl.readPixels(0,0,1920,1080,gl.RGBA,gl.UNSIGNED_BYTE,a);
+     // In this clear backlit view blue sky is separated from the
+     // green leaves and brown branches by the blue-green difference.
+     let sky=0,edges=0;
+     const blue=i=>a[i+2]>a[i+1]+6;
+     for(let j=0;j<a.length;j+=4){
+      const open=blue(j);
+      if(open)sky++;
+      if(j%7680&&blue(j-4)!==open)edges++;
+      if(j>=7680&&blue(j-7680)!==open)edges++;
+     }
+     return {sky,edges,view:p.view(),clearance:p.eyeClearance(),error:gl.getError(),
+      png:canvas.toDataURL().split(',')[1]};
+    },{step,cx:r.cx,cy:r.cy,look:r.look});
+    assert.ok(Math.abs(frame.clearance-2)<.01);assert.equal(frame.error,0);
+    const bytes=Buffer.from(png,'base64'),digest=createHash('sha256').update(bytes).digest('hex');
+    if(i>=48)assert.equal(digest,frames[step].digest,'return pose '+step);
+    else if(i)assert.notEqual(digest,frames[i-1].digest,'moving pose '+step);
+    frames.push({...frame,digest});
+    await writeFile(dir+'/leaves/'+i+'.png',bytes);
+   }
+  }
   if(name==='grass'&&process.env.PLANET_CLIPS==='1'){
    await mkdir(dir+'/grass',{recursive:true});
    let first;
