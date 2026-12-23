@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.6';
+export const WORLD_VERSION='aster-3.7';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -74,8 +74,10 @@ export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
  const catchments=outlets(seed).map((site,i)=>{
   const id=i?'Vale':'Reed',graph=drainage(id);
-  const glaciation=1-smooth((surfaceHeat(site.d,site.level)-.33)/.09);
-  return fitOutlet({...site,id,graph,seed,glaciation,width:14500+8500*hash(11+i,7,19,seed),
+  const temperature=surfaceHeat(site.d,site.level);
+  const glaciation=1-smooth((temperature-.33)/.09);
+  const terminus=90+1870*smooth((temperature-.19)/.17);
+  return fitOutlet({...site,id,graph,seed,glaciation,terminus,width:14500+8500*hash(11+i,7,19,seed),
    length:9500+7000*hash(7+i,11,23,seed),depth:83+35*hash(3+i,17,29,seed),
    trunk:420*Math.sqrt(graph[2].flow),fork:420*Math.sqrt(graph[3].flow),
    estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION},seed);
@@ -102,6 +104,25 @@ export function riverCenter(b,y){
 export function riverHalfWidth(b,y){
  if(y<0)return lerp(b.trunk,b.estuary,smooth((JUNCTION+3000-y)/6000));
  return lerp(1380,960,clamp((y-b.length*.7)/(b.length*1.6),0,1));
+}
+// Distance upstream from the spring, in metres. Broaden towards the
+// accumulation zone, then merge with the snowfield under the headwall.
+export function glacierCenter(b,s){
+ return lerp(riverCenter(b,2.4*b.length),.48*b.width,smooth(s/4900))+225*Math.sin(s/790);
+}
+export function glacierCover(d,primary){
+ const b=basinAt(d,primary);
+ if(!b?.glaciation)return 0;
+ const s=dot(d,b.north)*RADIUS-2.4*b.length;
+ if(s<=b.terminus||s>=7500)return 0;
+ const width=720+1780*smooth(s/5400);
+ const x=dot(d,b.east)*RADIUS;
+ const across=(x-glacierCenter(b,s))/width;
+ const toe=Math.max(0,1-(s-b.terminus)/810);
+ const lobes=noise([x/420,s/470,11],b.seed^1710)-.5;
+ const edge=Math.hypot(across,toe)+.085*Math.sin(5.2*across+s/220)+.28*lobes;
+ return b.glaciation*(1-smooth((edge-.64)/.36))
+  *smooth((s-b.terminus)/200)*(1-smooth((s-5400)/2100));
 }
 export function riverSurface(b,y){
  if(y>=-b.length*1.3)return b.level+Math.max(0,y-b.length*1.3)*.008;
@@ -157,7 +178,8 @@ function headwaterRelief(d,b,base){
  const rock=1300+1590*ridge**3+475*spur**2+490*bend+270*crags;
  const stage=riverSurface(b,y);
  const floor=stage+58+.22*Math.abs(base-stage)+430*smooth((y-head+1600)/7300);
- return lerp(base,floor+wall*rock,strength);
+ const ice=y>head?glacierCover(d,b)*smooth((base-200)/270):0;
+ return lerp(base,floor+wall*rock,strength)+ice*(82+38*crags+18*spur);
 }
 export function basinBed(d,primary,base){
  const b=basinAt(d,primary);
@@ -204,19 +226,20 @@ export function bankMoisture(d,seed){
 
 // Bind the same two planet-fixed frames to the analytic and mesh passes.
 export function waterUniforms(gl,program){
- const fields=['center','east','north','lake','widths','stages[0]'];
+ const fields=['center','east','north','lake','widths','stages[0]','glacier'];
  const slots=[0,1].map(i=>fields.map(k=>gl.getUniformLocation(program,'basins['+i+'].'+k)));
  let loaded;
  return seed=>{
   if(seed===loaded)return;
   const b=basinForSeed(seed);
   [b,b?.secondary].forEach((site,i)=>{
-   const [center,east,north,lake,widths,stages]=slots[i];
+   const [center,east,north,lake,widths,stages,glacier]=slots[i];
    if(!site){gl.uniform4f(lake,0,0,0,0);return;}
    gl.uniform3fv(center,site.d);gl.uniform3fv(east,site.east);gl.uniform3fv(north,site.north);
    gl.uniform4f(lake,site.width,site.length,site.depth,site.level);
    gl.uniform4f(widths,site.trunk,site.fork,site.estuary,site.mouth);
    gl.uniform1fv(stages,site.stages);
+   gl.uniform3f(glacier,site.glaciation,site.terminus,riverCenter(site,2.4*site.length));
   });
   loaded=seed;
  };

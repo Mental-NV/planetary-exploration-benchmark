@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.6`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.7`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -32,8 +32,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
-| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. The [woodland floor](#woodland-floor) has a motion and replacement check. Scree, snow and ice still need route checks. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Glacier surface
+
+The [glacier probe](../tooling/glacier-smoke.mjs) used High 1920 × 1080, Clear in Chrome 159 on Apple M5. Against `64d0730`, both face and margin views improved in self-review. Blue ice, exposed rock, pale snow and the margin are distinguishable. The first fracture pattern produced conspicuous loops. The revised pattern uses tapered splits, though the spacing still looks regular in places. Powder detail on the adjacent slopes is subtle.
+
+The two close sites changed from tundra to snow and ice. The surface rose 39.94 m on `123` and 108.98 m on Voyager. These visits compare equal clearance at different elevations. The number of packed instances within 45 m fell from 122 and 164 respectively to zero. At fixed time, the 96-frame sequence on `123` moved 1.4 m and back, held 2 m clearance within 1 cm and reproduced its first image exactly.
+
+Median draw and one-pixel readback over seven calls at the matched Voyager face went from 11.0 to 12.1 ms. The first implementation took 24.6 ms. Sharing the drainage calculation and changing the fissure model reduced that cost. Other sessions shared the device. The result excludes independent review, presentation timing and a continuous crossing of the ice margin.
 
 ### Cold headwaters
 

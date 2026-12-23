@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BIOMES,biomeClimate,classifyBiome} from '../src/biomes.js';
-import {basinForSeed,riverCenter,riverHalfWidth,riverSurface,watershedDirection} from '../src/inland-water.js';
+import {basinForSeed,glacierCenter,glacierCover,localWaterLevel,riverCenter,riverHalfWidth,riverSurface,watershedDirection} from '../src/inland-water.js';
 import {relief} from '../src/landing.js';
 import {seedFromText} from '../src/world.js';
 
@@ -43,6 +43,37 @@ test('warm valleys and the downstream terrain keep their underlying relief',()=>
    }
   }
  }
+});
+
+test('glacier tongues widen toward the cirque, stay above open water and retreat in warmer basins',()=>{
+ const voy=basinForSeed(seedFromText('Voyager')),cold=basinForSeed(seedFromText('123'));
+ assert.ok(voy.terminus>cold.terminus+1000);
+ for(const b of [voy,cold]){
+  const at=(s,dx=0)=>watershedDirection(b,glacierCenter(b,s)+dx,2.4*b.length+s);
+  assert.equal(glacierCover(at(0),b),0);
+  assert.equal(glacierCover(at(b.terminus-1),b),0);
+  assert.equal(glacierCover(at(7500),b),0);
+  let low=0,high=0;
+  for(let ds=0;ds<=6000;ds+=50){
+   const s=b.terminus+ds;
+   for(let dx=-2700;dx<=2700;dx+=100){
+    const d=at(s,dx),ice=glacierCover(d,b);
+    if(!ice)continue;
+    assert.equal(localWaterLevel(d,b),0);
+    if(ds===550)low++;
+    if(ds===3000)high++;
+   }
+  }
+  assert.ok(high>low&&low>0);
+  for(let s=b.terminus+900;s<5400;s+=100){
+   const d=at(s),h=relief(d,b.seed);
+   const {temperature,moisture,ice}=biomeClimate(d,h,b.seed);
+   assert.ok(ice>.99);
+   assert.equal(classifyBiome(h,temperature,moisture),BIOMES.ice);
+  }
+ }
+ const warm=basinForSeed(seedFromText('Aster'));
+ assert.equal(glacierCover(watershedDirection(warm,glacierCenter(warm,3300),warm.length*2.4+3300),warm),0);
 });
 
 test('river head profiles fade out continuously through the former cutoff',()=>{

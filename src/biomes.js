@@ -1,4 +1,4 @@
-import {bankMoisture} from './inland-water.js';
+import {bankMoisture,basinForSeed,glacierCover} from './inland-water.js';
 import {clamp,fbm,noise,scale,add,surfaceHeat} from './world.js';
 export const BIOMES=Object.freeze({
  sea:'Ocean',coast:'Coastal',desert:'Desert',tropical:'Tropical forest',temperate:'Temperate forest',
@@ -14,9 +14,10 @@ export function ridgeMoisture(normal,h,seed){
  return .22*clamp((h-1200)/1000,0,1)*(ridge(add(p,scale(offset,-1)))-ridge(add(p,offset)));
 }
 export function biomeClimate(normal,elevation,seed){
- const temperature=surfaceHeat(normal,elevation);
+ const ice=elevation>200?glacierCover(normal,basinForSeed(seed))*clamp((elevation-200)/270,0,1):0;
+ const temperature=surfaceHeat(normal,elevation)*(1-ice);
  const moisture=clamp(fbm(normal,7.7,5,seed^753)+bankMoisture(normal,seed)+ridgeMoisture(normal,elevation,seed),0,1);
- return {temperature,moisture};
+ return {temperature,moisture,ice};
 }
 export function classifyBiome(elevation,temperature,moisture){
  if(elevation < 0)return BIOMES.sea;

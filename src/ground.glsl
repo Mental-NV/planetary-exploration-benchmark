@@ -177,7 +177,30 @@ vec4 leafLayer(vec3 meters,vec3 radial,float pixel,float density){
  if(w.z>.001)layer+=w.z*litter(meters.xy,detailBlock.xy,pixel,density);
  return layer;
 }
-// GGX reflection for wet banks, damp soil and leaf cuticles.
+// Tapered fissures in the plane facing the glacier. Each cell has
+// a distinct length, cant and bend. Antialias both edges independently.
+float fracture(vec2 meters,ivec2 block,float pixel,float cell,float warp,uint salt){
+ float gain=1.-smoothstep(.013,.072,pixel/cell);
+ if(gain<=0.)return 0.;
+ vec2 p=meters*vec2(.5,1.)/cell-.5,f=fract(p);
+ ivec2 id=ivec2(floor(p))+block*ivec2(4096./cell,8192./cell);
+ float shade=0.,aa=.002+.7*pixel/cell;
+ for(int i=0;i<4;i++){
+  ivec2 offset=ivec2(i&1,i>>1);
+  ivec3 k=ivec3(id+offset,318);
+  float v=hash(k,seed^salt),w=hash(k,seed^(salt+379u));
+  vec2 q=f-vec2(offset)-.64*(vec2(v,w)-.5);
+  float t=q.x/(.18+.44*fract(17.*v));
+  float tip=1.-abs(t);
+  if(tip<=0.)continue;
+  float line=q.y+t*.59*(fract(13.*w)-.5)+.095*abs(t+v-.5)+warp;
+  float width=(.005+.041*fract(37.*w))*tip;
+  float crack=1.-smoothstep(width-aa,width+aa,abs(line));
+  shade=max(shade,crack*min(1.,width/aa));
+ }
+ return gain*shade;
+}
+// GGX reflection for wet banks, damp soil, leaves and glacier ice.
 vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow){
  vec3 halfVector=normalize(eye+sunLocal);
  float v=clamp(dot(n,eye),.01,1.),l=clamp(dot(n,sunLocal),0.,1.);
@@ -204,8 +227,8 @@ void main(){
 
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
- vec4 current;
- vec3 network=drainage(wNormal,current);
+ vec4 current,glacier;
+ vec3 network=drainage(wNormal,current,glacier);
  // Resample narrow coastal features that can fit between distant vertices.
  // At walking distances keep the triangle field used for contact and roots.
  float waterline=meshLine;
@@ -217,14 +240,15 @@ void main(){
 #endif
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=swellPatch?normalize(smoothNormal):normalize(mix(geometric,normalize(smoothNormal),highland*.87));
- float woodland;
- vec3 base=landAlbedo(wNormal,reliefM,network.z,woodland);
+ vec3 zones;
+ vec3 base=landAlbedo(wNormal,reliefM,network.z,glacier.w,zones);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
  vec3 meters=detailOffset+relativeWorld;
  vec3 ground=base;
- float floorWeight=woodland*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
- float floorHeight=0.,roughness=.9,moisture=0.;
+ float floorWeight=zones.x*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
+ float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
+ float microHeight=0.,roughness=.9,moisture=0.;
  if(textures>0.&&waterline> -1.5){
   float patches=terrainBand(meters,pixel,512.,66u);
   float ribs=terrainBand(meters,pixel,32.,147u);
@@ -251,16 +275,16 @@ void main(){
    surface=mix(surface,rock,exposed*.85);
   }
   ground=mix(base,surface,textures);
+  // Anchor fine features to latitude and longitude even when a mesh
+  // replacement changes elevation. swellInfo.x holds eye height above
+  // mean radius in metres. Recover local height without subtracting radii.
+  float rise=dot(relativeWorld,normalize(worldCamera));
+  float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
+  vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
   if(floorWeight>0.){
    // Follow the same 152 m stand density as plantForCell. Humus is
    // exposed in openings between cushions of moss.
    float stand=noise(wNormal*(6371000./152.),seed^0xb731u);
-   // Anchor fine features to latitude and longitude even when a mesh
-   // replacement changes elevation. swellInfo.x holds eye height above
-   // mean radius in metres. Recover local height without subtracting radii.
-   float rise=dot(relativeWorld,normalize(worldCamera));
-   float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
-   vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
    float fleck=terrainBand(floorMeters,pixel,.25,256u);
    float tufts=terrainBand(floorMeters,pixel,.0625,783u);
    float grit=terrainBand(floorMeters,pixel,.015625,447u);
@@ -279,14 +303,55 @@ void main(){
     cover=leaf.x;
     vec3 dry=mix(vec3(.091,.027,.009),vec3(.45,.218,.048),leaf.y/max(.001,cover));
     bed=mix(bed*(1.-.52*leaf.w),dry*(.65+.70*grit),cover);
-    floorHeight=leaf.z;
+    microHeight=leaf.z;
    }
    moisture=.68*(1.-moss)*(1.-cover);
    roughness=mix(mix(.64,.94,moss),.46,cover);
    floorWeight*=.61+.39*smoothstep(.12,.49,stand);
    float cushion=smoothstep(.31,.67,.55*fleck+.45*tufts+moistureBias);
-   floorHeight+=.023*cushion+.010*tufts+(.005*grit+.002*fuzz)*(1.-cover);
+   microHeight+=.023*cushion+.010*tufts+(.005*grit+.002*fuzz)*(1.-cover);
    ground=mix(ground,bed,floorWeight);
+  }
+  if(frost>0.){
+   vec3 normal=tangentToWorld*n;
+   float steep=1.-clamp(dot(normal,wNormal),0.,1.);
+   float pole=(normal.y-wNormal.y)*sign(wNormal.y);
+   float powder=terrainBand(floorMeters,pixel,.0625,1129u);
+   float crystals=terrainBand(floorMeters,pixel,.0078125,1133u);
+   float drift=.38*patches+.27*ribs+.21*grains+.14*speck;
+   float snow=zones.y+.91*(drift-.5)+.22*pole-.95*steep;
+   float packed=smoothstep(.22,.72,.48*speck+.52*powder);
+   vec3 dust=mix(vec3(.74,.82,.86),vec3(.48,.63,.71),packed);
+   dust*=.68+.46*crystals+.18*powder;
+   float snowCover=smoothstep(.22,.88,snow);
+   vec3 bedrock=mix(vec3(.086,.079,.081),vec3(.31,.28,.24),mineral);
+   vec3 frozen=mix(bedrock,dust,snowCover);
+   float height=.024*speck+.008*powder+.002*crystals;
+   float bare=0.;
+   if(zones.z>0.){
+    // Broad crevasses, smaller splits and hairline cracks all remain
+    // fixed to the glacier as new triangles arrive underneath it.
+    // Choose once per basin so no projection seam can cross the ice.
+    vec3 axis=abs(glacier.xyz);
+    vec2 p=floorMeters.xz;
+    ivec2 block=detailBlock.xz;
+    if(axis.z>max(axis.x,axis.y)){p=floorMeters.xy;block=detailBlock.xy;}
+    else if(axis.x>axis.y){p=floorMeters.yz;block=detailBlock.yz;}
+    float split=fracture(p,block,pixel,128.,.09*(ribs-.5),1670u);
+    float crack=fracture(p.yx,block.yx,pixel,8.,.06*(grains-.5),721u);
+    float hair=fracture(p,block,pixel,.5,.08*(powder-.5),871u);
+    float fissure=max(split,max(.78*crack,.55*hair));
+    bare=zones.z*(1.-smoothstep(.61,.88,drift+.21*zones.y+.11*powder-.3*fissure));
+    vec3 core=mix(vec3(.028,.155,.245),vec3(.36,.67,.73),smoothstep(.21,.76,.53*grains+.47*speck));
+    core*=.72+.24*crystals+.32*powder;
+    core=mix(core,vec3(.006,.042,.085),fissure);
+    frozen=mix(frozen,core,bare);
+    height=mix(height,.34*grains+.037*speck+.002*powder-.005*hair-.036*crack-.51*split,bare);
+   }
+   microHeight=mix(microHeight,height,smoothstep(0.,.1,frost));
+   moisture=bare;
+   roughness=mix(.92-.27*packed,.27+.19*powder,bare);
+   ground=mix(ground,frozen,frost);
   }
  }
  float daylight=worldDay(wNormal,sun);
@@ -297,8 +362,9 @@ void main(){
  // evaluated outside the material branches to retain complete pixel quads.
  vec3 dx=dFdx(cameraRelative),dy=dFdy(cameraRelative);
  vec3 u=cross(dy,n),v=cross(n,dx);
- vec3 gradient=(dFdx(floorHeight)*u+dFdy(floorHeight)*v)/max(1.e-9,abs(dot(dx,u)));
- if(floorWeight>0.)groundN=normalize(n-floorWeight*gradient/max(1.,1.4*length(gradient)));
+ float reliefWeight=max(floorWeight,frost);
+ vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
+ if(reliefWeight>0.)groundN=normalize(n-reliefWeight*gradient/max(1.,1.4*length(gradient)));
  float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)));
  float damp=0.;
  if(bank>0.){
@@ -397,7 +463,7 @@ void main(){
  sea=mix(sea,vec3(.71,.81,.82),foam)*(.027+.973*daylight);
  vec3 dry=ground*lit;
  if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,shadowLight);
- if(floorWeight>0.)dry+=floorWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,shadowLight);
+ if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,shadowLight);
  vec3 c=mix(dry,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);

@@ -36,7 +36,8 @@ function plantForCell(dir,rnd,seed,level,band,basin){
  if(level<=0)return null;
  const line=waterlineFor(dir,basin,level);
  if(line<.15||level<localWaterLevel(dir,basin)+.15)return null;
- const {temperature,moisture}=biomeClimate(dir,level,seed);
+ const {temperature,moisture,ice}=biomeClimate(dir,level,seed);
+ if(ice>.01)return null;
  const biome=classifyBiome(level,temperature,moisture);
  let kind,size,rate;
  const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;

@@ -64,7 +64,8 @@ void main(){
  if(p.x>0.){
    vec3 q=normalize(camera+p.x*d);
    // Match orbitalPick on both sides of the raised shoreline.
-   vec3 network=drainage(q);
+   vec4 unused,glacier;
+   vec3 network=drainage(q,unused,glacier);
    float level=0.;
    for(int i=0;i<12;i++){
     float next=network.y*(1.-smoothstep(0.,60.,network.x));
@@ -73,9 +74,9 @@ void main(){
     float t=hit(camera,d,1.+level/6371000.).x;
     if(t<=0.)break;
     q=normalize(camera+t*d);
-    network=drainage(q);
+    network=drainage(q,unused,glacier);
    }
-   float h=headwaterRelief(q,elevation(q)),sunlit=worldDay(q,sun);
+   float h=headwaterRelief(q,elevation(q),glacier.w),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    float wet=shoreline(q,h,network);
 #ifdef EDGE_MASK
@@ -84,8 +85,8 @@ void main(){
    vec3 water=waterAlbedo(wet);
    water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
    float edge=clamp(.65*fwidth(wet),.0025,1.5);
-   float woodland;
-   vec3 albedo=mix(water,landAlbedo(q,h,network.z,woodland),smoothstep(-edge,edge,wet));
+   vec3 cover;
+   vec3 albedo=mix(water,landAlbedo(q,h,network.z,glacier.w,cover),smoothstep(-edge,edge,wet));
    vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
    float cloudLight=1.-.53*cloudOcclusion(q,sun);

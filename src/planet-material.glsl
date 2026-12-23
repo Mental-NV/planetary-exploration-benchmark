@@ -19,10 +19,20 @@ float shoreline(vec3 d,float base,vec3 network){
 }
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
-struct Basin {vec3 center,east,north;vec4 lake,widths;float stages[9];};
+struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9];};
 uniform Basin basins[2];
-vec3 drainage(vec3 d,out vec4 current){
+float glacierCover(Basin b,float x,float s){
+ float toe=b.glacier.y;
+ if(s<=toe||s>=7500.)return 0.;
+ float axis=mix(b.glacier.z,.48*b.lake.x,smoothstep(0.,4900.,s))+225.*sin(s/790.);
+ float across=(x-axis)/(720.+1780.*smoothstep(0.,5400.,s));
+ float lobes=noise(vec3(x/420.,s/470.,11.),seed^1710u)-.5;
+ float edge=length(vec2(across,max(0.,1.-(s-toe)/810.)))+.085*sin(5.2*across+s/220.)+.28*lobes;
+ return b.glacier.x*(1.-smoothstep(.64,1.,edge))*smoothstep(0.,200.,s-toe)*(1.-smoothstep(5400.,7500.,s));
+}
+vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
  current=vec4(0.);
+ ice=vec4(0.);
  for(int i=0;i<2;i++){
   Basin b=basins[i];
   if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
@@ -30,6 +40,7 @@ vec3 drainage(vec3 d,out vec4 current){
   vec2 q=p/b.lake.xy;
   float shape=length(q+vec2(.14*sin(2.6*q.y),.12*sin(3.2*q.x)))+.052*sin(q.x*5.3+q.y*3.7)+.035*sin(q.y*6.7-q.x*3.7)-1.;
   float y=p.y,len=b.lake.y,mouth=b.widths.w;
+  if(b.glacier.x>0.)ice=vec4(b.center,glacierCover(b,p.x,y-2.4*len));
   float t=8.*clamp((y-mouth)/(-1.3*len-mouth),0.,1.);
   int j=min(7,int(t));
   float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008;
@@ -69,20 +80,16 @@ vec3 drainage(vec3 d,out vec4 current){
  }
  return vec3(10000.,0.,0.);
 }
-vec3 drainage(vec3 d){
- vec4 unused;
- return drainage(d,unused);
-}
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);
 }
 // Use the same valley and cirque as inland-water.js for orbital snow cover.
-float headwaterRelief(vec3 d,float base){
+float headwaterRelief(vec3 d,float base,float ice){
  if(base<=200.)return base;
  for(int i=0;i<2;i++){
   Basin b=basins[i];
   if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
-  float glaciation=1.-smoothstep(.33,.42,surfaceHeat(b.center,b.lake.w));
+  float glaciation=b.glacier.x;
   float y=dot(d,b.north)*6371000.,len=b.lake.y;
   if(glaciation<=0.||y<len*.55)return base;
   float x=dot(d,b.east)*6371000.,head=2.4*len;
@@ -98,7 +105,7 @@ float headwaterRelief(vec3 d,float base){
   float rock=1300.+1590.*ridge*ridge*ridge+475.*spur*spur+490.*bend+270.*crags;
   float stage=b.lake.w+max(0.,y-1.3*len)*.008;
   float valley=stage+58.+.22*abs(base-stage)+430.*smoothstep(-1600.,5700.,y-head);
-  return mix(base,valley+wall*rock,strength);
+  return mix(base,valley+wall*rock,strength)+ice*smoothstep(200.,470.,base)*(82.+38.*crags+18.*spur);
  }
  return base;
 }
@@ -109,25 +116,28 @@ float ridgeMoisture(vec3 normal,float h){
  float upstream=pow(1.-abs(2.*noise(p+offset,seed^77u)-1.),4.);
  return .22*clamp((h-1200.)/1000.,0.,1.)*(lee-upstream);
 }
-vec3 landAlbedo(vec3 normal,float h,float bank,out float woodland){
+vec3 landAlbedo(vec3 normal,float h,float bank,float ice,out vec3 cover){
+ ice*=clamp((h-200.)/270.,0.,1.);
  float t=surfaceHeat(normal,h);
  float exposure= ridgeMoisture(normal,h);
  float wet=fbm(normal,7.7,5,seed^753u)+bank+exposure;
  float coast=(1.-smoothstep(24.,94.,h))*smoothstep(.15,.43,t);
  float desert=smoothstep(.57,.74,t)*(1.-smoothstep(.33,.43,wet));
  float forest=smoothstep(.41,.54,wet)*smoothstep(.25,.42,t);
- woodland=smoothstep(.45,.49,wet)*smoothstep(.25,.34,t)
-          *smoothstep(44.,78.,h)*(1.-smoothstep(2540.,2780.,h));
+ float woodland=smoothstep(.45,.49,wet)*smoothstep(.25,.34,t)
+          *smoothstep(44.,78.,h)*(1.-smoothstep(2540.,2780.,h))*(1.-ice);
  float tropical=forest*smoothstep(.68,.81,t)*smoothstep(.47,.59,wet);
  float alpine=smoothstep(2300.,3800.,h);
  float tundra=(1.-smoothstep(.22,.31,t))*smoothstep(.1,.18,t);
  float snow=1.-smoothstep(.12,.20,t-.25*exposure);
+ cover=vec3(woodland,snow,ice);
  vec3 c=mix(vec3(.107,.20,.067),vec3(.039,.124,.050),forest);
  c=mix(c,vec3(.026,.109,.043),tropical);
  c=mix(c,vec3(.30,.193,.105),desert);
  c=mix(c,vec3(.193,.155,.132),alpine);
  c=mix(c,vec3(.21,.247,.155),tundra);
  c=mix(c,vec3(.62,.73,.77),snow);
+ c=mix(c,vec3(.18,.44,.55),ice);
  return mix(mix(c,vec3(.33,.264,.141),coast),vec3(.16,.106,.052),bank*2.);
 }
 vec3 waterAlbedo(float h){
