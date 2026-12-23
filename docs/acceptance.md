@@ -23,7 +23,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
-| W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
+| W2a · Drainage | Pass | [Catchment tests](../test/inland-water.test.js) and the [six-seed survey](#six-seed-survey) cover both drainage graphs, junctions, lakes and mouths. The [mesh transects](#river-transects) crossed 10,583 ring joins per preset without a dry break. Maximum rise was below 5.88 mm. |
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. [Valley profiles](#valley-profiles) check inland fill. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings) checked picks, plant roots, telemetry and hover height. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. The [grazing fork](#grazing-fork) check compares wet and dry points near a tributary tip. Review the moving waterline between sampled points. |
 | V1a · Sky and exposure | Partial | [Startup framing](#startup-framing), HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Two [night flights](#night-flights) covered automatic exposure in Clear and Storm. Check the transition through the terminator in flight. |
@@ -100,6 +100,19 @@ After freezing `76c7500` and `45373f8` we drew **Survey-f82229cb90** and **Surve
 Reed and Vale were available on all six seeds. The [profile tool](../tooling/watershed-profile.mjs) recorded 16,643 main and fork stations across twelve catchments. The largest sampled rise downstream was 0 m with no dry stations. Across 1,398,276 outlet samples there were no raised offshore banks or elevated sections with open sea on both flanks. Both flanks reached land at all twelve landing sections. The two new seeds' Reed and Vale mouths were 57.4 and 59.0 km, then 58.1 and 60.4 km downstream of their lake centres.
 
 The [drainage tests](../test/inland-water.test.js) checked 1,440 radial sections per lake. Each rim had one inlet and one outlet with the bed submerged at all three insets. The main stem checks now start within 101 m of the spring or ice terminus, then continue downstream every 100 m. Fork samples are 50 m apart. These are measurements of the continuous terrain functions. A separate [mesh check](#feeder-streams) addresses gaps introduced by rendering.
+
+### River transects
+
+On `8a4a641` the [transect check](../tooling/river-transect.mjs) followed Reed and Vale in each of the six seeds through the indexed triangles used by the renderer. Each preset covered 28,925 segments in 731 local frames. The 24 routes per preset include the main stems through the lakes and out to sea, plus both tributaries per seed up to their junctions.
+
+| Preset | Triangle spans | Ring joins | Largest downstream rise (mm, rounded up) |
+|---|---:|---:|---:|
+| Low | 208,550 | 10,583 | 5.88 |
+| Medium | 330,020 | 10,583 | 5.83 |
+| High | 330,527 | 10,583 | 5.83 |
+| Ultra | 330,541 | 10,583 | 5.83 |
+
+The signed waterline stayed below −1.13 m throughout. All ring crossings agreed in height and the largest uncovered length from numerical rounding was under 10⁻¹² m. The largest rise occurred between successive terrain frames on Aster Reed. Every frame change met the 5 cm limit. This check covers the mesh along the specified polylines. It leaves the visible width, bank appearance and moving water effects to separate checks.
 
 ### Distant glint
 
