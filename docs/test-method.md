@@ -119,6 +119,8 @@ Repeat the [14 named views](../tooling/scenic-gallery.mjs) with the HUD hidden. 
 
 For every scene record **better**, **unchanged**, **worse** or **inconclusive**, with a frame or time range and the visible reason. A relative win alone does not satisfy a requirement. Mark a visual ID as passed only after its required cues and motion checks are present. Disclose regressions and unresolved reviewer disagreements.
 
+For a fixed Reed bank comparison, run `node tooling/bank-smoke.mjs` with the server on port 4173. The [probe](../tooling/bank-smoke.mjs) saves six 2 m poses and stills. Positive offsets are metres inland from the analytic east bank. Compare the Clear and Overcast edge at the same pose. For each pose, the probe toggles terrain detail and measures the RGB byte RMS difference over a 512 × 256 patch starting at (704, 180) from the lower left. Check the dry gravel and submerged bed both respond and the eye, basis and clearance stay fixed.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.

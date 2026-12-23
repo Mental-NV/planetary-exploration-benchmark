@@ -29,11 +29,17 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
-| V2b · Water appearance | Partial | Ocean reflections and [depth-based shading](../src/ground.glsl) are present. Compare glint, shoals, visible beds and the sediment transition at a fixed mouth. |
+| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Fail | The Low ripple check covers phase continuity. [Waves](../src/ground.glsl) perturb normals only, repeated fronts are visible and rivers lack downstream flow. Verify the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
-| V3b · Surfaces | Partial | [Ground shading](../src/ground.glsl) includes noise bands and highland strata. Wet and dry roughness, close relief, snow and ice need matched views in motion. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
 | V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### Reed bank checks
+
+The [bank probe](../tooling/bank-smoke.mjs) captured six High 1920 × 1080 views on Aster, 6.5 km upstream of the Reed mouth. Self-review against `025cae2` found a clearer sand and pebble boundary in Clear. The old 3 m vertical blend tinted a broad strip of gently sloping dry ground. The new edge follows the pixel footprint. The submerged view resolves stones through shallow water. Pebbles affect shading only, so they have no silhouette or parallax.
+
+Switching terrain detail from zero to one preserved the eye and basis exactly in each pair and kept clearance within 1 cm of 2 m. RGB RMS changes in the foreground were 25.0 on gravel, 14.5 on damp ground, 13.4 by the edge, 10.4 there in Overcast, 11.9 at grazing incidence and 31.2 over the bed on a 0–255 scale. This measures how much the pixels changed. The nine shoreline comparisons still measured at most 2 px. The terrain detail, prop shadow and ripple checks also passed. Motion and independent review remain open.
 
 ### Shoreline alignment
 

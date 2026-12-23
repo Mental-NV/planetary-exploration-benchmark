@@ -15,16 +15,21 @@ test('terrain sampling coordinates preserve sign and precision around the whole 
 });
 
 test('world lattice neighbors stay identical when the camera crosses a block edge',()=>{
- const cellSizes=[.25,4,32,512];
+ const cellSizes=[.0078125,.03125,.0625,.125,.25,4,32,512];
  for(const edge of [2*DETAIL_BLOCK,-350*DETAIL_BLOCK,415*DETAIL_BLOCK]){
   const world=edge+.385;
   for(const anchor of [edge-.125,edge+.125]){
-   const {block,offset}=detailOrigin([anchor/RADIUS,0,0]);
+   const camera=anchor/RADIUS;
+   const {block,offset}=detailOrigin([camera,0,0]);
+   // The relative position and origin must use the same rounded camera.
+   const relative=world-camera*RADIUS;
    for(const cell of cellSizes){
     assert.equal(DETAIL_BLOCK%cell,0);
-    const local=(offset[0]+world-anchor)/cell;
+    const local=(offset[0]+relative)/cell;
     assert.equal(Math.floor(local)+block[0]*(DETAIL_BLOCK/cell),Math.floor(world/cell));
     assert.ok(Math.abs((local-Math.floor(local))-(world/cell-Math.floor(world/cell)))<1e-8);
+    const shaderOffset=Math.fround(Math.fround(offset[0])+Math.fround(relative));
+    assert.ok(Math.abs(shaderOffset+block[0]*DETAIL_BLOCK-world)<.001);
    }
   }
  }

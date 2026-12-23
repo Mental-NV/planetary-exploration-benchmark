@@ -1,12 +1,11 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-terrain-detail';
 const baseline=process.env.PLANET_DETAIL_BASELINE==='1';
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:720,height:450},deviceScaleFactor:1});
  const errors=[];

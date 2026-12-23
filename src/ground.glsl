@@ -26,11 +26,13 @@ float foliageShadow(vec3 p){
  float rim=1.-smoothstep(.41,.49,max(abs(q.x-.5),abs(q.y-.5)));
  if(rim<=0.||q.z<0.||q.z>1.)return 0.;
  float blocked=0.;
+ vec2 size=vec2(textureSize(shadowDepth,0)),texel=q.xy*size-.5,f=fract(texel);
  for(int i=0;i<4;i++){
-  vec2 off=vec2((i&1)==0?-.75:.75,(i&2)==0?-.75:.75);
-  blocked+=step(texture(shadowDepth,q.xy+off/512.).r+.00062,q.z);
+  vec2 corner=vec2(i&1,i>>1),weight=mix(1.-f,f,corner);
+  vec2 uv=(floor(texel)+corner+.5)/size;
+  blocked+=weight.x*weight.y*step(texture(shadowDepth,uv).r+.00062,q.z);
  }
- return blocked*.25*rim;
+ return blocked*rim;
 }
 uniform highp sampler2D ridgeDepth;
 uniform mat3 ridgeBasis;
@@ -73,6 +75,65 @@ float terrainBand(vec3 meters,float pixel,float cell,uint salt){
  if(gain<=0.)return .5;
  return mix(.5,terrainNoise(meters,cell,salt),gain);
 }
+// Jittered stone centers on a planet-fixed plane. The second closest
+// center bounds each rounded rim and leaves a sand seam between stones.
+vec4 gravel(vec2 meters,ivec2 block,float cell,float pixel){
+ vec2 p=meters/cell,f=fract(p);
+ ivec2 id=ivec2(floor(p))+block*int(8192./cell);
+ float first=4.,second=4.,tint=0.;
+ vec2 radial=vec2(0.);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  ivec2 offset=ivec2(x,y);
+  ivec3 stone=ivec3(id+offset,int(1./cell));
+  vec2 center=vec2(hash(stone,seed^179u),hash(stone,seed^233u));
+  vec2 delta=f-vec2(offset)-mix(vec2(.04),vec2(.96),center);
+  float d=dot(delta,delta);
+  if(d<first){
+   second=first;first=d;radial=delta;tint=hash(stone,seed^587u);
+  }else second=min(second,d);
+ }
+ float radius=.15+.46*fract(tint*17.);
+ vec2 axis=normalize(vec2(fract(79.*tint)-.5,fract(31.*tint)-.5)+.0001);
+ radial+=axis*dot(axis,radial)*.57;
+ float rim=min(radius-length(radial),.48*(sqrt(second)-sqrt(first)));
+ float coverage=smoothstep(-pixel/cell,pixel/cell+.055,rim);
+ return vec4(radial/radius,tint,coverage);
+}
+// Blend projections at diagonal slopes. The block index keeps the fine
+// cells stable when a terrain replacement changes the camera origin.
+vec4 bankStones(vec3 meters,vec3 radial,float cell,float pixel,out vec3 slope){
+ vec3 weight=pow(abs(radial),vec3(12.));
+ weight/=dot(weight,vec3(1.));
+ vec4 material=vec4(0.);
+ slope=vec3(0.);
+ if(weight.x>.001){
+  vec4 g=gravel(meters.yz,detailBlock.yz,cell,pixel);
+  material+=weight.x*g;slope.yz+=weight.x*g.xy*g.w;
+ }
+ if(weight.y>.001){
+  vec4 g=gravel(meters.xz,detailBlock.xz,cell,pixel);
+  material+=weight.y*g;slope.xz+=weight.y*g.xy*g.w;
+ }
+ if(weight.z>.001){
+  vec4 g=gravel(meters.xy,detailBlock.xy,cell,pixel);
+  material+=weight.z*g;slope.xy+=weight.z*g.xy*g.w;
+ }
+ return material;
+}
+// GGX microfacet reflection for damp sand and pebbles. The water film
+// smooths the substrate and increases its reflected sky contribution.
+vec3 bankReflection(vec3 n,vec3 eye,float damp,float shadow){
+ vec3 halfVector=normalize(eye+sunLocal);
+ float v=clamp(dot(n,eye),.01,1.),l=clamp(dot(n,sunLocal),0.,1.);
+ float h=clamp(dot(n,halfVector),0.,1.);
+ float r=mix(.77,.30,damp),a2=r*r*r*r;
+ float d=1.+h*h*(a2-1.);
+ float distribution=a2/(3.141593*d*d);
+ float visibility=.5/max(.001,l*sqrt(v*v*(1.-a2)+a2)+v*sqrt(l*l*(1.-a2)+a2));
+ float fresnel=.03+.97*pow(1.-clamp(dot(eye,halfVector),0.,1.),5.);
+ vec3 sky=vec3(.11,.18,.25)*damp*(.025+.975*pow(1.-v,5.));
+ return sky+vec3(shadow*l*distribution*visibility*fresnel);
+}
 void main(){
  // clip.w is forward distance in metres; reciprocal clip.w is perspective-correct.
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
@@ -101,9 +162,9 @@ void main(){
  vec3 base=landAlbedo(wNormal,reliefM);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
+ vec3 meters=detailOffset+relativeWorld;
  vec3 ground=base;
  if(textures>0.&&waterline> -1.5){
-  vec3 meters=detailOffset+relativeWorld;
   float patches=terrainBand(meters,pixel,512.,66u);
   float ribs=terrainBand(meters,pixel,32.,147u);
   float grains=terrainBand(meters,pixel,4.,315u);
@@ -132,9 +193,34 @@ void main(){
  }
  float daylight=worldDay(wNormal,sun);
  float shadowLight=(1.-.53*cloudOcclusion(worldFragment,sun))*(1.-.62*ridgeShade(localPos,n));
- float lit=.035+1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(n,sunLocal))+.10,detail);
+ vec3 eye=normalize(-cameraRelative);
+ vec3 groundN=n;
+ float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)));
+ float damp=0.;
+ if(bank>0.){
+  float patches=terrainBand(meters,pixel,2.,264u);
+  float grain=terrainBand(meters,pixel,.03125,562u);
+  float grit=terrainBand(meters,pixel,.125,567u);
+  vec3 sand=mix(vec3(.095,.064,.043),vec3(.39,.297,.20),.46*patches+.27*grit+.27*grain);
+  float resolve=1.-smoothstep(.012,.065,pixel);
+  if(resolve>0.){
+   vec3 slope;
+   float sandGrain=terrainBand(meters,pixel,.0078125,931u);
+   vec3 drift=.025*(vec3(grit,grain,terrainBand(meters,pixel,.0625,218u))-.5);
+   vec4 pebbles=bankStones(meters+drift,wNormal,.125,pixel,slope);
+   float cover=resolve*smoothstep(.15,.55,patches);
+   vec3 rock=mix(vec3(.050,.052,.054),vec3(.41,.37,.31),pebbles.z);
+   rock*=vec3(.44+.50*grain+.33*grit)+vec3(.22,.13,.06)*fract(33.*pebbles.z);
+   sand=mix(sand,mix(sand*.55,rock,pebbles.w),cover)*(.58+.84*sandGrain);
+   groundN=normalize(n+bank*cover*.85*(slope*tangentToWorld));
+  }
+  damp=1.-smoothstep(.035,.68,waterline+.2*(patches-.5)+.07*(grit-.5));
+  ground=mix(ground,sand*mix(1.,.43,damp),bank);
+ }
+ float lit=.035+1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(groundN,sunLocal))+.10,detail);
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
- float ocean=1.-smoothstep(-1.5,1.5,waterline);
+ float edge=clamp(.65*fwidth(waterline),.0025,1.5);
+ float ocean=1.-smoothstep(-edge,edge,waterline);
  vec3 sea=waterAlbedo(waterline);
  float freshwater=freshwaterWeight(network);
  sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
@@ -146,7 +232,6 @@ void main(){
  vec3 gain=1.-smoothstep(vec3(.6,.18,.07),vec3(4.,1.,.55),wavePixel);
  // Break up parallel wave fronts with planet-fixed noise. The two
  // shorter waves lose coherence first as the pixel footprint grows.
- vec3 meters=detailOffset+relativeWorld;
  vec3 warp=vec3(terrainBand(meters,pixel,8.,735u),terrainBand(meters,pixel,2.,314u),
                 terrainBand(meters,pixel,1.,173u))-.5;
  phase+=warp*vec3(5.,4.,3.);
@@ -154,7 +239,6 @@ void main(){
  worldSlope+=vec3(warp.z,warp.x,warp.y)*.12;
  vec3 localSlope=worldSlope*tangentToWorld;
  vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale*mix(1.,.55,freshwater),0.));
- vec3 eye=normalize(-cameraRelative);
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
  if(ocean>0.&&detail>0.){
@@ -166,9 +250,15 @@ void main(){
  float spec=shadowLight*pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
  float shore=(1.-smoothstep(0.,mix(16.,4.,freshwater),abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale+terrainBand(detailOffset+relativeWorld,pixel,4.,946u));
  sea*=mix(.47,1.,shadowLight);
+ // Attenuate the bed along the optical path. Reflections remain on top.
+ float path=max(0.,-waterline)/max(.18,dot(eye,waterN));
+ vec3 transmission=exp(-path*vec3(1.45,.87,.68));
+ sea=mix(sea,ground*lit,bank*transmission);
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
  sea=mix(sea,vec3(.71,.81,.82),shore*mix(.62,.19,freshwater))*(.027+.973*daylight);
- vec3 c=mix(ground*lit,sea,ocean);
+ vec3 dry=ground*lit;
+ if(bank>0.&&ocean<1.)dry+=bank*daylight*bankReflection(groundN,eye,damp,shadowLight);
+ vec3 c=mix(dry,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
 
