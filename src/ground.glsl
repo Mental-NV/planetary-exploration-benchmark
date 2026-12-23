@@ -32,7 +32,7 @@ uniform mat3 swellVectors;
 #include <planet-material>
 #include <atmosphere>
 float terrainCloud(vec3 p,vec3 relativeWorld){
- if(weather<=.015||dot(p,sun)<=0.)return 0.;
+ if(weather<=0.||dot(p,sun)<=0.)return 0.;
  if(height>=13000.)return cloudOcclusion(p,sun);
  vec2 uv=shadowUV(worldCamera,sun,relativeWorld);
  vec2 edge=abs(uv-.5);

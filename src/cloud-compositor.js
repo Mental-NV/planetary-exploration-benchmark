@@ -34,7 +34,7 @@ void main(){
   vec3 sky=atmosphericLight(vec3(.0011,.0018,.0043),camera,ray,-1.,sun,8);
   vec4 clouds=cloudLayer(camera,ray,-1.);
   float shade=0.;
-  if(weather>.015&&dot(shadowEye,sun)>-.003){
+  if(weather>0.&&dot(shadowEye,sun)>-.003){
    mat3 axes=sunPlane(sun);
    vec2 cell=(vec2(fract(uv.x*2.),uv.y)-.5)*shadowCells-shadowOffset(shadowEye,axes);
    vec3 p=shadowEye+axes*vec3(cell*(shadowStep/6371000.),0.);
@@ -184,7 +184,7 @@ export function makeCloudCompositor(gl,program,expand,hdr){
  }
  function end({alt,w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps,exposure,wind,diagnostic=0}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-  if(weather>.015){
+  if(weather>0){
    gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.viewport(0,0,cw,ch);
    gl.useProgram(cloud);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(c.sceneDepth,0);
    gl.uniform2f(c.viewport,w,h);gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);gl.uniform1i(c.diagnostic,diagnostic);
@@ -195,7 +195,7 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);
   gl.useProgram(final);gl.uniform1f(f.exposure,exposure);
-  gl.uniform1i(f.hdr,hdr);gl.uniform1i(f.cloudy,weather>.015);
+  gl.uniform1i(f.hdr,hdr);gl.uniform1i(f.cloudy,weather>0);
   gl.uniform3f(f.eyeInView,dot(camera,rightDir),dot(camera,upDir),dot(camera,forwardDir));
   gl.uniform2f(f.rayScale,lens*w/h,lens);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(f.sceneDepth,2);

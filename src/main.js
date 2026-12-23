@@ -184,7 +184,7 @@ try {
   const sky=restore?lerp(restore.weather,weatherTarget,ease(0,3,restore.elapsed)):tour?.shot?.weather??weatherTarget;
   const weatherAmount=clamp(sky*Number(tuning['cloud-density'].value),0,1.3);
   if(qa)lastEnvironment={weatherAmount,solarHours,seconds,sun};
-  const activeCloud=weatherAmount>.015;
+  const activeCloud=weatherAmount>0;
   const wind=Number(tuning.wind.value),waveScale=Number(tuning.waves.value);
   const position=fromGeo(lat,lon);
   const pitch=landing?approachPitch(alt):(scenicOrbitPitch??Math.PI/2);

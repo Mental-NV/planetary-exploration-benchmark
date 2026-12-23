@@ -97,6 +97,12 @@ At −2.1° the narrow glint in the [twilight check](#twilight) fell from 73 to 
 
 One [stability cycle](../tooling/stability-soak.mjs) with the new texture returned to the original live GL counts and byte totals after landing, walking, weather and quality changes, ascent and reseeding. The peak tracked texture allocation was 9,034,360 bytes. All 11 framebuffer checks passed.
 
+### Fading weather
+
+The [cloud fade check](../tooling/cloud-fade-smoke.mjs) found visible jumps in two Aster tour shots when cloud amount crossed 0.015. At 26.963 s the largest RGB change across the threshold on `1ad5ee5` was 55 levels, with 784,004 pixels changing by at least four levels in a channel. At 50.922 s the maximum was 40 across 1,076,693 affected pixels. Rendering clouds down to zero density and scaling the sample cutoff with weather reduced those maxima to one and zero. Five fixed views also stayed within one level at the old threshold and at zero. Clear and Partly cloudy controls matched the earlier images byte for byte.
+
+The High 1920 × 1080 run in Chrome 159 on Apple M5 completed all twelve shots in 116.04 s with all three sites ready and no safety holds. The longest callback interval was 159.6 ms during cloud passage at 46.46 s. The extra cloud work below 0.015 can affect timing. This recording ran with concurrent browser tests. In the coastal approach the camera still crossed several strips of land at high speed.
+
 ### Foreground clipping
 
 The [weather comparison](../tooling/weather-smoke.mjs) found cloud opacity in front of 314 tree pixels across three High Storm views on `338cd3a`. Some reached 255/255. The full-resolution depth check reduced the count to zero. All nine Clear frames and the six other Storm frames, including a ridge and a peak inside the layer, stayed byte-identical. At 3,450 m above the sea the dense core still covered all 2,073,600 pixels. Cloud shadows and reflections continue to change surface color below the clouds.

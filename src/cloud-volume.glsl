@@ -54,7 +54,7 @@ vec3 windPoint(vec3 p){
 // field. Two representative shells approximate integrated extinction.
 #include <cloud-layers>
 float cloudOcclusion(vec3 p,vec3 ray){
- if(weather<=.015||dot(p,ray)<=0.)return 0.;
+ if(weather<=0.||dot(p,ray)<=0.)return 0.;
  float trans=1.;
  vec2 exits=cloudExit(p,ray),weight=layerWeight(exits);
  for(int i=0;i<2;i++){
@@ -79,7 +79,7 @@ vec4 cloudIntervals(vec3 camera,vec3 ray,float surface){
  return vec4(start,end,clamp(b.x,start,end),clamp(b.y,start,end));
 }
 vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
- if(weather<.015) return vec4(0.);
+ if(weather<=0.) return vec4(0.);
  vec4 limits=cloudIntervals(camera,ray,surface);
  float start=limits.x,end=limits.y,gap=limits.w-limits.z;
  float lengthInCloud=end-start-gap;
@@ -112,6 +112,9 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  float jitter=fract(phase+float(stratum)*(4./9.))-.5;
  float trans=1.;
  vec3 lit=vec3(0.);
+ // During the tour fade, let optical depth go to zero continuously.
+ // A fixed density cutoff can drop a long grazing interval all at once.
+ float threshold=.005*min(1.,10.*weather);
  float scatter=.38+.62*pow(max(0.,dot(ray,sun)),6.);
  for(int i=0;i<20;i++){
   if(float(i)>=steps)break;
@@ -127,7 +130,7 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
   vec3 samplePoint=windPoint(p);
   float cover=budget?(farSide?backMacro:macro):cloudCover(samplePoint);
   float den=cloudDensity(samplePoint,cover,budget,ds);
-  if(den>.005){
+  if(den>threshold){
    float cn=den*.52;
    if(!budget){
     float close=cloudDensity(windPoint(p+sun*.00011),cover,true,ds);
