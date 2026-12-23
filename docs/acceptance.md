@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), pause and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and coordinate replay. Chrome confirmed a zoomed, off-center pick after resize. Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More end-to-end browser visits are needed. |
+| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
 | W2 · Geography | Fail | The [estuary fix](#estuary-follow-up) removes artificial offshore banks from the local mesh. [Raised riverbeds](#river-profiles) persist upstream. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -84,6 +84,12 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Destination replay
+
+On 23 December 2026, the [real-time browser check](../tooling/target-smoke.mjs) reproduced a lost destination confirmation after returning to orbit on `815497c`. The point remained selected, but the button read **Descend** and the site summary was blank. The revised controller restored **Descend to selected site**, the marker and the original bank summary.
+
+Headless Chrome 159.0.8154.113 on Apple M5, High, Clear, 960 × 650, Aster. The first landing at the Reed river mouth bank was within 1 mm of the confirmed point. After regenerating Night and then Aster, replaying `7.642950, 108.116422` landed 6.2 mm from the original point. Eye clearance was 2.000 m on both visits.
 
 ### Tour coast checks
 

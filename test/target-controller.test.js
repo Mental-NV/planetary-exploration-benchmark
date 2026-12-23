@@ -64,6 +64,7 @@ test('off-center picks survive zoom, odd-sized buffers, reseeding and return',as
   sky.wheel({preventDefault(){},deltaY:-3500});
   sky.dblclick({clientX:574,clientY:281});
   const hit=probe.target();
+  const summary=el('status').textContent;
   assert.ok(hit);
   assert.ok(Math.abs(parseFloat(el('marker').style.left)-574)<.01);
   assert.ok(Math.abs(parseFloat(el('marker').style.top)-281)<.01);
@@ -71,5 +72,53 @@ test('off-center picks survive zoom, odd-sized buffers, reseeding and return',as
   assert.ok(Math.hypot(...unit(probe.view().eye).map((x,i)=>x-hit[i]))*RADIUS<.01);
   el('flight').click();step(23000);
   assert.deepEqual(probe.target(),hit);
+  assert.equal(el('status').textContent,summary);
+  assert.equal(el('flight').textContent,'Descend to selected site');
  }
+});
+
+test('returning to orbit restores the confirmed bank until the pilot clears it',async()=>{
+ const {step,el,probe}=await controller();
+ el('quality').value='low';
+ const choose=value=>{el('destination').value=value;el('destination').change();};
+ choose('Reed river mouth');
+ const point=probe.target(),summary=el('status').textContent;
+ assert.match(summary,/Reed river mouth bank/);
+ for(let trip=0;trip<2;trip++){
+  el('flight').click();step(1);step(26999);
+  assert.ok(Math.hypot(...unit(probe.view().eye).map((v,i)=>v-point[i]))*RADIUS<.01);
+  assert.equal(el('flight').textContent,'Return to orbit');
+  assert.equal(el('status').textContent,'');
+  el('flight').click();step(23000);
+  assert.equal(el('flight').textContent,'Descend to selected site');
+  assert.equal(el('status').textContent,summary);
+  assert.equal(el('marker').hidden,false);
+ }
+ choose('');
+ el('flight').click();step(1);step(26999);
+ el('flight').click();step(23000);
+ assert.equal(probe.target(),null);
+ assert.equal(el('flight').textContent,'Descend');
+ assert.equal(el('status').textContent,'');
+ assert.equal(el('marker').hidden,true);
+});
+
+test('a tour hides the coordinate confirmation until manual return to orbit',async()=>{
+ const {el,probe}=await controller();
+ el('quality').value='low';
+ el('coordinates').value='7.642950, 108.116422';
+ el('locate').click();
+ const summary=el('status').textContent,point=probe.target();
+ probe.tourSample(62);
+ assert.equal(el('status').textContent,'');
+ el('window').keydown({key:'Escape'});
+ assert.equal(el('flight').textContent,'Return to orbit');
+ el('window').keydown({key:'o'});
+ assert.equal(el('flight').textContent,'Descend to selected site');
+ assert.equal(el('status').textContent,summary);
+ assert.deepEqual(probe.target(),point);
+ el('window').keydown({key:'r'});
+ assert.equal(el('status').textContent,'');
+ assert.equal(el('flight').textContent,'Descend');
+ assert.equal(probe.target(),null);
 });

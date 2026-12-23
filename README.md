@@ -10,9 +10,11 @@ Open http://127.0.0.1:4173/. There is no install or build step, and the app does
 
 **Try it in two minutes**
 
-1. Drag to orbit or scroll to zoom. Click **Descend** for an automatic landing, or double-click the globe to mark a specific target. Water targets end in a 2 m hover. Copy the coordinates under **Environment** and use **Set target** with the same seed to revisit. Use **Pause flight** or **Resume flight** while in flight.
+1. Drag to orbit or scroll to zoom. Click **Descend** for an automatic landing, or double-click the globe to mark a specific target. Water targets end in a 2 m hover. Use **Pause flight** or **Resume flight** while in flight.
 2. At **2 m**, walk with **WASD** or the arrow keys, drag to look, or use **Space/Ctrl** to rise or lower. Press **Shift** to boost or **Q/E** to roll in flight. **Return to orbit** takes you back up.
 3. Click **Cinematic tour** or press **C** for the 116-second route through orbital sunrise, mountains, forest and ocean. Press **Esc** to take over without resetting the camera.
+
+Back in orbit, **Descend to selected site** revisits your confirmed destination. Choose **Automatic** under **Environment** to clear it. To revisit after a reset, save the seed and coordinates, then use **Set target** with the same seed.
 
 **Environment** contains weather, time of day, graphics quality and destinations. Try **Mountain range** at **Sunset**, or switch to **Storm** before a descent. Press **H** to hide the HUD, **F** for fullscreen, and **R** to reset. The **Controls reference** lists the full keyboard controls. Change **Planet seed** and click **Regenerate** for a different world.
 
