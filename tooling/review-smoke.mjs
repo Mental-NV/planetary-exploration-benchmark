@@ -30,11 +30,21 @@ try{
  let videos=0,stills=0;
  for(const [i,{type}] of key.items.entries()){
   assert.equal(await field('progress').textContent(),'Observation '+(i+1)+' of '+key.items.length);
-  if(type==='water'){
+  assert.equal(await field('steps').isVisible(),type==='flight');
+  if(type==='water'||type==='flight'){
    const clip=page.locator('video');
    await clip.evaluate(v=>v.play());
    await page.waitForFunction(()=>document.querySelector('video').currentTime>0);
-   assert.deepEqual(await clip.evaluate(v=>[v.videoWidth,v.videoHeight,v.duration]),[1920,1080,4]);
+   assert.deepEqual(await clip.evaluate(v=>[v.videoWidth,v.videoHeight,v.duration]),[type==='flight'?3840:1920,1080,4]);
+   if(type==='flight'){
+    await clip.evaluate(v=>{v.pause();v.currentTime=1;});
+    for(const [button,frame] of [['next-frame',26],['prev-frame',25]]){
+     await field(button).click();
+     await page.waitForFunction(()=>!document.querySelector('video').seeking);
+     assert.equal(await field('frame').textContent(),'Frame '+frame+' of 96');
+     assert.equal(await clip.evaluate(v=>Math.floor(24*v.currentTime)+1),frame);
+    }
+   }
    videos++;
   }else{
    const images=page.locator('img');
@@ -46,7 +56,7 @@ try{
     stills++;
    }
   }
-  const choice=type==='pair'?'Inconclusive':'Unsure',cues='Form test '+i;
+  const choice=type==='pair'||type==='flight'?'Inconclusive':'Unsure',cues='Form test '+i;
   await field('choice').selectOption(choice);
   await field('cues').fill(cues);
   answers.push({choice,cues});
@@ -63,7 +73,7 @@ try{
  const exported=JSON.parse(await readFile(await download.path(),'utf8'));
  assert.deepEqual(exported,{id:key.id,reviewer:'Synthetic form test',role:'self',answers});
  const report=score(key,exported);
- assert.ok(report.results.every(r=>r.type==='pair'?r.result==='inconclusive':r.correct===false));
+ assert.ok(report.results.every(r=>r.type==='pair'||r.type==='flight'?r.result==='inconclusive':r.correct===false));
  assert.deepEqual(errors,[]);
  console.log('Offline form passed',{videos,stills,observations:answers.length});
 }finally{await browser.close();}

@@ -247,12 +247,16 @@ To prepare a blind review, serve the control and candidate on separate ports, se
 export PLANET_IDENTIFY=1
 PLANET_REVISION=$CONTROL PLANET_PORT=4174 PLANET_EVIDENCE=evidence/control node tooling/scenic-gallery.mjs
 PLANET_REVISION=$CANDIDATE PLANET_PORT=4173 PLANET_EVIDENCE=evidence/candidate node tooling/scenic-gallery.mjs
+PLANET_REVISION=$CONTROL PLANET_PORT=4174 PLANET_EVIDENCE=evidence/control node tooling/motion-review.mjs
+PLANET_REVISION=$CANDIDATE PLANET_PORT=4173 PLANET_EVIDENCE=evidence/candidate node tooling/motion-review.mjs
 PLANET_REVISION=$CANDIDATE PLANET_PORT=4173 PLANET_EVIDENCE=evidence/water node tooling/water-review.mjs
 node tooling/review-kit.mjs evidence/control evidence/candidate evidence/water evidence/kit
 node tooling/review-smoke.mjs evidence/kit
 ```
 
-Give the reviewer only `evidence/kit/review/`. Open its `index.html` locally. Keep `key.json` private until observations are complete. The form presents three shuffled water clips, eight shuffled 100 m biome views and fourteen pairs with randomized sides. Reviewers record their name, role and visible cues before downloading their answers. Score the returned file with `node tooling/review-kit.mjs score evidence/kit/key.json aster-review.json`. Keep uncertain answers and disagreements. The smoke check uses synthetic answers and discards the download. Inspect startup, the other biome altitudes and the separate motion studies outside the form.
+Give the reviewer only `evidence/kit/review/`. Open its `index.html` locally. Keep `key.json` private until observations are complete. The form presents three shuffled water clips, eight shuffled 100 m biome views four synchronized flyovers and fourteen still pairs with randomized sides. Reviewers record their name, role and visible cues before downloading their answers. Score the returned file with `node tooling/review-kit.mjs score evidence/kit/key.json aster-review.json`. Keep uncertain answers and disagreements. The smoke check uses synthetic answers and discards the download. Inspect startup and the other biome altitudes separately.
+
+Each [motion capture](../tooling/motion-review.mjs) advances in 1/24 s steps, with 96 frames on each path. Cross the Aster forest at 18 m, pass its coastline at 120 m, descend from 8.5 to 1.1 km over the sea through Partly cloudy weather and move laterally across the Voyager ridge at 1 km. Keep the original PNGs under each gallery until the kit is complete. Compare both builds' world versions, route seeds, views, light, clock and exposure for every pair. FFmpeg stacks the original 1920 × 1080 frames horizontally with randomized sides. Require 96 output frames with FFprobe. Use normal playback before stepping through the synchronized pair and record the time range of each observation. These are fixed-step visual samples. Use the separate continuous flights for real-time pacing. Galleries without either motion manifest retain the earlier 25-item form.
 
 | Criterion | Required evidence |
 |---|---|

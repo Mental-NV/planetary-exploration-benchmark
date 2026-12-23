@@ -1,6 +1,8 @@
 // Prepare an offline, blinded visual check. Only distribute the review/
 // subdirectory. The key stays with the person collecting observations.
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {randomInt,randomUUID} from 'node:crypto';
 import {join,resolve} from 'node:path';
@@ -39,6 +41,47 @@ export function checkPair(a,b){
  assert.equal(new Set(pairs).size,pairs.length);
  return pairs;
 }
+export function checkPaths(a,b,control,candidate){
+ const names=['forest','shore','cloud','ridge'];
+ assert.equal(a.browser,b.browser);
+ for(const [manifest,gallery] of [[a,control],[b,candidate]]){
+  assert.equal(manifest.revision,gallery.revision,'motion build differs from gallery');
+  assert.deepEqual(manifest.errors,[]);
+  assert.equal(manifest.fps,24);
+  assert.deepEqual(manifest.routes.map(r=>r.name),names);
+  for(const path of manifest.routes){
+   assert.equal(path.worldVersion,gallery.views[0].stats.worldVersion);
+   assert.equal(path.hdr,gallery.views[0].stats.hdr);
+   assert.equal(path.quality,'high');
+   assert.deepEqual(path.resolution,[1920,1080]);
+   assert.equal(path.frames.length,96);
+   for(const [i,{view,env}] of path.frames.entries()){
+    assert.ok(view?.eye&&view.forward&&view.right&&view.up&&view.lens);
+    assert.equal(env.seconds,35+i/24);
+    assert.equal(env.exposure,1);
+   }
+  }
+ }
+ for(const [i,path] of a.routes.entries()){
+  const other=b.routes[i];
+  assert.equal(path.seed,other.seed);
+  assert.deepEqual(path.pose,other.pose);
+  for(const [j,frame] of path.frames.entries()){
+   assert.deepEqual(frame,other.frames[j],path.name+' frame '+j);
+  }
+ }
+ return names;
+}
+function combine(dirs,name,target){
+ // One playback clock for both full-resolution views. A missing frame
+ // must stop the comparison instead of extending the last frame.
+ const args=dirs.flatMap(dir=>['-framerate','24','-i',join(dir,'paths',name,'%d.png')]);
+ execFileSync('ffmpeg',['-loglevel','error','-n',...args,'-filter_complex','hstack=shortest=1',
+  '-c:v','libx264','-preset','fast','-crf','15','-pix_fmt','yuv420p',target]);
+ const frames=execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=nb_frames',
+  '-of','csv=p=0',target],{encoding:'utf8'});
+ assert.equal(Number(frames.trim()),96,name+' frame count');
+}
 export function score(key,review){
  assert.equal(key.id,review.id,'different review kit');
  assert.ok(review.reviewer.trim()&&['self','independent'].includes(review.role));
@@ -47,7 +90,7 @@ export function score(key,review){
   const {choice,cues}=review.answers[i];
   assert.ok(cues.trim(),'Missing observation '+(i+1));
   assert.ok(key.choices[type].includes(choice),'Invalid choice '+(i+1));
-  if(type!=='pair')return {type,name,choice,cues,answer,correct:choice===answer};
+  if(type!=='pair'&&type!=='flight')return {type,name,choice,cues,answer,correct:choice===answer};
   const result=['Left','Right'].includes(choice)?(choice===answer?'better':'worse'):choice.toLowerCase();
   return {type,name,choice,cues,result};
  });
@@ -60,6 +103,8 @@ async function prepare([before,after,motion,out]){
  assert.ok(a.revision&&b.revision&&a.revision!==b.revision,'name the two builds with PLANET_REVISION');
  const pairs=checkPair(a,b).filter(name=>!name.startsWith('biome-'));
  assert.equal(pairs.length,14);
+ const files=[before,after].map(dir=>join(dir,'paths.json'));
+ const flights=files.some(file=>existsSync(file))?checkPaths(await json(files[0]),await json(files[1]),a,b):[];
  for(const id of Object.keys(BIOMES).filter(id=>id!=='sea')){
   for(const height of [2,100,1000]){
    const scene=b.views.find(v=>v.name==='biome-'+id+'-'+height);
@@ -85,9 +130,11 @@ async function prepare([before,after,motion,out]){
  const items=[
   ...shuffle(waters.map(answer=>({type:'water',name:'motion',answer}))),
   ...shuffle(sites.map(v=>({type:'land',name:v.name,answer:v.pose.site}))),
+  ...shuffle(flights.map(name=>({type:'flight',name,answer:randomInt(2)?'Right':'Left'}))),
   ...shuffle(pairs.map(name=>({type:'pair',name,answer:randomInt(2)?'Right':'Left'})))
  ];
  const choices={water:[...waters,'Unsure'],land:[...landscapes,'Unsure'],pair:['Left','Right','Unchanged','Inconclusive']};
+ if(flights.length)choices.flight=choices.pair;
  const id=randomUUID(),review=join(out,'review');
  await mkdir(out);await mkdir(review);
  for(const [i,item] of items.entries()){
@@ -98,7 +145,8 @@ async function prepare([before,after,motion,out]){
    await copyFile(join(after,item.name+'.png'),target+'.png');
   }else{
    const dirs=item.answer==='Left'?[after,before]:[before,after];
-   for(const [j,dir] of dirs.entries())await copyFile(join(dir,item.name+'.png'),target+'-'+j+'.png');
+   if(item.type==='flight')combine(dirs,item.name,target+'.mp4');
+   else for(const [j,dir] of dirs.entries())await copyFile(join(dir,item.name+'.png'),target+'-'+j+'.png');
   }
  }
  const html=await readFile(new URL('./review.html',import.meta.url),'utf8');

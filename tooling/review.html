@@ -21,6 +21,9 @@ figure{margin:0;min-width:0}
 figcaption{font-size:14px;color:#b2c5c6;margin-top:3px}
 img,video{display:block;width:100%;max-height:53vh;object-fit:contain}
 video{background:#060a0a;max-width:1100px}
+#media .flight{max-width:100%}
+#steps{margin:8px 0;text-align:center}
+#frame{display:inline-block;min-width:120px;font-variant-numeric:tabular-nums}
 .row{margin:18px 0}
 #cues{flex:1;min-width:min(360px,100%);resize:vertical}
 #progress{margin-right:auto;font-variant-numeric:tabular-nums}
@@ -37,6 +40,11 @@ video{background:#060a0a;max-width:1100px}
 <h1 id="question"></h1>
 <p id="guide"></p>
 <div id="media"></div>
+<div id="steps" hidden>
+ <button id="prev-frame">Previous frame</button>
+ <span id="frame"></span>
+ <button id="next-frame">Next frame</button>
+</div>
 <div class="row">
  <select id="choice" aria-label="Your choice" required></select>
  <textarea id="cues" placeholder="Describe the visible cues and where you saw them." aria-label="Visible evidence" rows="2" required></textarea>
@@ -53,6 +61,7 @@ const el=id=>document.getElementById(id);
 const prompts={
  water:['Which kind of water is moving here?','Play at normal speed first. Include a time range and the motion that helped you decide.'],
  land:['Which landscape do you recognize?','Describe the shape of the terrain, ground cover or silhouettes.'],
+ flight:['Which side looks more convincing in motion?','Play at normal speed first. Inspect the same moment on both sides, then record a time range and the visible difference.'],
  pair:['Which view is more convincing?','Choose the better image, or mark the pair unchanged or inconclusive. Open either image to inspect it at full size.']
 };
 const answers=kit.types.map(()=>({choice:'',cues:''}));
@@ -61,10 +70,26 @@ function show(){
  const type=kit.types[i];
  el('question').textContent=prompts[type][0];
  el('guide').textContent=prompts[type][1];
+ el('media').querySelector('video')?.pause();
  el('media').replaceChildren();
- if(type==='water'){
+ el('steps').hidden=type!=='flight';
+ if(type==='water'||type==='flight'){
   const video=document.createElement('video');video.src=i+'.mp4';video.controls=true;video.loop=true;video.muted=true;
   el('media').append(video);
+  if(type==='flight'){
+   video.className='flight';
+   const index=()=>Math.min(95,Math.floor(video.currentTime*24));
+   const update=()=>{el('frame').textContent='Frame '+(index()+1)+' of 96';};
+   const step=delta=>{
+    video.pause();
+    video.currentTime=(Math.max(0,Math.min(95,index()+delta))+.5)/24;
+    update();
+   };
+   el('prev-frame').onclick=()=>step(-1);
+   el('next-frame').onclick=()=>step(1);
+   video.ontimeupdate=update;
+   update();
+  }
  }else{
   const labels=type==='pair'?['Left','Right']:['Landscape'];
   labels.forEach((label,j)=>{
