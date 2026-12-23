@@ -129,14 +129,67 @@ function tourCoast(from,daylight,seed){
    ??findDestination(from,daylight,seed,BIOMES.coast,3072,suitable)
    ??findDestination(from,daylight,seed,BIOMES.coast);
 }
+// A coastal search can find open water kilometres from the starting
+// point. Centre the final site on the beach itself so the seven-second
+// approach at eye level crosses one shore at a manageable speed.
+function beachPass(origin,seed){
+ const frame=landingFrame(origin),tr=surveyTransect(frame,seed);
+ if(!tr.hasSea||!tr.hasSunset)return {coast:origin,tr};
+ const basin=basinForSeed(seed),inland=32,distance=192;
+ const height=d=>relief(d,seed,basin);
+ const ocean=d=>{
+  const h=height(d);
+  return h<0&&waterlineFor(d,basin,h)<0&&localWaterLevel(d,basin)===0;
+ };
+ // Look inland from the open water, favouring a sunset across the bay.
+ const waterFrame=landingFrame(localDirection(frame,...tr.sea));
+ const sunward=heading(waterFrame,sunAtHour(tr.sunset));
+ let fallback;
+ // Search either side of the light in roughly nine degree steps.
+ for(let i=0;i<41;i++){
+  const offset=(i%2?1:-1)*Math.ceil(i/2)*.15;
+  const yaw=sunward+offset,dx=Math.sin(yaw),dy=Math.cos(yaw);
+  const point=r=>localDirection(waterFrame,-r*dx,-r*dy);
+  let sea=0;
+  let land;
+  for(const r of [200,550,1200,2400,4800,9000,16000,32000]){
+   if(height(point(r))>0){land=r;break;}
+   sea=r;
+  }
+  if(!land)continue;
+  while(land-sea>.1){
+   const mid=(land+sea)/2;
+   if(height(point(mid))>0)land=mid;
+   else sea=mid;
+  }
+  const coast=point(land+inland),near=landingFrame(coast);
+  const {noon,dusk}=solarViewHours(coast,.05);
+  if(dusk===null||polarLight(coast)||height(coast)<.5)continue;
+  const along=r=>localDirection(near,r*dx,r*dy);
+  if(height(along(distance))>-2)continue;
+  let clear=true;
+  for(let r=0;r<=distance;r+=4){
+   if(r===inland)continue;
+   const d=along(r);
+   if(r<inland?height(d)<=localWaterLevel(d,basin):!ocean(d)){clear=false;break;}
+  }
+  if(!clear)continue;
+  const sunset=dusk<noon?dusk+24:dusk;
+  const route={coast,tr:{...tr,sunset,sea:[distance*dx,distance*dy]}};
+  const sun=heading(near,sunAtHour(sunset));
+  if([120,240,480].every(r=>ocean(localDirection(near,r*Math.sin(sun),r*Math.cos(sun)))))return route;
+  fallback??=route;
+ }
+ return fallback??{coast:origin,tr};
+}
 export function cinematicPlan(initial,seed){
  const daylight=sunAtHour(12);
  const mountain=findMountainVista(initial,daylight,seed)?.direction;
  const forest=(findDestination(mountain??initial,daylight,seed,BIOMES.temperate)
    ??findDestination(mountain??initial,daylight,seed,BIOMES.tropical))?.direction;
- const coast=tourCoast(forest??initial,daylight,seed)?.direction??landingPoint(initial,seed);
+ const origin=tourCoast(forest??initial,daylight,seed)?.direction??landingPoint(initial,seed);
+ const {coast,tr}=beachPass(origin,seed);
  const sites={mountain:mountain??coast,forest:forest??coast,coast};
- const tr=surveyTransect(landingFrame(coast),seed);
  const [sx,sy]=tr.hasSea?tr.sea:tr.ridge;
  const dawn=solarViewHours(sites.mountain,.035),woodLight=solarViewHours(sites.forest);
  const sunset=tr.sunset,coastFrame=landingFrame(coast);

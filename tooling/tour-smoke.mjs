@@ -43,6 +43,30 @@ try {
    console.log(seed,telemetry,scene.worldAlt.toFixed(2),scene.sunElevation.toFixed(3));
   }
   await writeFile(dir+'/poses.json',JSON.stringify(views,null,2));
+  if(process.env.PLANET_BEACH==='1'){
+   const track=await page.evaluate(()=>{
+    const gl=document.querySelector('#sky').getContext('webgl2');
+    const rows=[];
+    for(let i=0;i<=168;i++){
+     const t=94+i/24;
+     const {waterline,view,alt,worldAlt}=planetProbe.tourSample(t);
+     if(gl.getError())throw Error('Coast draw failed');
+     rows.push({t,waterline,eye:view.eye,alt,worldAlt});
+    }
+    return rows;
+   });
+   await writeFile(dir+'/beach-'+encodeURIComponent(seed)+'.json',JSON.stringify(track));
+   let crossings=0,peak=0;
+   for(let i=1;i<track.length;i++){
+    const a=track[i-1],b=track[i];
+    assert.ok(Number.isFinite(a.waterline)&&Number.isFinite(b.waterline));
+    if((a.waterline<0)!==(b.waterline<0))crossings++;
+    peak=Math.max(peak,24*6371000*Math.hypot(...b.eye.map((v,j)=>v-a.eye[j])));
+   }
+   console.log(seed,'beach crossings',crossings,'peak m/s',peak);
+   assert.equal(crossings,1,seed);
+   assert.ok(peak<42,seed);
+  }
   await page.keyboard.press('h');
  }
  for(const scene of views){

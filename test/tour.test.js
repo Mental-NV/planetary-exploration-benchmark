@@ -62,6 +62,32 @@ for(const name of ['Aster','Voyager','Night','123','Survey 2','Survey 42']){
  });
 }
 
+test('the sunset approach crosses one shore with the sea still in view',()=>{
+ for(const name of ['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c','Survey 2','Survey 42']){
+  const seed=seedFromText(name),plan=cinematicPlan(fromGeo(.31,.53),seed);
+  const frame=landingFrame(plan.sites.coast),basin=basinForSeed(seed);
+  let prior,crossings=0;
+  for(let i=0;i<=420;i++){
+   const shot=cinematicElapsed(94+i/60,plan);
+   const d=localDirection(frame,shot.x,shot.y),bed=relief(d,seed,basin);
+   const wet=waterlineFor(d,basin,bed)<0;
+   assert.equal(localWaterLevel(d,basin),0);
+   if(prior){
+    if(wet!==prior.wet)crossings++;
+    const speed=60*Math.hypot(shot.x-prior.x,shot.y-prior.y);
+    assert.ok(speed<42,name+' speed '+speed);
+   }else assert.ok(wet&&bed< -2,name);
+   prior={wet,x:shot.x,y:shot.y,yaw:shot.yaw};
+  }
+  assert.equal(crossings,1,name);
+  assert.equal(prior.wet,false);
+  for(const distance of [120,240,480]){
+   const d=localDirection(frame,distance*Math.sin(prior.yaw),distance*Math.cos(prior.yaw));
+   assert.ok(relief(d,seed,basin)<0&&localWaterLevel(d,basin)===0,name);
+  }
+ }
+});
+
 test('the cloud shot descends into the layer above mountains of different heights',()=>{
  for(const name of ['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c']){
   const seed=seedFromText(name),plan=cinematicPlan(fromGeo(.31,.53),seed);

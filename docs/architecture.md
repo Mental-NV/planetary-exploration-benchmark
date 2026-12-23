@@ -68,6 +68,8 @@ The cloud knot targets 4,500 m above mean radius by subtracting the relief at it
 
 The director checks that one coastal site can host both the 7 m sea pass and the 2 m sunset view. It looks for a wet seabed more than 9 m below sea level within 11.4 km of dry land and checks that the sun sets there. If the usual 1,536 samples yield no match, it tries 3,072 samples. If a shot is still unavailable, the tour continues and the console identifies the substitution. Manual destinations keep their original ranking.
 
+The open water provides a search origin. From there the director looks inland along up to 41 rays, starting opposite the setting sun. It brackets a dry point within 32 km and bisects the coastline to 10 cm. A short approach starts 160 m offshore above at least 2 m of water and ends 32 m inland. The search samples the intervening surface every 4 m on either side of the crossing. It prefers water at 120, 240 and 480 m toward the sun. A short route takes priority over that view. If the search finds no suitable short approach, the original wider transect remains available. The eye follows the rendered terrain in all cases.
+
 ## Light and surface detail
 
 ANGLE can defer creation of a Metal pipeline until its first draw with a particular vertex layout, blend mode and framebuffer format. Initialization submits degenerate triangles for the terrain, the reflected sky's RGBA8 target and the foreground instance layout. All vertices in each extra triangle coincide. The sky uses vertex IDs 3–5 and the foreground uses one zero-size instance in a 28-byte allocation released before the first scene draw. This moves compilation cost to startup and leaves normal camera paths and shading unchanged.
