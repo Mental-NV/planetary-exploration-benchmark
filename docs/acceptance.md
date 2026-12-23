@@ -8,7 +8,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and [boosted collision](#boosted-collision) pass. Verify velocity through every transition. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
@@ -149,6 +149,12 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Boosted collision
+
+The [collision probe](../tooling/collision-smoke.mjs) used seed `123`, High 1920 × 1080 and 50 ms virtual ticks in Chrome 159 on Apple M5. At a mountain crest 9.8 km west and 1.8 km south of the vista, a 4.83 m low-flight step on `6ed1869` put the line between two safe camera poses 0.612 m below terrain. The sweep shortened that step to 2.415 m. The next step cleared the crest at full speed. Sampling 1,001 points per segment over three steps gave a minimum gap of 1.554 m. The drawn endpoints retained 2 m clearance. [Tests](../test/terrain-sweep.test.js) cover both directions, shared edges, vertices and a changing terrain weight.
+
+The [accelerated controller route](../tooling/route-distance.mjs) on High covered 1,001.30 m walking across 30 swaps, then 50,001.32 m out and 50,000.89 m back across 81 more swaps. Maximum same-time eye corrections were below 0.000002 m. The return ended 4.21 m from the flight start. This uses synchronous idle work and no-op GL. It establishes controller and mesh coverage only.
 
 ### Extended soak
 

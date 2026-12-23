@@ -136,7 +136,7 @@ try {
   }
   ground.prepare(landing,seed,terrainProjection(landing,pose));props.setSite(landing,seed,ground.finalHeight);
  };
- const render=()=>{
+ const render=({motionStart}={})=>{
   if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
@@ -149,6 +149,11 @@ try {
    if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;
   }
   preserveFirstEye=false;
+  if(motionStart){
+   // The new morph weight and flight clearance are now final for this draw.
+   Object.assign(nav,ground.stride(motionStart,nav.x,nav.y,clearance()));
+   if(nav.grounded&&ground.waterlineAt(nav.x,nav.y)<0)nav.grounded=false;
+  }
   if(restore&&!paused){
    restore.elapsed+=dt;
    const t=ease(0,3,restore.elapsed);
@@ -778,6 +783,7 @@ try {
   const dt=clamp((now-lastNav)/1000,0,.05);
   lastNav=now;
   nav.level=horizon.checked;
+  const motionStart=globe?null:{x:nav.x,y:nav.y,z:ground.heightAt(nav.x,nav.y)+clearance(),weight:ground.previousWeight()};
   alt=move(nav,keys,dt,alt,!!globe);
   if(globe){
    const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
@@ -794,8 +800,7 @@ try {
    alt=Math.hypot(...p)-RADIUS-surfaceAt(globe.d);
    nav.x=0;nav.y=0;
   }
-  if(nav.grounded&&ground.waterlineAt(nav.x,nav.y)<0)nav.grounded=false;
-  render();rebaseIfNeeded();
+  render({motionStart:globe?null:motionStart});rebaseIfNeeded();
   navFrame=requestAnimationFrame(navTick);
  }
  window.addEventListener('keydown',e=>{

@@ -7,6 +7,7 @@ import {SWELL_CELLS,SWELL_VECTORS,swellHeight,swellPhases,WATER_WAVE_VECTORS,wat
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
 import {ringIndex,RING_STRIDE} from './landing.js';
+import {safeStride} from './terrain-sweep.js';
  // Interpolate the same two triangles sent to the mesh, not a more
  // detailed analytic height that could put the camera below a coarse tile.
 export function meshHeight(rings,x,y,channel=2){
@@ -331,6 +332,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
  return {initializePasses,shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
+  stride:(from,x,y,clearance)=>safeStride(rings,from,x,y,clearance,previousWeight(),heightAt),
   stats:()=>({lastBuild,pending:!!staging,workerBusy:busy,previousWeight:previousWeight(),
    bytes:rings.reduce((n,r)=>n+r.data.byteLength+r.indices.byteLength+(r.tree?.byteLength??0),0)}),
   waterlineAt:(x,y)=>meshHeight(rings,x,y,6),counts:()=>lastCounts};

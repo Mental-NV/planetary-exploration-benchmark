@@ -29,6 +29,8 @@ For the W1 transition check, use the static mean-water boundary with wave displa
 
 Run `node tooling/shoreline-smoke.mjs` against the local demo with `PLANET_CHROMIUM` set to a Chrome executable. The `?qa&edges` shader path colors the normal wet/dry decision and the sky before lighting. The script disables clouds, waves, wind and vegetation, then isolates the two terrain passes with matching poses and clocks. It saves the masks and a separate run of the normal composite at High 1920 × 1080. The water pixel adjacent to land identifies a shore. The surface pixel adjacent to sky identifies a horizon. [Edge distances](../tooling/edge-distance.js) use four-neighbor boundaries and Euclidean nearest matches in both directions. An absent edge is unmeasured. Missing required edges and one-sided disappearances fail the check.
 
+Run `node tooling/collision-smoke.mjs` to reproduce a boosted near-ground crossing on seed `123`. The virtual clock advances 50 ms per tick. The pilot accelerates at speed scale 6 with Shift and D held. The probe then places the moving eye 2.415 m west of the crest and records the next three steps. Rebuild the same near rings and sample 1,001 points along each chord. Require forward progress over the crest and positive clearance throughout. The synthetic and reverse-path checks are in [terrain-sweep.test.js](../test/terrain-sweep.test.js).
+
 ### Watershed cross-sections
 
 **W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.
