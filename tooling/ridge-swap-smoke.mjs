@@ -7,6 +7,7 @@ import {sites} from './ridge-sites.mjs';
 import {streamRadius} from '../src/navigation.js';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/ridge-swap';
+const turn=process.env.PLANET_TURN==='1';
 const color=process.env.PLANET_COLOR==='1';
 const browser=await launchBrowser(),errors=[],rows=[];
 await mkdir(dir,{recursive:true});
@@ -63,7 +64,7 @@ try{
   for(const [seed,site] of sites)for(const altitude of [240,1000])for(const sign of [1,-1]){
    const tag=[quality,seed,altitude,sign>0?'west':'east'].join('-');
    const distance=sign*(streamRadius(altitude)+5);
-   await page.evaluate(({site,altitude,quality,distance,seed,color})=>{
+   await page.evaluate(({site,altitude,quality,distance,seed,color,turn})=>{
     window.pair=null;
     const p=planetProbe;
     if(document.querySelector('#seed').value!==seed){
@@ -77,9 +78,9 @@ try{
     // at 240 m. Aim uphill to keep the silhouette in view.
     const pitch=altitude===240&&(seed==='Voyager'||seed==='Survey-f82229cb90')?-.26:0;
     if(color)document.querySelector('#exposure').value=1;
-    p.galleryPose({site,altitude,pitch,yaw:Math.PI,eastOffset:-distance,light:color?'morning':'noon'});
-    p.shiftTo(distance,0,altitude);
-   },{site,altitude,quality,distance,seed,color});
+    p.galleryPose({site,altitude,pitch,yaw:turn?0:Math.PI,eastOffset:-distance,light:color?'morning':'noon'});
+    p.shiftTo(distance,0,altitude,{yaw:Math.PI});
+   },{site,altitude,quality,distance,seed,color,turn});
    await page.keyboard.press('p');
    await page.waitForFunction(()=>window.pair!==null,null,{timeout:30000});
    const {pair:[a,b],stats}=await page.evaluate(()=>({pair:window.pair,stats:planetProbe.stats()}));

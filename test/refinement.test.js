@@ -39,10 +39,25 @@ test(quality+(view?' ridge':'')+' rings from level '+first+' have matching borde
   assert.notEqual(meshHeight(rings,1024,y),0);
  }
  if(view){
-  const overhead=terrainSource(frame,seed,21,quality,{...view,forward:[0,0,-1]});
-  const count=ring=>ring.indices.length;
-  assert.equal(count(rings[3]),count(overhead(3)));
-  assert.ok([9,10,11,12].some(l=>count(rings[l])>count(overhead(l))));
+  const distant=terrainSource(frame,seed,21,quality,{...view,eye:4000});
+  assert.equal(rings[3].indices.length,distant(3).indices.length);
+  assert.ok([9,10,11,12].some(l=>rings[l].indices.length>distant(l).indices.length));
+  for(const {data,indices} of rings.slice(7,16)){
+   const used=new Uint8Array(data.length/10);
+   for(const i of indices)used[i]=1;
+   assert.ok(used.every(Boolean),'unused skyline samples reached the mesh');
+  }
+  // Low has no extra direction-specific splits below the limb rings.
+  if(quality==='low'){
+   for(const forward of [[0,1,0],[1,0,0],[0,0,-1]]){
+    const turned=terrainSource(frame,seed,21,quality,{...view,forward});
+    for(const level of [9,10,11]){
+     const {data,indices}=turned(level);
+     assert.deepEqual(indices,rings[level].indices);
+     assert.deepEqual(data,rings[level].data);
+    }
+   }
+  }
  }
 });
 test('conservative batch test culls fully hidden terrain only',()=>{

@@ -14,50 +14,60 @@ function nearWatershed(frame,basin){
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
 }
 
-// Coarse skyline envelopes from the planned centre and either side
-// of the flight corridor. Use the same signed elevation as the mesh.
+// The pilot can turn through any heading before the next mesh arrives.
+// Sweep all four sides of the tangent square, with extra profiles from
+// the two lateral limits of each crossing.
 function crestWindow(frame,seed,view,quality){
- if(!view||view.eye>2500)return null;
- const [x,y]=view.forward,h=Math.hypot(x,y);
- // Only the high-country relief includes the sharp spine and gully bands.
- if(h<.45||elevation(frame.d,seed)<=1900)return null;
- const fx=x/h,fy=y/h;
+ if(!view||view.eye>2500||elevation(frame.d,seed)<=1900)return null;
  const basin=basinForSeed(seed),datum=relief(frame.d,seed,basin);
- const sample=(side,depth)=>ringSample(frame,seed,basin,datum,fx*depth+fy*side,fy*depth-fx*side).z;
  const reach=streamRadius(view.eye);
- const offsets=[-reach,0,reach];
- const profiles=offsets.map(offset=>{
-  const eye=sample(offset,0)+view.eye;
-  const slopes=new Float64Array(96).fill(-Infinity);
-  for(let i=0;i<slopes.length;i++){
-   const k=(2*i+1)/slopes.length-1;
-   for(let r=800;r<120000;r*=1.1){
-    slopes[i]=Math.max(slopes[i],(sample(offset+k*r,r)-eye)/r);
-   }
-  }
-  return {offset,eye,slopes};
- });
+ const north=sweep(0,1),south=sweep(0,-1),east=sweep(1,0),west=sweep(-1,0);
  return (x,y,z,w)=>{
-  const depth=fx*x+fy*y;
-  if(depth<400)return false;
-  const side=fy*x-fx*y;
-  for(const {offset,eye,slopes} of profiles){
-   const sector=.5*slopes.length*(1+(side-offset)/depth);
-   const k=Math.floor(sector);
-   if(k<0||k>=slopes.length)continue;
-   // Allow for an unsampled peak inside this cell, and for angular
-   // variation across the coarse sector. This is a refinement hint.
-   let lower=slopes[k];
-   // Low may stop at a much larger parent cell. Check the nearer
-   // adjacent direction before ruling out a crest across its edge.
-   if(quality==='low'){
-    const neighbor=sector<k+.5?k-1:k+1;
-    lower=Math.min(lower,slopes[neighbor]??Infinity);
-   }
-   if(z+.86*w+10+.0024*depth>eye+depth*lower)return true;
-  }
-  return false;
+  if(Math.abs(y)+reach>=Math.abs(x)&&(y>=0?north:south)(x,y,z,w))return true;
+  return Math.abs(x)+reach>=Math.abs(y)&&(x>=0?east:west)(x,y,z,w);
  };
+ function sweep(fx,fy){
+  const sample=(side,depth)=>ringSample(frame,seed,basin,datum,fx*depth+fy*side,fy*depth-fx*side).z;
+  const offsets=[-reach,0,reach];
+  const profiles=offsets.map(offset=>{
+   const eye=sample(offset,0)+view.eye;
+   const slopes=new Float64Array(96).fill(-Infinity),far=new Float64Array(slopes.length);
+   for(let i=0;i<slopes.length;i++){
+    const k=(2*i+1)/slopes.length-1;
+    for(let r=800;r<260000;r*=1.1){
+     slopes[i]=Math.max(slopes[i],(sample(offset+k*r,r)-eye)/r);
+    }
+    far[i]=slopes[i];
+    for(let r=20000;r<260000;r+=2800)far[i]=Math.max(far[i],(sample(offset+k*r,r)-eye)/r);
+   }
+   return {offset,eye,slopes,far};
+  });
+  return (x,y,z,w)=>{
+   const depth=fx*x+fy*y;
+   if(depth<400)return false;
+   const side=fy*x-fx*y;
+   for(const {offset,eye,slopes:near,far} of profiles){
+    const slopes=depth<20000?near:far;
+    const sector=.5*slopes.length*(1+(side-offset)/depth);
+    const k=Math.floor(sector);
+    if(k<0||k>=slopes.length)continue;
+    // Allow for an unsampled peak inside this cell, and for angular
+    // variation across the coarse sector. This is a refinement hint.
+    let lower=slopes[k];
+    // Low and Medium can stop at larger parent cells. Check the nearer
+    // adjacent direction before ruling out a crest across its edge.
+    if(quality==='low'||quality==='medium'){
+     const neighbor=sector<k+.5?k-1:k+1;
+     lower=Math.min(lower,slopes[neighbor]??Infinity);
+    }
+    // In the distance, cap the margin for unresolved relief. A linear
+    // allowance across the outer rings can admit kilometres of empty sky.
+    const gap=depth<20000?.86*w+10+.0024*depth:Math.min(800,.32*w)+15;
+    if(z+gap>eye+depth*lower)return true;
+   }
+   return false;
+  };
+ }
 }
 
 export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3,crest=null){
@@ -230,6 +240,20 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3,c
    group.min[k]=Math.min(group.min[k],values[10*i+k]);
    group.max[k]=Math.max(group.max[k],values[10*i+k]);
   }
+ }
+ // The skyline test can inspect an edge without splitting the cell.
+ // Keep those trial vertices out of both the worker transfer and GPU.
+ if(ridges){
+  const packed=new Uint32Array(values.length/10);
+  for(const i of faces)packed[i]=1;
+  let count=0;
+  for(let i=0;i<packed.length;i++)if(packed[i]){
+   packed[i]=count;
+   if(i!==count)for(let k=0;k<10;k++)values[count*10+k]=values[i*10+k];
+   count++;
+  }
+  values.length=count*10;
+  for(let i=0;i<faces.length;i++)faces[i]=packed[faces[i]];
  }
  for(let i=7;i<values.length;i+=10){
   const len=Math.hypot(values[i],values[i+1],values[i+2])||1;
