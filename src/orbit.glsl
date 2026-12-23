@@ -82,7 +82,7 @@ void main(){
    float inland=network.x;
    float wet=network.y>0.&&network.z>.13?inland:min(h,inland);
    vec3 water=waterAlbedo(wet);
-   water=mix(water,vec3(.014,.108,.122),.45*step(inland,h)*step(250.,h));
+   water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
    vec3 albedo=mix(water,landAlbedo(q,h),smoothstep(-1.5,1.5,wet));
    vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));

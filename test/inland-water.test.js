@@ -106,7 +106,7 @@ for(const name of ['Aster','Voyager','Night','123']){
 }
 
 test('lake, confluence, fork and outlet agree within 5 cm after High terrain replacement',()=>{
- for(const y of [0,-42000,-31000,-68000]){
+ for(const y of [0,-42000,-31000,basin.mouth+4000]){
   const x=y===0?0:y===-31000?forkCenter(basin,y):riverCenter(basin,y);
   const d=watershedDirection(basin,x,y),level=riverSurface(basin,y);
   const heights=[-350,1120].map(offset=>{
@@ -123,12 +123,36 @@ test('lake, confluence, fork and outlet agree within 5 cm after High terrain rep
  }
 });
 
+test('outlets follow the unshaped coast and never carry raised channels across open sea',()=>{
+ for(const name of ['Aster','Voyager','Night','123']){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   for(let s=0;s<=20000;s+=100){
+    const y=b.mouth+s,x=riverCenter(b,y);
+    const original=across=>relief(watershedDirection(b,x+across,y),seed,null);
+    const context=name+' '+b.id+' '+s+' m upstream';
+    const d=watershedDirection(b,x,y),level=localWaterLevel(d,primary);
+    if(s===0){
+     const w=riverHalfWidth(b,y);
+     assert.ok(Math.min(original(-w),original(0),original(w))<=0,context);
+     assert.ok(level<.05,context);
+    }else{
+     assert.ok(level>0,context);
+     assert.ok(original(-4500)>0||original(4500)>0,context);
+    }
+    if(s===6500)assert.ok(original(0)>0,context);
+    assert.ok(relief(d,seed,primary)<=original(0)+.001,context);
+   }
+  }
+ }
+});
+
 test('estuary outlets do not raise the ocean floor seaward of the mouth',()=>{
  for(const name of ['Aster','Voyager','Night','123']){
   const seed=seedFromText(name),primary=basinForSeed(seed);
   for(const b of [primary,primary.secondary]){
    let seawardSamples=0;
-   for(let y=b.mouth;y>=-84000;y-=100){
+   for(let y=b.mouth;y>=b.mouth-12000;y-=100){
     for(const across of [-2,-1.6,-1.3,-1.1,1.1,1.3,1.6,2]){
      const d=watershedDirection(b,riverCenter(b,y)+across*riverHalfWidth(b,y),y);
      const uncut=relief(d,seed,null);

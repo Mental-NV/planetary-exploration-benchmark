@@ -1,9 +1,9 @@
-import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,scale,unit} from './world.js';
+import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,scale,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.1';
+export const WORLD_VERSION='aster-3.2';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
-const MOUTH=-72000,JUNCTION=-42000;
+const JUNCTION=-42000;
 export function watershedDirection(b,x,y){
  // Inverse orthographic projection. A station keeps its exact coordinates
  // even eighty kilometres away from the lake.
@@ -50,14 +50,34 @@ export function drainage(id){
   return {id:id+'/'+key,next:next&&id+'/'+next,flow:amount};
  });
 }
+// Follow the bent channel to the first cross-section open to the sea.
+// The same samples also constrain the water profile below the valley sides.
+function fitOutlet(b,seed){
+ const floor=y=>{
+  const x=riverCenter(b,y),w=riverHalfWidth(b,y);
+  const at=dx=>naturalRelief(watershedDirection(b,x+dx,y),seed);
+  return Math.min(at(-w),at(0),at(w));
+ };
+ let mouth=JUNCTION;
+ while(mouth> -84000&&floor(mouth)>0)mouth-=100;
+ // Eight linear reaches from sea to spillway, shared with the orbital shader.
+ // Bound each downstream station by its upstream neighbor, including flats.
+ const stages=new Float32Array(9);
+ stages[8]=b.level;
+ for(let i=7;i>0;i--){
+  const t=i/8,y=lerp(mouth,-1.3*b.length,t);
+  stages[i]=Math.min(stages[i+1],b.level*t,Math.max(i,floor(y)-4));
+ }
+ return {...b,mouth,stages};
+}
 export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
  const catchments=outlets(seed).map((site,i)=>{
   const id=i?'Vale':'Reed',graph=drainage(id);
-  return {...site,id,graph,width:14500+8500*hash(11+i,7,19,seed),
+  return fitOutlet({...site,id,graph,width:14500+8500*hash(11+i,7,19,seed),
    length:9500+7000*hash(7+i,11,23,seed),depth:83+35*hash(3+i,17,29,seed),
    trunk:420*Math.sqrt(graph[2].flow),fork:420*Math.sqrt(graph[3].flow),
-   estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION,mouth:MOUTH};
+   estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION},seed);
  });
  const state=catchments[0]??null;
  if(state)state.secondary=catchments[1]??null;
@@ -83,7 +103,10 @@ export function riverHalfWidth(b,y){
  return lerp(1380,960,clamp((y-b.length*.7)/(b.length*1.6),0,1));
 }
 export function riverSurface(b,y){
- return b.level*clamp((y-MOUTH)/(-b.length*1.3-MOUTH),0,1)+Math.max(0,y-b.length*1.3)*.008;
+ if(y>=-b.length*1.3)return b.level+Math.max(0,y-b.length*1.3)*.008;
+ const t=8*clamp((y-b.mouth)/(-b.length*1.3-b.mouth),0,1);
+ const i=Math.min(7,Math.floor(t));
+ return lerp(b.stages[i],b.stages[i+1],t-i);
 }
 // The orbital ray can hit the mean sphere beside an elevated channel.
 // Estimate the level at that station before testing the actual wet footprint.
@@ -97,7 +120,7 @@ export function forkCenter(b,y){
 }
 function riverProfile(d,b){
  const x=dot(d,b.east)*RADIUS,y=dot(d,b.north)*RADIUS;
- if(y< -84000||y>b.length*2.52||Math.abs(y)<b.length*.45)return null;
+ if(y<b.mouth-12000||y>b.length*2.52||Math.abs(y)<b.length*.45)return null;
  const width=riverHalfWidth(b,y),across=(x-riverCenter(b,y))/width;
  const end=Math.max(0,(y-b.length*2.4+width)/width);
  let shape=Math.max(Math.hypot(across,end)-1,(b.length*.55-Math.abs(y))/1200);
@@ -106,8 +129,8 @@ function riverProfile(d,b){
   shape=Math.min(shape,Math.hypot((x-forkCenter(b,y))/b.fork,tip)-1);
  }
  if(shape>=2.5)return null;
- return {shape,surface:riverSurface(b,y),ocean:smooth((-y-76000)/8000),
-  bankRaise:smooth((y-MOUTH)/600)};
+ return {shape,surface:riverSurface(b,y),ocean:smooth((b.mouth-4000-y)/8000),
+  bankRaise:smooth((y-b.mouth)/600)};
 }
 export function basinBed(d,primary,base){
  const b=basinAt(d,primary);
@@ -121,9 +144,9 @@ export function basinBed(d,primary,base){
  const r=riverProfile(d,b);
  if(!r||shape<.9)return result;
  const channel=r.surface+r.shape*24;
- // A river may cut into the coast, but must not build dry levees
- // on the ocean floor as its water level meets sea level.
- const profile=Math.min(channel,result)+Math.max(0,channel-result)*r.bankRaise;
+ // Keep deeper pools at the center. Only support the banks on existing land.
+ const support=r.bankRaise*smooth(r.shape+1)*smooth(result/10);
+ const profile=Math.min(channel,result)+Math.max(0,channel-result)*support;
  const bed=lerp(profile,result,smooth((r.shape-.2)/2.3));
  return lerp(result,bed,smooth((shape-.9)/.1)*(1-r.ocean));
 }
@@ -152,18 +175,19 @@ export function bankMoisture(d,seed){
 
 // Bind the same two planet-fixed frames to the analytic and mesh passes.
 export function waterUniforms(gl,program){
- const fields=['center','east','north','lake','widths'];
+ const fields=['center','east','north','lake','widths','stages[0]'];
  const slots=[0,1].map(i=>fields.map(k=>gl.getUniformLocation(program,'basins['+i+'].'+k)));
  let loaded;
  return seed=>{
   if(seed===loaded)return;
   const b=basinForSeed(seed);
   [b,b?.secondary].forEach((site,i)=>{
-   const [center,east,north,lake,widths]=slots[i];
+   const [center,east,north,lake,widths,stages]=slots[i];
    if(!site){gl.uniform4f(lake,0,0,0,0);return;}
    gl.uniform3fv(center,site.d);gl.uniform3fv(east,site.east);gl.uniform3fv(north,site.north);
    gl.uniform4f(lake,site.width,site.length,site.depth,site.level);
-   gl.uniform3f(widths,site.trunk,site.fork,site.estuary);
+   gl.uniform4f(widths,site.trunk,site.fork,site.estuary,site.mouth);
+   gl.uniform1fv(stages,site.stages);
   });
   loaded=seed;
  };

@@ -4,14 +4,14 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.1` (`1198f28`). This scorecard applies the revised landscape criteria to the [earlier runs](#verification-runs) on `aster-3` and the [estuary follow-up](#estuary-follow-up). The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.2`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
-| W2 · Geography | Fail | The [estuary fix](#estuary-follow-up) removes artificial offshore banks from the local mesh. [Raised riverbeds](#river-profiles) persist upstream. |
+| W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
@@ -24,7 +24,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
-| W2b · Geographic plausibility | Fail | All eight [profiles](#river-profiles) contain stretches where the generator raises the riverbed above sea level over submerged terrain. Check the rim, spillway and valley sides after changing the generator. |
+| W2b · Geographic plausibility | Partial | Both flanks of all eight [landing sections](#coastline-checks) now reach land. Check lake rims, spillways, valley walls and the cold coastal route. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. Check both banks, tile edges, picks and wet/dry agreement across the orbital blend. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
@@ -34,6 +34,25 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Ground shading](../src/ground.glsl) includes noise bands and highland strata. Wet and dry roughness, close relief, snow and ice need matched views in motion. |
 | V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### Coastline checks
+
+On 23 December 2026 the [profile scan](../tooling/watershed-profile.mjs) compared `99bf402` with `aster-3.2` at 321 stations on each of eight rivers. Each section includes 361 samples at 25 m spacing and both exact bank edges, for 932,184 samples per build. The number of stations with a raised bed over submerged terrain and sea on both flanks fell from 606 to zero. Neither build raised seabed into dry land seaward of its outlet. All eight revised landing sections had land at both endpoints.
+
+The mouth column gives distance down the basin axis from the lake center. The other columns give elevations above sea level at channel center 6.5 km upstream of the revised mouth.
+
+| Seed | River | Mouth (km) | Original ground (m) | Shaped bed (m) | Water (m) |
+|---|---|---:|---:|---:|---:|
+| Aster | Reed | 56.7 | 195.8 | 164.2 | 188.2 |
+| Aster | Vale | 65.3 | 176.6 | 38.8 | 62.8 |
+| Voyager | Reed | 61.6 | 135.3 | 91.5 | 115.5 |
+| Voyager | Vale | 65.5 | 97.4 | 57.5 | 81.5 |
+| Night | Reed | 53.3 | 337.6 | 221.5 | 245.5 |
+| Night | Vale | 57.8 | 102.0 | 53.3 | 77.3 |
+| 123 | Reed | 59.4 | 102.3 | 47.7 | 71.7 |
+| 123 | Vale | 59.5 | 229.9 | 42.5 | 66.5 |
+
+The [oblique views](../tooling/watershed-smoke.mjs) used headless Chrome 159, High, Clear and 1920 × 1080 on Aster. The old Reed bank station now shows open sea. A sharp color boundary across each outlet disappeared after blending the freshwater contribution along the channel. The [real-time visit](../tooling/target-smoke.mjs) landed on the revised Reed bank and returned within 5.43 cm after coordinate replay. Repeated wave fronts remain visible. These checks do not establish the 2 px shoreline tolerance or coverage on blind seeds.
 
 ### River profiles
 

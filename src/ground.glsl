@@ -126,7 +126,7 @@ void main(){
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float ocean=1.-smoothstep(-1.5,1.5,waterline);
  vec3 sea=waterAlbedo(waterline);
- float freshwater=step(.1,drainage(wNormal).y);
+ float freshwater=freshwaterWeight(drainage(wNormal));
  sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
  // The camera-relative term is interpolated at mesh precision; the
  // planet-scale origin phase was reduced on the CPU before upload.

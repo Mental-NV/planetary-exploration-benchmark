@@ -40,6 +40,29 @@ export function elevation(d,seed) {
   const mountains=clamp(continent/1200,0,1)*((1-Math.abs(2*noise(scale(d,36),seed^77)-1))**4)*3600;
   return continent+mountains;
 }
+// Sample the terrain before placing lakes or cutting river valleys.
+export function naturalRelief(d,seed){
+ // Small amplitudes don't affect orbital construction, but the same seed
+ // still controls each spatial band. Coordinates remain planet-fixed.
+ const macro=elevation(d,seed),land=clamp(macro/490,0,1);
+ const ridge=1-Math.abs(2*noise(scale(d,327),seed^685)-1);
+ const valleys=fbm(d,720,5,seed^468)-.48;
+ const foothills=fbm(d,3900,5,seed^572)-.47;
+ // Sharpen ridges only in existing high country. The coordinates are
+ // planet-fixed and the lower-elevation coastline is left unchanged.
+ const weight=clamp((macro-1900)/1500,0,1);
+ let range=0;
+ if(weight>0){
+  const bend=(noise(scale(d,430),seed^7401)-.5)*.0034;
+  const q=[(d[0]+bend)*1390,d[1]*520,(d[2]-bend)*1580];
+  const spine=1-Math.abs(2*noise(q,seed^8093)-1);
+  const gullies=1-Math.abs(2*noise(q.map(v=>v*3.1),seed^7129)-1);
+  range=weight*weight*((spine**3-.18)*1160+(gullies**2-.32)*199);
+ }
+ return macro+range+land*(ridge**3*440+valleys*740+foothills*123)
+     +(fbm(d,8400,5,seed^317)-.48)*55
+     +(fbm(d,290000,4,seed^201)-.47)*1.3;
+}
 export function flightAltitude(start,end,t) {
   // Move through scales continuously and slow down close to the ground.
   const ease=t*t*(3-2*t);

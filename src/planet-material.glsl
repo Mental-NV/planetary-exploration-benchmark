@@ -1,6 +1,6 @@
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
-struct Basin {vec3 center,east,north;vec4 lake;vec3 widths;};
+struct Basin {vec3 center,east,north;vec4 lake,widths;float stages[9];};
 uniform Basin basins[2];
 vec3 drainage(vec3 d){
  for(int i=0;i<2;i++){
@@ -9,10 +9,12 @@ vec3 drainage(vec3 d){
   vec2 p=vec2(dot(d,b.east),dot(d,b.north))*6371000.;
   vec2 q=p/b.lake.xy;
   float shape=length(q+vec2(.14*sin(2.6*q.y),.12*sin(3.2*q.x)))+.052*sin(q.x*5.3+q.y*3.7)+.035*sin(q.y*6.7-q.x*3.7)-1.;
-  float y=p.y,len=b.lake.y;
-  float level=b.lake.w*clamp((y+72000.)/(72000.-1.3*len),0.,1.)+max(0.,y-1.3*len)*.008;
+  float y=p.y,len=b.lake.y,mouth=b.widths.w;
+  float t=8.*clamp((y-mouth)/(-1.3*len-mouth),0.,1.);
+  int j=min(7,int(t));
+  float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008;
   float river=10000.;
-  if(y>=-84000.&&y<len*2.52&&abs(y)>=len*.45){
+  if(y>=mouth-12000.&&y<len*2.52&&abs(y)>=len*.45){
    float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):b.lake.x*.48+1550.*sin((y-len*.55)/2700.)+660.*sin(y/1450.);
    float width=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
    float tip=max(0.,(y-len*2.4+width)/width);
@@ -60,6 +62,10 @@ vec3 landAlbedo(vec3 normal,float h){
 }
 vec3 waterAlbedo(float h){
  return mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-max(0.,-h)/570.));
+}
+// Ease into ocean water over the last reach, confined to the wet channel.
+float freshwaterWeight(vec3 network){
+ return smoothstep(0.,24.,network.y)*(1.-smoothstep(0.,5.,network.x));
 }
 float worldDay(vec3 q,vec3 sun){
  return smoothstep(-.13,.14,dot(q,sun));

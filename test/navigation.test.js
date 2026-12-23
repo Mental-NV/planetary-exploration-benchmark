@@ -110,8 +110,9 @@ test('rejected terrain retries wait for the missing clearance, not just a one me
 
 test('oblique orbital picks intersect the same elevated lake and sloping river as the marker',()=>{
  const b=basinForSeed(seed);
- for(const y of [0,-30000,-62000]){
+ for(const y of [0,-30000,b.mouth+6500]){
   const target=watershedDirection(b,riverCenter(b,y),y),level=localWaterLevel(target,b);
+  assert.ok(level>0);
   const frame=landingFrame(localDirection(landingFrame(target),100000,0));
   const camera=scale(frame.d,1+400000/RADIUS),r=frame.east,up=frame.north,f=scale(frame.d,-1);
   const view={worldCamera:camera,r,up,f,lens:.78};

@@ -1,4 +1,4 @@
-import {RADIUS, scale, unit, add, cross, dot, elevation, fbm, noise, clamp, lerp} from './world.js';
+import {RADIUS, scale, unit, add, cross, dot, elevation, naturalRelief} from './world.js';
 
 import {basinForSeed,basinBed,localWaterLevel,waterlineFor} from './inland-water.js';
 
@@ -11,27 +11,7 @@ export function localDirection(frame,x,y){
  return unit(add(frame.d,add(scale(frame.east,x/RADIUS),scale(frame.north,y/RADIUS))));
 }
 export function relief(d,seed,basin=basinForSeed(seed)){
- // Small amplitudes don't affect orbital construction, but the same seed
- // still controls each spatial band. Coordinates remain planet-fixed.
- const macro=elevation(d,seed),land=clamp(macro/490,0,1);
- const ridge=1-Math.abs(2*noise(scale(d,327),seed^685)-1);
- const valleys=fbm(d,720,5,seed^468)-.48;
- const foothills=fbm(d,3900,5,seed^572)-.47;
- // Sharpen ridges only in existing high country. The coordinates are
- // planet-fixed and the lower-elevation coastline is left unchanged.
- const weight=clamp((macro-1900)/1500,0,1);
- let range=0;
- if(weight>0){
-  const bend=(noise(scale(d,430),seed^7401)-.5)*.0034;
-  const q=[(d[0]+bend)*1390,d[1]*520,(d[2]-bend)*1580];
-  const spine=1-Math.abs(2*noise(q,seed^8093)-1);
-  const gullies=1-Math.abs(2*noise(q.map(v=>v*3.1),seed^7129)-1);
-  range=weight*weight*((spine**3-.18)*1160+(gullies**2-.32)*199);
- }
- const raw=macro+range+land*(ridge**3*440+valleys*740+foothills*123)
-     +(fbm(d,8400,5,seed^317)-.48)*55
-     +(fbm(d,290000,4,seed^201)-.47)*1.3;
- return basinBed(d,basin,raw);
+ return basinBed(d,basin,naturalRelief(d,seed));
 }
 export function landingPoint(initial,seed,kind='land'){
  const candidates=[initial];

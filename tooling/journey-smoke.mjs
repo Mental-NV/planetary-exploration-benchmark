@@ -2,6 +2,8 @@
 import {chromium} from 'playwright-core';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {basinForSeed} from '../src/inland-water.js';
+import {seedFromText} from '../src/world.js';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/journey';
 await mkdir(dir,{recursive:true});
@@ -41,7 +43,8 @@ try{
   await page.evaluate(p=>planetProbe.galleryPose(p),pose);
   await capture(name);
  }
- for(const [name,y,h] of [['network',-24000,148000],['confluence',-42000,12000],['bank',-65500,250]]){
+ const reed=basinForSeed(seedFromText('Aster'));
+ for(const [name,y,h] of [['network',-24000,148000],['confluence',reed.junction,12000],['bank',reed.mouth+6500,250]]){
   await page.evaluate(([y,h])=>planetProbe.watershedScene('Reed',y,h),[y,h]);
   await capture(name);
  }

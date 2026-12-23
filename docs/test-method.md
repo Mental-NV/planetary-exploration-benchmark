@@ -37,6 +37,8 @@ For the W1 transition check, use the static mean-water boundary with wave displa
 - For Reed and Vale, use the basin axes in metres. From 20 km upstream to 12 km seaward of the nominal mouth, step 100 m along the basin axis. At each station sample every 25 m across ±4.5 km from the channel center. Include the exact bank edges and extend the section where necessary. Keep the 6.5 km upstream landing section as a separate regression check.
 - Flag an elevated channel with sea on both flanks. Trace adjacent sections and inspect an oblique view to distinguish a real headland or delta from a narrow artificial embankment. Reject sustained river fill over open sea or banks extending offshore beyond the outlet. A single flank sample cannot establish the shape of a valley.
 
+Run `node tooling/watershed-profile.mjs` to write the eight CSV files and summary to `evidence/watershed/`. With the demo running, set `PLANET_CHROMIUM` to a local Chrome executable and run `node tooling/watershed-smoke.mjs` for High 1080p oblique views of both Aster outlets, landing sites and former bank stations. Set `PLANET_EVIDENCE` to a different directory per build. Compare the old station at the same basin coordinates separately from the relocated landing.
+
 <details>
 <summary>Reproduce the river profile table with Node from the repository root</summary>
 
