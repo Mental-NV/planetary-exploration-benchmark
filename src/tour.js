@@ -1,4 +1,4 @@
-import {smoothRange} from './flight.js';
+import {MESH_END,smoothRange} from './flight.js';
 import {clamp,lerp,ORBIT_ALTITUDE,RADIUS,unit,add,scale,dot,cross} from './world.js';
 import {localDirection,relief,landingFrame,landingPoint} from './landing.js';
 import {findDestination,findMountainVista} from './destinations.js';
@@ -272,7 +272,7 @@ export function cinematicElapsed(t,plan){
 export function tourMomentum(plan,t,frame,local){
  const dt=.001;
  const a=cinematicElapsed(Math.max(0,t-dt),plan),b=cinematicElapsed(t,plan);
- const shift=p=>1-smoothRange(4200,30000,p.alt);
+ const shift=p=>1-smoothRange(MESH_END,30000,p.alt);
  const velocity=(axis,key)=>local?(b[key]*shift(b)-a[key]*shift(a))/dt:
   dot(add(b.direction,scale(a.direction,-1)),axis)*(RADIUS+b.alt)/dt;
  // Manual flight already transports heading as the tangent frame turns.

@@ -26,8 +26,8 @@ async function start(diagnostic){
  if(diagnostic){
   // The normal far view retains a geometric limb. Exclude that overlap
   // here so no foreground triangle can act as its own orbital control.
-  await intercept('main.js',s=>s.replace("&&viewIsolation!=='sky'&&alt>=4200",
-   "&&viewIsolation!=='sky'&&viewIsolation!=='far'&&alt>=4200"));
+  await intercept('main.js',s=>s.replace("&&viewIsolation!=='sky'&&alt>=",
+   "&&viewIsolation!=='sky'&&viewIsolation!=='far'&&alt>="));
   await intercept('cloud-compositor.js',s=>s.replace('vec4 cloud=cloudy?', 'outColor=texture(sceneColor,uv);return;vec4 cloud=cloudy?'));
   // Measure just the contribution added to water, including shadowing.
   await intercept('ground.glsl',s=>s.replace(/ sea\+=.*?;/,

@@ -5,13 +5,14 @@ import {landingFrame} from '../src/landing.js';
 import {terrainSource} from '../src/refinement.js';
 import {meshHeight,visibleBatch} from '../src/ground.js';
 
-for(const [quality,lat,lon] of [['high',.21,1.52],['low',.766736,.84918]])
-test(quality+' refined ring borders have matching vertices, positive areas and complete batches',()=>{
+for(const [quality,lat,lon,first] of [['high',.21,1.52,3],['low',.766736,.84918,3],['low',.21,1.52,11]])
+test(quality+' rings from level '+first+' have matching borders, positive areas and complete batches',()=>{
  const source=terrainSource(landingFrame(fromGeo(lat,lon)),seedFromText('Voyager'),21,quality);
  let previous;
  const rings=[];
  for(let l=0;l<21;l++){
   const ring=source(l),{indices,data,batches}=ring;
+  assert.equal(!!ring.tree,l>=first);
   rings.push(ring);
   const radius=8*2**l;
   const inner=new Map(),outer=new Map();

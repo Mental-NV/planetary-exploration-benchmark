@@ -4,6 +4,7 @@ import {launchBrowser} from './headless-browser.mjs';
 import {sites} from './ridge-sites.mjs';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/ridges';
+const quality=process.env.PLANET_QUALITY??'high';
 const clips=process.env.PLANET_CLIPS==='1';
 await mkdir(dir+'/flight',{recursive:true});
 const browser=await launchBrowser(),errors=[],results=[];
@@ -55,15 +56,16 @@ try{
   await page.waitForFunction(()=>document.documentElement.dataset.rendered);
   assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
   await page.keyboard.press('h');
-  const stats=await page.evaluate(({site,seed})=>{
+  const stats=await page.evaluate(({site,seed,quality})=>{
+   document.querySelector('#quality').value=quality;
    document.querySelector('#seed').value=seed;
    document.querySelector('#regenerate').click();
    for(const id of ['weather','waves','wind'])document.getElementById(id).value='0';
    document.querySelector('#vegetation').checked=false;
    planetProbe.galleryPose({site,altitude:19000,pitch:.21,yaw:Math.PI});
    return planetProbe.stats();
-  },{site,seed});
-  assert.deepEqual(stats.resolution,[1920,1080]);assert.equal(stats.quality,'high');
+  },{site,seed,quality});
+  assert.deepEqual(stats.resolution,[1920,1080]);assert.equal(stats.quality,quality);
   const rows=[];
   let first;
   for(const [index,alt] of [...limits,...path].entries()){
@@ -100,6 +102,6 @@ try{
   assert.ok(r.mask?r.shift<=2:r.mean<.1,JSON.stringify({alt:r.alt,mean:r.mean,shift:r.shift}));
  }
 }finally{
- await writeFile(dir+'/motion.json',JSON.stringify({seed,site,browser:browser.version(),results,errors}));
+ await writeFile(dir+'/motion.json',JSON.stringify({seed,site,quality,browser:browser.version(),results,errors}));
  await browser.close();
 }

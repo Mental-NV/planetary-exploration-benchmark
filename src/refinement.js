@@ -3,6 +3,7 @@
 // independent of generation order. Interior leaves include every neighbor's
 // hanging vertex in their triangle fan.
 import {RADIUS,dot,dryTerrain,elevation} from './world.js';
+import {MESH_END} from './flight.js';
 import {makeRingSource,relief} from './landing.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
@@ -10,7 +11,7 @@ function nearWatershed(frame,basin){
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
 }
 
-export function adaptiveRing(frame,seed,level,quality='high',view=null){
+export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
  const basin=basinForSeed(seed),s=2**level,outer=8*s,inner=outer/2;
  const datum=relief(frame.d,seed,basin);
  const index=new Map(),values=[],faces=[],nodes=[],leaves=[],batches=[];
@@ -18,6 +19,11 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
  // Use a fixed partition at each shared border, including the join to
  // the regular near-field rings. Coarsen distant, subpixel relief.
  const low=quality==='low';
+ // A summit near the limb can become the highest pixel in a column
+ // even if its cell is hundreds of kilometres away. Estimate the
+ // tangent ray at the lower end of the orbital/terrain handoff.
+ const surface=Math.max(datum,localWaterLevel(frame.d,basin));
+ const eye=surface-datum+MESH_END,dip=Math.sqrt(2*(MESH_END+surface)/RADIUS);
  const arid=!!dryTerrain(frame.d,seed,elevation(frame.d,seed));
  // Feeder streams can fit between two vertices, especially near the
  // steep ice margin. Bound their sampling step out to the 16 km ring.
@@ -27,10 +33,11 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
  const feeder=nearHead(basin)?basin:nearHead(basin?.secondary)?basin.secondary:null;
  const watershed=nearWatershed(frame,basin);
  function edgeStep(r){
-  if(!low)return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
+  if(level===first&&r===inner)return s;
+  if(!low||r>=32768)return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
   if(watershed&&r<=4096)return Math.max(8,r/128);
   if(r<=256)return 64;
-  return r<=16384?Math.max(16,Math.min(r/32,feeder?32:Infinity)):r/8;
+  return Math.max(16,Math.min(r/32,feeder?32:Infinity));
  }
  const {d,east,north}=frame;
  const station=feeder&&dot(d,feeder.north)*RADIUS-2.4*feeder.length;
@@ -68,9 +75,14 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   const delta=Math.max(Math.abs(z-(height(a)+height(c))*.5),
                        Math.abs(z-(height(b)+height(e))*.5));
   let refine=false;
-  if(!low&&w>Math.max(floor,s/128)&&level<=14){
+  // Give unsampled relief 5% of the cell width in headroom. Use High's
+  // error budget on every preset where a crest can reach this ray.
+  const limb=level>=12&&level<=14&&
+   Math.max(z,height(a),height(b),height(c),height(e))+.05*w>eye-range*dip;
+  if((!low||limb)&&w>Math.max(floor,s/128)&&level<=14){
+   const detail=limb?1:factor;
    const shore=[a,b,c,e].some(i=>Math.abs(line(i))<w*.15);
-   let tolerance=range*.0013*factor*Math.max(1,range/14000);
+   let tolerance=range*.0013*detail*Math.max(1,range/14000);
    if(arid&&level<=10)tolerance*=.85;
    if(view){
     // For a vertical perturbation dz the projected displacement scales
@@ -79,10 +91,10 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
     const depth=cx*view.forward[0]+cy*view.forward[1]+(z-view.eye)*view.forward[2];
     if(depth>0&&depth*view.diagonal+w>=Math.hypot(cx,cy,z-view.eye)){
      const metresPerPixel=depth*depth/(view.focal*range);
-     tolerance=Math.max(.62*tolerance,Math.min(tolerance,1.6*factor*metresPerPixel));
+     tolerance=Math.max(.62*tolerance,Math.min(tolerance,1.6*detail*metresPerPixel));
     }
    }
-   refine=w>s/2||delta>tolerance||(shore&&(w>Math.max(4,range*.008*factor)||(upstream&&w>32)));
+   refine=w>s/2||delta>tolerance||(shore&&(w>Math.max(4,range*.008*detail)||(upstream&&w>32)));
   }
   // A subpixel height error can still move a river surface by centimetres
   // between replacements. Bound the vertical error near the landing site,
@@ -192,17 +204,17 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
   }
 }
 
-// Low joins the last regular ring at 32 m for watersheds or 256 m for
-// other coasts and dry escarpments.
-export function refineLow(frame,seed){
+function firstAdaptiveRing(frame,seed,quality){
+ if(quality!=='low'||nearWatershed(frame,basinForSeed(seed)))return 3;
  const macro=elevation(frame.d,seed);
  // On low coasts a single coarse triangle can bridge a bay and put a
  // wet point well above sea level, even far from any river mouth.
- if(Math.abs(macro)<250||dryTerrain(frame.d,seed,macro))return true;
- return nearWatershed(frame,basinForSeed(seed));
+ if(Math.abs(macro)<250||dryTerrain(frame.d,seed,macro))return 6;
+ // Keep the regular grid through 8 km, then stitch into the ridge mesh.
+ return 11;
 }
 export function terrainSource(frame,seed,levels,quality='low',view=null){
  const base=makeRingSource(frame,seed,levels);
- const first=quality!=='low'||nearWatershed(frame,basinForSeed(seed))?3:refineLow(frame,seed)?6:levels;
- return l=>l>=first?adaptiveRing(frame,seed,l,quality,view):base(l);
+ const first=firstAdaptiveRing(frame,seed,quality);
+ return l=>l>=first?adaptiveRing(frame,seed,l,quality,view,first):base(l);
 }

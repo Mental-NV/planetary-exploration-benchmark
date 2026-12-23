@@ -4,6 +4,7 @@ import {launchBrowser} from './headless-browser.mjs';
 import {sites} from './ridge-sites.mjs';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/ridges';
+const quality=process.env.PLANET_QUALITY??'high';
 await mkdir(dir,{recursive:true});
 const browser=await launchBrowser(),errors=[],results=[];
 function measure({alt,phase}){
@@ -39,10 +40,11 @@ try{
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('h');
- await page.evaluate(()=>{
+ await page.evaluate(q=>{
+  document.querySelector('#quality').value=q;
   for(const id of ['weather','waves','wind'])document.getElementById(id).value='0';
   document.querySelector('#vegetation').checked=false;
- });
+ },quality);
  for(const [seed,site] of sites){
   await page.evaluate(({seed,site})=>{
    document.querySelector('#seed').value=seed;
@@ -57,7 +59,7 @@ try{
     assert.deepEqual(r.far.pose,r.near.pose);
     assert.deepEqual(r.far.env,r.near.env);
     assert.equal(r.error,0);
-    assert.deepEqual([r.width,r.height,r.quality],[1920,1080,'high']);
+    assert.deepEqual([r.width,r.height,r.quality],[1920,1080,quality]);
    }
    console.log(seed,phase,JSON.stringify(rows));
   }

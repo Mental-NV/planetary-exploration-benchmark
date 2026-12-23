@@ -23,7 +23,8 @@ try{
    ]){
     const seed=seedFromText(word),d=fromGeo(lat,lon);
     const target=landingFrame(site?d:landingPoint(d,seed));
-    const expected=site?terrainSource(target,seed,21,'low'):makeRingSource(target,seed,21);
+    const expected=terrainSource(target,seed,21,'low');
+    const regular=makeRingSource(target,seed,21);
     const {rings,props}=await new Promise((resolve,reject)=>{
      let rings;
      worker.onmessage=({data})=>{if(data.rings)rings=data.rings;else if(Object.hasOwn(data,'props'))resolve({rings,props:data.props});};
@@ -31,7 +32,7 @@ try{
     });
     let bytes=0,exact=rings.length===21;
     rings.forEach((r,l)=>{
-     const reference=expected(l);
+     const reference=!site&&l<11?regular(l):expected(l);
      exact&&=JSON.stringify(reference.batches)===JSON.stringify(r.batches);
      exact&&=!!r.tree===!!reference.tree;
      for(const key of reference.tree?['data','indices','tree']:['data','indices']){
@@ -51,6 +52,7 @@ try{
  });
  assert.equal(cases.length,7);
  assert.ok(cases.every(x=>x.exact&&x.propsExact&&(x.site?
-  x.trees===(['river rocks','spillway','exposed slope'].includes(x.site)?18:15):x.bytes===288072)),JSON.stringify(cases));
+  x.trees===(['river rocks','spillway','exposed slope'].includes(x.site)?18:15):
+  x.trees===10&&x.bytes<2*1024*1024)),JSON.stringify(cases));
  console.log(JSON.stringify(cases));
 }finally{await browser.close();}

@@ -1,4 +1,4 @@
-import {approachPitch,routeDirection,transferLook,descentTime,MESH_START,smoothRange as ease} from './flight.js';
+import {approachPitch,routeDirection,transferLook,descentTime,MESH_START,MESH_END,smoothRange as ease} from './flight.js';
 import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,orbitalDatum,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
@@ -207,7 +207,7 @@ try {
    coords=toGeo(globe.d);
    worldCamera=scale(globe.d,1+(alt+referenceHeight(globe.d,alt))/RADIUS);
   } else if(isLocal()||takeoff||(tour&&alt<30000)){
-   const keep=takeoff ? 1-ease(0,.55,flight.t) : tour ? 1-ease(4200,30000,alt) : 1;
+   const keep=takeoff ? 1-ease(0,.55,flight.t) : tour ? 1-ease(MESH_END,30000,alt) : 1;
    const x=nav.x*keep,y=nav.y*keep;
    const pose=takeoff?transferLook(automatic,nav,keep):nav;
    const look=cameraLook(landing,pose.yaw,pose.pitch,pose.roll);
@@ -238,7 +238,7 @@ try {
      tangentSpeedMps:Math.hypot(nav.vx,nav.vy)});
    else streamTrace.droppedSamples++;
   }
-  const opacity=landing ? 1-ease(4200,MESH_START,alt) : 0;
+  const opacity=landing ? 1-ease(MESH_END,MESH_START,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=coordinateInput.disabled=locate.disabled=!!landing||!!tour;
   const pin=!landing&&selection&&scale(selection.point,1+orbitalDatum(selection.point,basinForSeed(seed))/RADIUS);
@@ -270,7 +270,7 @@ try {
   if(terrainOpacity<1)gl.drawArrays(gl.TRIANGLES,0,3);
   // Both materials share the geometric skyline. A global flight no longer
   // has an eye in this landing frame, even if its old buffers still exist.
-  const skyline=landing&&!pendingLanding&&!globe&&viewIsolation!=='sky'&&alt>=4200&&alt<GLOBAL_EXIT&&
+  const skyline=landing&&!pendingLanding&&!globe&&viewIsolation!=='sky'&&alt>=MESH_END&&alt<GLOBAL_EXIT&&
    (!flight?.launch||flight.shift===1);
   const wakes=props.wakes(landing,localCamera,alt,treeDensity,quality.value);
   ground.draw({ridge,reflection,wakes,skyline,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
@@ -296,7 +296,7 @@ try {
   const speedLabel=speed>1000?(speed/1000).toFixed(1)+' km/s':Math.round(speed)+' m/s';
   const aboveSurface=landing&&alt<=30000&&(!flight?.launch||flight.shift===1);
   flightData.textContent=(aboveSurface?'Above surface':'Mean radius datum')+' · '+speedLabel+' · '+solarTime+' solar time · '+rho.toFixed(1)+'% air density';
-  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):!landing||alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
+  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):!landing||alt>=105000?'ORBIT':alt>=MESH_END?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
   let terrainType='';
   if(alt<5000&&landing){
    terrainType=' · '+surfaceLabel(unit(worldCamera));
@@ -426,7 +426,7 @@ try {
    const local=alt<30000;
    if(local){
     globe=null;
-    const keep=1-ease(4200,30000,alt);
+    const keep=1-ease(MESH_END,30000,alt);
     nav.x*=keep;nav.y*=keep;
    }else{
     // Transfer into free flight even between sites. The model under

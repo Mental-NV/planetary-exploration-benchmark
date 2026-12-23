@@ -1,6 +1,7 @@
 import {add,clamp,cross,dot,scale,unit,lerp,flightAltitude} from './world.js';
 
 export const MESH_START=16000;
+export const MESH_END=4200;
 
 // Last fraction of the descent still at or above the requested altitude.
 export function descentTime(start,end,height){
