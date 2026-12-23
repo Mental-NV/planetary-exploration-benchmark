@@ -17,7 +17,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
-| P2 · Stability | Partial | [Recovery checks](#recovery-checks) cover cancellation, worker fallback and context loss. The extended soak remains open. |
+| P2 · Stability | Partial | The [extended soak](#extended-soak) and [recovery checks](#recovery-checks) passed on `2ea1f68`. Repeat on the final renderer after resource changes. |
 
 ### Landscape checks
 
@@ -137,6 +137,21 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Extended soak
+
+On 23 December 2026 the [stability harness](../tooling/stability-soak.mjs) from `d694104` drove a pinned copy of `2ea1f68` for 1,833.42 s in one headless Chrome 159 tab on Apple M5, ANGLE Metal. All 32 cycles landed at 2 m, walked 32.72–32.94 m through a terrain swap, switched from Low Clear 640 × 400 to High Storm 720 × 450 and back, returned to orbit, reseeded with Atlas or Terra and restored Aster. Other browser sessions shared the device.
+
+| Tracked allocation | Peak | Each settled orbit |
+|---|---:|---:|
+| Buffer bytes | 882,060 | 47,952 |
+| Texture bytes | 8,624,760 | 5,259,872 |
+| Buffers / vertex arrays | 92 / 46 | 8 / 4 |
+| Textures / framebuffers / programs | 5 / 4 / 7 | 5 / 4 / 7 |
+| Shaders / queries / renderbuffers | 2 / 0 / 0 | 0 / 0 / 0 |
+| Terrain bytes / staged jobs / busy workers | 288,072 / 1 / 1 | 0 / 0 / 0 |
+
+All settled GL totals matched the initial orbit and stayed within the [declared limits](test-method.md#performance-and-endurance). The sampled JS heap peaked at 25,521,490 bytes. Settled readings varied from 7,302,653 to 19,316,852 bytes and ended at 11,810,432. These approximate readings exclude worker heaps. Tracked GL storage excludes driver allocations. All 140 framebuffer checks succeeded with no unexpected errors or context losses.
 
 ### Recovery checks
 
