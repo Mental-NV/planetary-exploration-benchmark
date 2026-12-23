@@ -1,8 +1,9 @@
-import chromium from '@sparticuz/chromium';
+const chromium=process.env.PLANET_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 import {swapGapOverlap} from './stream-gap.mjs';
+import {flightCadence} from './flight-cadence.mjs';
 import {observeGL} from './gl-observer.mjs';
 const resources=process.env.PLANET_WALK_RESOURCES==='1';
 const pace=process.env.PLANET_WALK_PACE??'stress';
@@ -14,6 +15,8 @@ const out=process.env.PLANET_EVIDENCE??'/tmp/aster-walk';
 const count=Number(process.env.PLANET_WALK_SWAPS??(traceMode?3:12));
 const width=Number(process.env.PLANET_VIEWPORT_WIDTH??520),height=Number(process.env.PLANET_VIEWPORT_HEIGHT??340);
 const quality=process.env.PLANET_QUALITY??'low';
+const weather=process.env.PLANET_WEATHER??'0';
+assert.ok(['0','.38','.72','1'].includes(weather),'Unknown weather option');
 const native=process.env.PLANET_CHROMIUM;
 assert.ok(['low','medium','high','ultra'].includes(quality),'Unknown graphics preset');
 if(traceMode)assert.ok(!resources&&!process.env.PLANET_WALK_NO_WORKER&&!process.env.PLANET_WALK_FAIL_WORKER,
@@ -32,15 +35,15 @@ try {
   contentType:"text/javascript",body:"throw new Error('QA worker module failure');"
  }));
  if(process.env.PLANET_WALK_FAIL_WORKER==="1")await page.addInitScript(()=>{window.Worker=class{constructor(){throw new Error("QA worker initialization failure");}};});
- await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(traceMode?'&traceWalk=1':'')+(process.env.PLANET_WALK_MOUNTAIN==='1'?'#mountain':''));
+ await page.goto('http://127.0.0.1:'+(process.env.PLANET_PORT??4173)+'/?qa'+(fixed1080?'&fixed1080=1':'')+(traceMode?'&traceWalk=1':'')+(process.env.PLANET_WALK_MOUNTAIN==='1'?'#mountain':''));
  await page.waitForFunction(()=>document.documentElement.dataset.rendered==='true',null,{timeout:35000});
- await page.evaluate(({quality,traceMode})=>{
+ await page.evaluate(({quality,weather,traceMode})=>{
   document.querySelector('#quality').value=quality;
-  document.querySelector('#weather').value='0';
+  document.querySelector('#weather').value=weather;
   if(location.hash==='#mountain')window.planetProbe.mountainScene(2);
   window.planetProbe.walkTo(31,0);
   if(!traceMode)window.planetProbe.streamTrace(true);
- },{quality,traceMode});
+ },{quality,weather,traceMode});
  const initial=resources?await page.evaluate(()=>window.resourceSnapshot()):null;
  await page.keyboard.press('h');
  await page.mouse.move(Math.floor(width/2),Math.floor(height/2));
@@ -55,7 +58,7 @@ try {
     renderer:ext?g.getParameter(ext.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)};
  });
  assert.equal(config.quality,quality);
- assert.equal(config.weather,'0');
+ assert.equal(config.weather,weather);
  if(fixed1080)assert.deepEqual(config.framebuffer,[1920,1080]);
  const cdp=traceMode?await browser.newBrowserCDPSession():null;
  if(cdp){
@@ -63,7 +66,16 @@ try {
   assert.equal(await page.evaluate(()=>document.visibilityState),'visible');
   await cdp.send('Tracing.start',{transferMode:'ReturnAsStream',traceConfig:{recordMode:'recordUntilFull',includedCategories:[
    'blink.user_timing','devtools.timeline','disabled-by-default-devtools.timeline.frame','cc','viz'] }});
-  await page.evaluate(()=>{performance.mark('aster:walk:start');window.planetProbe.streamTrace(true);});
+  await page.evaluate(()=>{
+   performance.mark('aster:walk:start');window.planetProbe.streamTrace(true);
+   window.walkFrames=[];
+   const collect=ms=>{
+    if(!window.walkFrames)return;
+    window.walkFrames.push({ms,foreground:document.hasFocus()&&!document.hidden});
+    requestAnimationFrame(collect);
+   };
+   requestAnimationFrame(collect);
+  });
  }
  if(stress)await page.keyboard.down('Shift');
  await page.keyboard.down('a');
@@ -96,7 +108,8 @@ try {
  if(cdp){
   measuredWalk=await page.evaluate(()=>{
    performance.mark('aster:walk:stop');
-   return {trace:window.planetProbe.streamTrace('stop'),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('aster:walk:')).map(m=>({name:m.name,ms:m.startTime}))};
+   const callbacks=window.walkFrames;window.walkFrames=null;
+   return {callbacks,trace:window.planetProbe.streamTrace('stop'),marks:performance.getEntriesByType('mark').filter(m=>m.name.startsWith('aster:walk:')).map(m=>({name:m.name,ms:m.startTime}))};
   });
   const done=new Promise(resolve=>cdp.once('Tracing.tracingComplete',resolve));
   await cdp.send('Tracing.end');
@@ -167,6 +180,11 @@ try {
  }
  const result={config,marks,pace,speedScale,boost:stress,nominalSpeedMps:4.7*speedScale*(stress?2.3:1),
   measuredTangentSpeedMps:stats(trace.frames.map(f=>f.tangentSpeedMps)),framesOmitted:trace.droppedSamples,revision:process.env.PLANET_REVISION??'working-tree',swaps,framesAt2m:trace.frames.length,refusals:trace.refusals,lift:true,errors,stopped,initial,allocations,gaps:{swap:stats(gaps.swap),other:stats(gaps.other),swapOverlap:stats(gaps.swapOverlap),commitAndProps:stats(trace.swaps.map(s=>s.propsDone-s.start)),swapAndDraw:stats(trace.swaps.map(s=>s.done-s.start))}};
- if(cdp)await writeFile(out+'/walk-timing.json',JSON.stringify({...result,trace},null,2));
+ if(cdp){
+  const {callbacks}=measuredWalk;
+  result.backgroundSamples=callbacks.filter(s=>!s.foreground).length;
+  result.cadence=flightCadence(callbacks.map(({ms})=>({ms,alt:2,phase:'walk'})),'walk');
+  await writeFile(out+'/walk-timing.json',JSON.stringify({...result,trace,callbacks},null,2));
+ }
  console.log(JSON.stringify(result));
 } finally { await browser.close(); }

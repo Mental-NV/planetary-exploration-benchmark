@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
-| P1 · Display performance | Unverified | [First use](#first-use), [instance culling](#visible-instances) and [background depth testing](#background-depth-testing) have measured controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
+| P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances) and [background depth testing](#background-depth-testing) have controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Partial | Six [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
@@ -92,6 +92,32 @@ The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, Hig
 Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
 
 All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
+
+### Warmed flights
+
+The [native flight](../tooling/continuous-flight.mjs) used Chrome 159 on Apple M5 via ANGLE Metal. Two frozen builds alternated order on the Aster automatic route, three warmed runs each in Clear and Storm. All twelve ran in visible windows with Low at fixed 1920 × 1080, DPR 1. Every motion sample was in the foreground. Adaptive scaling, recording, pixel readback, GL allocation tracking and timer queries were off. Power mode and physical panel refresh were unrecorded.
+
+Each cell below gives the worst measurement across three runs. Launch is click to first moving submission. The callback columns show p50 / p95 / p99 / maximum in milliseconds. Motion excludes the idle pause between descent and ascent. No moving callback interval exceeded 33.3, 50 or 100 ms.
+
+| Revision | Weather | Launch (ms) | Descent | Ascent | Motion |
+|---|---|---:|---|---|---|
+| `36154c2` | Clear | 6.7 | 8.3 / 10.3 / 10.4 / 24.9 | 8.3 / 10.2 / 10.4 / 16.9 | 8.3 / 10.3 / 10.4 / 24.9 |
+| `61c2998` | Clear | 6.5 | 8.3 / 10.3 / 10.4 / 24.9 | 8.3 / 10.3 / 10.4 / 17.2 | 8.3 / 10.3 / 10.4 / 24.9 |
+| `36154c2` | Storm | 6.7 | 8.3 / 10.3 / 16.7 / 25.0 | 8.3 / 15.0 / 16.7 / 18.8 | 8.3 / 10.4 / 16.7 / 25.0 |
+| `61c2998` | Storm | 7.7 | 8.3 / 10.3 / 16.7 / 25.0 | 8.3 / 10.4 / 16.7 / 18.8 | 8.3 / 10.3 / 16.7 / 25.0 |
+
+The [trace analysis](../tooling/presentation-feedback.mjs) separates renderer feedback and pipeline reports. Feedback counts and state totals below cover three descents and three ascents per row. Gaps are the largest intervals between distinct feedback timestamps within a phase.
+
+| Revision | Weather | Feedback events | Distinct times | Largest gap (ms) | Partial reports | Dropped reports |
+|---|---|---:|---:|---:|---:|---:|
+| `36154c2` | Clear | 17,980 | 16,449 | 17.718 | 6,040 | 21 |
+| `61c2998` | Clear | 17,963 | 16,707 | 25.000 | 7,647 | 37 |
+| `36154c2` | Storm | 17,395 | 16,935 | 16.667 | 14,898 | 603 |
+| `61c2998` | Storm | 17,433 | 16,927 | 16.667 | 14,975 | 569 |
+
+All feedback events had valid begin-frame IDs and matching pipeline reports. No repeated sequence IDs were found within a phase. Multiple sequences can share a timestamp and partial reports can accompany full ones. The trace cannot establish whether a complete, distinct canvas image reached the display for each update. **Displayed FPS remains unverified.**
+
+The [walking check](../tooling/ground-stream-soak.mjs) on `61c2998` made three moving terrain replacements in each weather at 4.7 m/s. All 3,377 measured render entries had 2 m clearance. The largest eye correction was under 0.001 mm. The Clear and Storm callback p50 / p95 / p99 intervals both measured 8.3 / 10.2 / 10.4 ms. Their maxima were 24.9 and 25.2 ms. No callback interval exceeded 33.3 ms. The longest swap through draw submission took 7.3 ms in Clear and 7.1 ms in Storm. Both walks stayed in focus. These single walks are separate from the twelve flights.
 
 ### First use
 
