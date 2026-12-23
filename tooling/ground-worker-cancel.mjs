@@ -1,7 +1,6 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as pw} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
-const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try{
  const page=await browser.newPage({viewport:{width:520,height:340}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

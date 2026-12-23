@@ -1,9 +1,8 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {observeGL} from './gl-observer.mjs';
 
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try{
  const page=await browser.newPage({viewport:{width:700,height:420}});
  const errors=[];
@@ -44,12 +43,29 @@ try{
   await page.waitForTimeout(140);
  }
  const low=await page.evaluate(()=>window.planetProbe.nav().alt);
- assert.ok(low>=399_999&&low<1_000_000,'expected the actual zoom control to lower orbit under the deferred threshold, got '+low);
+ assert.ok(low>=399_999&&low<1_000_000,'expected zoom to reach an orbit below 1,000 km, got '+low);
  await flight.click();
  await page.waitForFunction(a=>window.planetProbe.nav().alt<a*.995,low);
  const start=await page.evaluate(()=>({ready:performance.getEntriesByName('aster:launch:site-ready').length,resources:window.resourceSnapshot()}));
- assert.equal(start.ready,0,'low-start should stay on synchronous path');
- assert.ok(start.resources.live.Buffer>baseline.live.Buffer,'low-start did not prepare terrain');
+ // The 400 km wheel limit is still above the 155 km deferred preparation threshold.
+ assert.equal(start.ready,0);
+ assert.equal(start.resources.live.Buffer,baseline.live.Buffer);
+ await page.waitForFunction(()=>performance.getEntriesByName('aster:launch:site-ready').length===1);
+ assert.ok(await page.evaluate(()=>planetProbe.stats().terrain.bytes>0));
+ await page.keyboard.press('r');
+ await page.evaluate(()=>planetProbe.manualAt(23000));
+ await page.keyboard.down('Space');
+ await page.waitForFunction(()=>planetProbe.nav().global);
+ await page.keyboard.up('Space');
+ await page.keyboard.press('o');
+ const restart=await page.evaluate(()=>{
+  const alt=planetProbe.nav().alt;
+  document.querySelector('#flight').click();
+  return {alt,terrain:planetProbe.stats().terrain,phase:planetProbe.nav().phase};
+ });
+ assert.ok(restart.alt<155000);
+ assert.equal(restart.phase,'descent');
+ assert.ok(restart.terrain.bytes>0&&!restart.terrain.pending,'low orbit requires terrain immediately');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({paused,low,staleReady:after.ready,lowStartReady:start.ready,errors}));
+ console.log(JSON.stringify({paused,low,staleReady:after.ready,restart,errors}));
 }finally{await browser.close();}
