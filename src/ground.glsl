@@ -474,18 +474,27 @@ void main(){
   float rough=pow(clamp(dot(waterN,normalize(sunLocal+eye)),0.,1.),86.);
   spec=shadowLight*mix(calm,rough,smoothstep(0.,.5,waveScale));
  }
- // Match the long crests in the vertex pass. Breakers are confined to
- // shallow beds. Shorter streaks persist on the back of a passing wave.
+ // Deep crests follow the displacement pass. Across shoals, bend the
+ // incoming fronts with depth and planet-fixed variation in the bed.
  float salt=(1.-max(freshwater,current.w))*(1.-smoothstep(1.,6.,pixel));
  if(ocean>0.&&waveScale>0.&&salt>0.){
   vec3 longWave=swellPhase+relativeWorld*swellVectors;
+  float shoal=1.-smoothstep(1.,15.,-waterline);
+  float group=terrainBand(meters,pixel,32.,946u)-.5;
+  float shallows=1.-smoothstep(15.,145.,-waterline);
+  if(shallows>0.){
+   float sandbar=terrainBand(meters,pixel,64.,723u)-.5;
+   float ripple=terrainBand(meters,pixel,16.,742u)-.5;
+   float bend=9.*sandbar+5.*group+2.7*ripple;
+   longWave+=shallows*(vec3(.99,1.25,1.47)*(bend-3.1*shoal)+
+    vec3(1.,-1.,.4)*(3.*group+2.*ripple));
+  }
   float crest=dot(sin(longWave),vec3(.55,.285,.165));
   float wash=dot(sin(longWave+vec3(.92,1.10,1.28)),vec3(.55,.285,.165));
   float flecks=.46*terrainBand(meters,pixel,4.,946u)+.32*terrainBand(meters,pixel,.5,372u)
               +.22*terrainBand(meters,pixel,.125,343u);
-  float cap=smoothstep(.87,1.20,.86*crest+1.18*(flecks-.5)+.085*waveScale);
-  float shoal=1.-smoothstep(1.,15.,-waterline);
-  float breaker=smoothstep(.61,.95,max(crest,.68*wash)*.59+flecks);
+  float cap=smoothstep(.87,1.20,.86*crest+.33*group+1.18*(flecks-.5)+.085*waveScale);
+  float breaker=smoothstep(.61,.95,max(crest,.68*wash)*.59+flecks+.45*group);
   float lace=(1.-smoothstep(0.,1.4,-waterline))*smoothstep(.48,.81,flecks+.31*wash);
   foam=max(foam,salt*min(1.,waveScale)*max(cap*.84,shoal*max(breaker*.77,lace*.8)));
  }

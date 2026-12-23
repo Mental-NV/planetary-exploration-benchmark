@@ -30,7 +30,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections) and local glint have measured controls. Compare distant glint, shoals and the sediment transition at a fixed mouth. |
-| V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
+| V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Verify foam past rocks and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
@@ -147,6 +147,12 @@ In the fixed High 1080p stand, 5,845 submitted instances used 1,626,979 triangle
 The [forest probe](../tooling/forest-smoke.mjs) captured nine Aster views at a fixed 1920 × 1080 in Chrome 159 on Apple M5, Clear, morning. Compared with `baa22ad`, separate boughs replace the repeated tiers. The 2 m view by the trunk resolves bark and root flares. The tropical foliage still shows angular leaf clusters. At the 2 m mixed stand, High submitted 566,786 prop triangles in 200 draws, compared with 613,098 in 163 draws before the change. Low submitted 279,836 triangles in 67 draws. Median render and one-pixel readback took 7.65 ms on High and 4.60 ms on Low across eight samples each. These short measurements cannot establish display FPS.
 
 The first High replay after Low produced the same camera and prop counts but a different image. The gallery had used the preceding view to refine the terrain. The corrected probe projects the requested pose during preparation. The return and wind rewind now match the original image byte for byte. Six [staged placement comparisons](../tooling/props-swap-pixels.mjs) had zero differing pixels. Worker placements matched the main thread on Aster and Voyager. The shadow test verified the caster cutoff at altitude and at night. The terrain heights and water levels are unchanged from `aster-3.2`.
+
+### Shoal foam
+
+The [Voyager Reed comparison](../tooling/shoal-smoke.mjs) used High 1920 × 1080 in Chrome on the M5, Clear, with matching views and settings on `abf0d37` and the revised shader. The grid of repeated bright patches seen from 1 km broke up. Across ten nadir samples, peak correlation at offsets of 26–130 m fell from 0.755–0.778 to 0.175–0.282. Mean positive red difference from still water went from 39.3–40.5 to 40.2–42.6 bytes. The half-second motion difference was 26.21 and 26.28 bytes RMS. All four poses and both 96-frame sequences repeated on rewind.
+
+Median draw and readback time over seven draws per view rose from 12.1–13.0 to 12.7–13.6 ms. The swell, channel motion and origin change checks still passed. This check covers one shoal and measures repetition, leaving wave realism for the unlabeled review.
 
 ### Ocean crests
 
