@@ -14,7 +14,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
-| V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. Landform diversity and long-range canopy continuity need work. |
+| V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Keyboard checks](#hidden-console) cover switching modes with a hidden HUD. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The [extended soak](#extended-soak) passed on `2ea1f68` and `6ed1869`. Repeat the [recovery checks](#recovery-checks) and verify resource bounds on the final renderer. |
@@ -278,16 +278,20 @@ The [worker check](../tooling/ground-worker-smoke.mjs) compared five pairs of Lo
 
 ### Landscape route coverage
 
-The [cold watershed flight](#cold-watershed-flight) covers one of the four [continuous routes](test-method.md#landscape-routes). Existing stills and separate site visits cover portions of the others. No blind-seed or independent review has been recorded.
+All eight [continuous flights](test-method.md#landscape-routes) started with a 400 km selection, crossed 1 km, 100 m and 2 m, included a boosted walk, retraced the route to a second landing and climbed back to 50,000 km. Chrome 159 on the M5 rendered Clear at local noon in 1920 × 1080. The High and Low runs used `76c7500` with `aster-3.9`, except for Low on Voyager and Night which included the [bay fix](#tropical-bay) in `45373f8`. Steering followed the same waypoints with real-time feedback. Input timings differed.
+
+| Route | Walk (m) | Mesh changes | Max eye correction (mm) | Landing on return (m from pick) | Objects within 60 m | Max object drift (mm) | Max water difference (mm) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Voyager · ice, lake, forest, confluence and coast | 1075 / 1080 | 25 / 47 | 0.011 / 0.007 | 2.83 / 0.40 | 1,034 | 0.525 | 4.92 |
+| Night · cape, bay, beach and tropical grove | 1649 / 1649 | 20 / 38 | 40.96 / 32.98 | 1.27 / 1.35 | 1,060 | 0.281 | 1.13 |
+| 123 · glacier, inlet, cove, open lake and spillway | 526 / 530 | 18 / 39 | 0.007 / 0.001 | 1.68 / 0.02 | 10 | 0.125 | 4.51 |
+| Aster · plateau, gorge, rockfall and dunes | 329 / 329 | 7 / 12 | 13.65 / 2.72 | 0.26 / 2.75 | 285 | 0.031 | Dry |
+
+Pairs list High then Low. The [comparison](../tooling/compare-landscape.mjs) checked water height at the same wet coordinates on the outbound and return legs and across presets. At one fixed plot per route it matched every sampled object's identity, type, size and variation. The tropical plot included seven palms, broadleaf trees and saplings. No sampled replacement breached the eye or rotation limits. These checks cover selected locations. The regular exposed sand along cold shores and abrupt thinning at a distant tropical forest edge still stand out in the stills.
+
+The eight VP8 recordings decoded with increasing timestamps. High / Low frame counts were 2,897 / 3,014 for Voyager, 3,255 / 3,057 for Night, 1,989 / 4,043 for 123 and 3,377 / 3,102 for Aster. Concurrent recording left gaps of up to 918 ms. These clips document the routes but cannot establish uninterrupted presentation or exclude brief visual defects. Independent playback review remains open.
 
 The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. Only Reed on `123` qualified then. On `aster-3.6`, [Voyager Reed](#cold-headwaters) also qualifies. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
-
-| Route | Evidence still needed |
-|---|---|
-| Cold coastal watershed | Voyager Reed has a connected route. Check the source, canopy transition and coastal breakers in motion. |
-| Tropical coast | A shallow bay, headland, palms and broadleaf understory on one approach and walk. |
-| Alpine lake and glacier | A cirque, glacier margin, snowline, sheltered and exposed shores and the basin rim. |
-| Dry canyon and dunes | A continuous descent past strata and rockfall to wind-shaped sand and scrub. |
 
 For P1, both dense-forest and breaking-surf trials on the M5 remain **Unverified**. Use the [native protocol](test-method.md#performance-and-endurance) at fixed 1920 × 1080. Report the worst trial separately for each scene, weather and preset.
 
