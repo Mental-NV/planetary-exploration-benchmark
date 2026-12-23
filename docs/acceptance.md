@@ -8,7 +8,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and two sets of four [default round trips](#default-round-trips) completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing), [local reentry](#local-reentry) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and two sets of four [default round trips](#default-round-trips) completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
 | C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. A [two-sided flight](#dry-ridge) confirmed a dry Night crest. Visual recognition remains open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) differ by at most 1 px in 54 views per preset. [Preset comparisons](#ridge-presets) agree through the moving handoff. Check shimmer during free flight. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
@@ -788,6 +788,19 @@ On 23 December 2026 headless Chrome 159 ran the following cases against `2ea1f68
 - With the worker constructor disabled, a [Low round trip](../tooling/continuous-flight.mjs) prepared the site on the main thread in 399.3 ms from click without a hold. [Terrain recovery](../tooling/terrain-recovery-smoke.mjs) rejected a replacement with unsafe clearance, retried on climb, preserved the eye and landed with 2 m clearance.
 - A separate Low round trip with a 16-second build delay held at 18 km, then reached the mesh blend 164 ms after the site became ready.
 - [Context loss](../tooling/context-loss-smoke.mjs) during descent stopped navigation, disabled flight and exposed the reload action. Reload restored a nonblank 50,000 km orbit with no GL error.
+
+### Local reentry
+
+At a new site, crossing from global to local flight built every ring and the surrounding objects on the main thread. In [four vertical descents](../tooling/reentry-smoke.mjs) the maximum gap between animation callbacks at the handoff changed as follows. Each cell represents one run on Aster in Clear at 1920 × 1080, DPR 1, Chrome 159 on Apple M5. These timings measure callback intervals, not displayed frames.
+
+| Site | Preset | `2c4eecf` | With preparation | Request to ready |
+|---|---|---:|---:|---:|
+| Mountain | Low | 393.0 ms | 18.1 ms | 535.3 ms |
+| Sea | Low | 243.2 ms | 17.4 ms | 366.7 ms |
+| Mountain | High | 986.1 ms | 18.1 ms | 1,218.6 ms |
+| Sea | High | 376.6 ms | 18.2 ms | 518.5 ms |
+
+The largest gap anywhere on the four prepared descents was 18.9 ms. Radial height decreased monotonically, lateral drift stayed below one micrometre and all four sites were ready before entry. With the worker held, steering, switching to orbit, resetting and changing quality canceled the original job. A late handoff built the site synchronously and preserved the commanded eye within 1 cm. That fallback can still stall.
 
 ### Terminator crossing
 

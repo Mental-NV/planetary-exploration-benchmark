@@ -140,7 +140,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
  gl.uniformMatrix3fv(u.swellVectors,false,SWELL_VECTORS);
  gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
- let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
+ let rings=[],frame,seed,preparedTier,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
  let elapsed=1;
  const previousWeight=()=>1-smoothRange(0,.48,elapsed);
@@ -207,16 +207,18 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  function releaseSite(){
   cancel();dispose(rings);rings=[];frame=null;seed=undefined;
  }
+ const readyFor=(target,s)=>frame===target&&seed===s&&preparedTier===quality();
  function prepare(target,s,view=projection(target)){
   cancel();
-  if(frame===target&&seed===s)return;
+  if(readyFor(target,s))return;
   dispose(rings);elapsed=1;frame=target;seed=s;rings=[];
-  const source=terrainSource(target,s,levels,quality(),view);
+  preparedTier=quality();
+  const source=terrainSource(target,s,levels,preparedTier,view);
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
- function queue(target,s,onReady,{budgeted=false,waitForProps=false}={}){
+ function queue(target,s,onReady,{budgeted=false,waitForProps=false,view=projection(target)}={}){
   if(staging)return false;
-  const tier=quality(),view=projection(target);
+  const tier=quality();
   const field=frame&&seed===s?replacementField(frame,target,s,heightAt):null;
   const requested=performance.now();
   let uploadMs=0;
@@ -239,7 +241,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
    let committed=false;
    onReady((x,y)=>meshHeight(job.rings,x,y)+(field?meshHeight(job.rings,x,y,3):0),()=>{
     if(committed)return;committed=true;dispose(rings);rings=job.rings;
-    elapsed=field?0:1;
+    elapsed=field?0:1;preparedTier=tier;
     lastBuild={readyMs:performance.now()-requested,uploadMs,tier};frame=target;seed=s;
    },preparedProps);
    if(!committed)dispose(job.rings);
@@ -374,7 +376,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
- return {initializePasses,shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
+ return {initializePasses,shadow,prepare,readyFor,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,
   stride:(from,x,y,clearance)=>safeStride(rings,from,x,y,clearance,previousWeight(),heightAt),
   stats:()=>({lastBuild,pending:!!staging,workerBusy:busy,previousWeight:previousWeight(),
    bytes:rings.reduce((n,r)=>n+r.data.byteLength+r.indices.byteLength+(r.tree?.byteLength??0),0)}),

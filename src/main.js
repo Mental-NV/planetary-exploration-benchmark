@@ -127,26 +127,26 @@ try {
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,canvasEngaged=false,landing=null,flight=null,lastDirection=null,job=0;
  let pendingLanding=null;
  const lensAt=h=>lerp(.78,.44,ease(1.6,8.8,1+h/RADIUS))*Number(tuning.fov.value);
+ const deferLanding=(view)=>{
+  const site=landing,siteSeed=seed,work={site,tier:quality.value,scheduled:false};
+  pendingLanding=work;
+  work.begin=()=>{
+   if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
+   // The previous terrain is already out of view during this transfer.
+   ground.releaseSite();props.releaseSite();
+   ground.queue(site,siteSeed,(_height,commit,staged)=>{
+    if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
+    commit();
+    props.setSite(site,siteSeed,ground.finalHeight,undefined,staged);
+    pendingLanding=null;
+    if(markLaunch&&!tour&&!globe)performance.mark('aster:launch:site-ready');
+   },{budgeted:true,waitForProps:true,view});
+  };
+ };
  const setLanding=(d=landingPoint(fromGeo(lat,lon),seed),deferred=false,pose=lastView)=>{
   pendingLanding=null;
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;rejectedStream=null;
-  if(deferred){
-   const site=landing,siteSeed=seed,work={site,scheduled:false};
-   pendingLanding=work;
-   work.begin=()=>{
-    if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
-    // No previous site can be drawn while waiting at the orbital guard.
-    ground.releaseSite();props.releaseSite();
-    ground.queue(site,siteSeed,(_height,commit,staged)=>{
-     if(pendingLanding!==work||landing!==site||seed!==siteSeed||contextLost)return;
-     commit();
-     props.setSite(site,siteSeed,ground.finalHeight,undefined,staged);
-     pendingLanding=null;
-     if(markLaunch&&!tour)performance.mark('aster:launch:site-ready');
-    },{budgeted:true,waitForProps:true});
-   };
-   return;
-  }
+  if(deferred)return deferLanding();
   ground.prepare(landing,seed,terrainProjection(landing,pose));props.setSite(landing,seed,ground.finalHeight);
  };
  const render=({motionStart}={})=>{
@@ -350,6 +350,7 @@ try {
   }
   const wide=!!globe;
   if(globe){
+   pendingLanding=null;
    landing=globe;globe=null;[lat,lon]=toGeo(landing.d);
    ground.releaseSite();props.releaseSite();
   }
@@ -841,6 +842,33 @@ try {
  function scheduleMotion(){
   if(!paused&&!navFrame){lastNav=performance.now();navFrame=requestAnimationFrame(navTick);}
  }
+ function approachLocalSite(){
+  // While braking to a hover the last few millimetres of lateral travel
+  // need not invalidate a whole site. Preserve that offset on entry.
+  const near=RADIUS*Math.hypot(...globe.d.map((v,i)=>v-landing.d[i]))<1;
+  if(pendingLanding&&(!near||pendingLanding.tier!==quality.value)){
+   pendingLanding=null;ground.cancel();
+  }
+  const ready=near&&ground.readyFor(landing,seed);
+  if(alt-surfaceAt(globe.d)>=GLOBAL_EXIT){
+   // Start the full site only when the descent has a stable destination.
+   if(!ready&&!pendingLanding&&alt<105000&&keys.has('control')&&!keys.has(' ')&&Math.hypot(nav.vx,nav.vy)<.04){
+    landing=globe;
+    deferLanding({...terrainProjection(landing),eye:GLOBAL_EXIT});
+    pendingLanding.begin();
+   }
+   return;
+  }
+  const from=globe,keep=nav;
+  // A late worker or a course change requires the exact site immediately.
+  if(!ready)setLanding(from.d);
+  else globe=null;
+  const [x,y,z]=worldToSite(landing,relief(landing.d,seed),scale(from.d,RADIUS+alt));
+  [lat,lon]=toGeo(landing.d);nav=keep;settled=true;
+  transportVelocity(nav,from,landing);
+  Object.assign(nav,rebaseView(from,landing,nav),{x,y});
+  alt=z-ground.heightAt(x,y);
+ }
  horizon.addEventListener('change',()=>{nav.level=horizon.checked;if(isLocal())scheduleMotion();});
  function navTick(now){
   navFrame=0;
@@ -854,14 +882,10 @@ try {
    const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
    transportVelocity(nav,globe,next);
    nav.yaw=transportHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
-   if(alt-surfaceAt(globe.d)<GLOBAL_EXIT){
-    // Convert back to clearance at the new origin before its first draw.
-    const keep={...nav};[lat,lon]=toGeo(globe.d);setLanding(globe.d);nav=keep;settled=true;
-    alt-=relief(landing.d,seed)+ground.heightAt(0,0);
-   }
+   approachLocalSite();
   } else if(alt>GLOBAL_ENTER){
    const p=relativeToWorld(landing,relief(landing.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
-   ground.cancel();heightBias=0;globe=landingFrame(unit(p));
+   ground.cancel();heightBias=0;rejectedStream=null;globe=landingFrame(unit(p));
    transportVelocity(nav,landing,globe);
    Object.assign(nav,rebaseView(landing,globe,nav));
    // Keep the eye on one sphere while coasting over different terrain.
@@ -904,6 +928,7 @@ try {
    return;
   }
   if(key==='o'&&isLocal()&&globe){
+   pendingLanding=null;
    [lat,lon]=toGeo(globe.d);
    orbitAttitude={yaw:nav.yaw,pitch:nav.pitch,roll:nav.roll};
    ground.releaseSite();props.releaseSite();landing=globe=null;settled=false;lastDirection=null;stop();render();return;}

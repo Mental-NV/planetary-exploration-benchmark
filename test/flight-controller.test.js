@@ -143,6 +143,29 @@ test('descending from global flight converts the eye to clearance over the new m
  assert.match(el('flight-data').textContent,/^Above surface/);
 });
 
+test('a vertical return prepares the new site early and respects a changed quality',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ probe.galleryPose({site:'sea',altitude:44000,pitch:.4,yaw:1.55});
+ probe.shiftTo(26000,-3500,44000);
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ press('p');press('shift');step(50);
+ el('window').keyup({key:'shift'});
+ const initial=unit(probe.view().eye);
+ press('control');step(50);
+ assert.ok(probe.nav().global);
+ assert.equal(probe.stats().terrain.lastBuild.tier,'low');
+ el('quality').value='medium';step(50);
+ assert.equal(probe.stats().terrain.lastBuild.tier,'medium');
+ assert.ok(probe.nav().global);
+ const prepared=probe.stats().terrain.lastBuild;
+ for(let i=0;i<80&&probe.nav().global;i++)step(50);
+ assert.ok(!probe.nav().global);
+ assert.equal(probe.stats().terrain.lastBuild,prepared);
+ assert.ok(RADIUS*Math.hypot(...unit(probe.view().eye).map((v,i)=>v-initial[i]))<.01);
+ assert.ok(Math.abs(probe.eyeClearance()-probe.nav().alt)<.01);
+});
+
 test('switching to orbit and descending again preserves the global flight pose',async()=>{
  for(const height of [23000,50000,110000,160000]){
   const {step,el,probe}=await controller();
