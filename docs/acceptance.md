@@ -27,7 +27,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
-| V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
+| V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) now include roots, grass and moving foliage. Trees receive shade. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Review glint across the horizon. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
@@ -142,6 +142,14 @@ The [browser comparison](../tooling/headwater-smoke.mjs) used Chrome 159 on Appl
 The [rim scan](../test/inland-water.test.js) found raised riverbanks just inside the lake outline on 1,356 of 11,520 bearings with `aster-3.4`. The worst bed was 17.44 m above lake level. With `aster-3.5`, all 34,560 inner samples were underwater. Every lake had one upstream inlet and one downstream outlet. Each dry rim sample was above lake level. This checks the immediate rim. Lower ground can occur farther beyond the rim.
 
 Chrome 159 on Apple M5, High 1920 × 1080, Clear, showed water but labeled all eight [rim probes](../tooling/lake-rim-smoke.mjs) as land on `6825d17`. The eye was 18.61–18.70 m above lake level. On the corrected bed all eight reported inland water and held the eye within 1 mm of 2 m with waves at both 0 and 3. No object roots were found within 25 m. A separate [controller descent](../test/target-controller.test.js) to the Aster Reed probe confirmed water before launch and arrived in hover mode.
+
+### Contact shadows
+
+The [contact probe](../tooling/contact-smoke.mjs) compared five matched Aster views against `00a6cc9` on Chrome 159, Apple M5, High 1920 × 1080. With wind off, enabling shadows darkened **105,222** pixels by four or more green levels in the 960 × 960 grass crop, up from zero. The rock shadow changed from a broad blur to a tighter patch extending away from the sun. The average green change rose from 2.57 to 4.33 levels around the roots and from 0.38 to 6.22 in the crown. The backlit tree now shows shaded forks and brighter exposed leaves. Thin blade tips can still cast broken shadows.
+
+At wind 3, 12,486 grass pixels changed by at least four levels across 0.5 s while the corresponding unshadowed values stayed constant. The 96-frame sequence rewound exactly. All five views repeated the green channel after a 5 m east and 4 m north detour. The wind pass used 4–8 draws and 4,029–37,799 triangles. With still air and a fixed pose, the second frame reused both depth tiles. Per-view upper medians of eight 960 × 960 readbacks including rendering ranged from 8.2 to 16.2 ms, previously 7.1 to 16.2 ms.
+
+All twelve staged versus fresh placement checks matched pixel for pixel. The forest replay returned to the original High view after quality changes. One stability cycle restored the initial tracked allocation counts including the extra buffer. A longer run on this resource layout remains open.
 
 ### Woodland floor
 

@@ -19,29 +19,13 @@ uniform bool depthOnly;
 uniform int cloudSteps;
 uniform float weather,windScale;
 uniform vec3 sun, worldCamera;
-uniform mat3 tangentToWorld, shadowBasis, waveVectors;
+uniform mat3 tangentToWorld, waveVectors;
 uniform vec3 wavePhase;
 uniform bool swellPatch;
 uniform vec3 swellInfo,swellPhase;
 uniform mat3 swellVectors;
-uniform sampler2D shadowDepth;
 uniform sampler2D reflectedSky;
-uniform vec3 shadowOrigin;
-uniform float shadowSpan;
-float foliageShadow(vec3 p){
- if(shadowSpan<=0.)return 0.;
- vec3 q=transpose(shadowBasis)*(p-shadowOrigin)/(2.*shadowSpan)+.5;
- float rim=1.-smoothstep(.41,.49,max(abs(q.x-.5),abs(q.y-.5)));
- if(rim<=0.||q.z<0.||q.z>1.)return 0.;
- float blocked=0.;
- vec2 size=vec2(textureSize(shadowDepth,0)),texel=q.xy*size-.5,f=fract(texel);
- for(int i=0;i<4;i++){
-  vec2 corner=vec2(i&1,i>>1),weight=mix(1.-f,f,corner);
-  vec2 uv=(floor(texel)+corner+.5)/size;
-  blocked+=weight.x*weight.y*step(texture(shadowDepth,uv).r+.00062,q.z);
- }
- return blocked*rim;
-}
+#include <prop-shadow>
 uniform highp sampler2D ridgeDepth;
 uniform mat3 ridgeBasis;
 uniform vec3 ridgeOrigin;
@@ -494,7 +478,7 @@ void main(){
   ground=mix(ground,sand*mix(1.,.43,damp),bank);
  }
  float lit=.035+1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(groundN,sunLocal))+.10,detail);
- lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
+ lit*=1.-.53*foliageShadow(localPos,.00062)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float edge=clamp(.65*fwidth(waterline),.0025,1.5);
  float ocean=1.-smoothstep(-edge,edge,waterline);
  vec3 sea=waterAlbedo(waterline,network,deposits,wNormal);

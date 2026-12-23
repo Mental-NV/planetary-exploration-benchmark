@@ -233,7 +233,7 @@ try {
   if(pixel){marker.style.left=pixel[0]*canvas.clientWidth/w+'px';marker.style.top=pixel[1]*canvas.clientHeight/h+'px';}
   if(diagnostics.checked)gpu.begin();
   const treeDensity=vegetation.checked?Number(tuning['vegetation-density'].value):0;
-  const shadow=props.shadow({frame:landing,cameraLocal:localCamera,sun,alt,
+  const shadow=props.shadow({frame:landing,cameraLocal:localCamera,sun,alt,wind,seconds,
    enabled:shadowEnabled&&vegetation.checked,density:treeDensity,preset:quality.value});
   shadowCasters=shadow?.casters??0;
   const ridge=shadowEnabled?ground.shadow(sun,localCamera,alt):null;
@@ -291,8 +291,8 @@ try {
    if(now-lastMeasure>500){
     lastMeasure=now;
     const median=percentile(frameTime,.5);
-    const counts=ground.counts(),furn=props.counts();
-    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(2+(activeCloud?1:0)+counts.draws+furn.draws)+' draws · '+(2+(activeCloud?1:0)+counts.triangles+furn.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
+    const counts=ground.counts(),furn=props.counts(),casters=props.shadowCounts();
+    perfOutput.textContent=w+'×'+h+' · '+(median?(1000/median).toFixed(0)+' render calls/s median · '+median.toFixed(1)+' ms · ':'')+(2+(activeCloud?1:0)+counts.draws+furn.draws+casters.draws)+' draws · '+(2+(activeCloud?1:0)+counts.triangles+furn.triangles+casters.triangles).toLocaleString()+' triangles submitted · '+furn.instances.toLocaleString()+' instances · '+counts.rings+' terrain rings';
     const terrain=ground.stats();
     perfOutput.textContent+=' · '+quality.value+' '+Math.round(bufferScale*100)+'% · '+(hdr?'HDR':'8-bit')+
      ' · '+(terrain.bytes/1048576).toFixed(1)+' MiB terrain arrays'+(terrain.pending?' · preparing site':'');
@@ -712,7 +712,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {hdr,bufferScale,worldVersion:WORLD_VERSION,terrain:ground.stats(),ground:ground.counts(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {hdr,bufferScale,worldVersion:WORLD_VERSION,terrain:ground.stats(),ground:ground.counts(),propShadows:props.shadowCounts(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;

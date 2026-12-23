@@ -1,4 +1,5 @@
 import {makeTerrainShadow} from './terrain-shadow.js';
+import {propShadow,shadowUniforms} from './prop-shadow.js';
 import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
 import {MESH_START,smoothRange} from './flight.js';
@@ -122,9 +123,10 @@ export function visibleBatch({min,max},eye,planes,margin=.1){
  return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-margin);
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
- const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
+ const program=makeProgram(vert,frag.replace('#include <prop-shadow>',propShadow)),bindWater=waterUniforms(gl,program);
+ const bindShadow=shadowUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
- const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky'])u[name]=gl.getUniformLocation(program,name);
  u.wakeCount=gl.getUniformLocation(program,'wakeCount');
  u.flatten=gl.getUniformLocation(program,'flatten');
@@ -316,12 +318,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
    gl.uniform3fv(u.ridgeOrigin,ridge.anchor);
    lastCounts.draws+=ridge.draws;lastCounts.triangles+=ridge.triangles;
   }
-  gl.uniform1f(u.shadowSpan,shadow?.span??0);
-  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,shadow?.depth??null);gl.uniform1i(u.shadowDepth,2);
-  if(shadow){
-   gl.uniformMatrix3fv(u.shadowBasis,false,shadow.basis);
-   gl.uniform3fv(u.shadowOrigin,shadow.origin);
-  }
+  bindShadow(shadow);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(u.waveScale,waveScale);
   gl.uniform3fv(u.wavePhase,waterWavePhases(worldCamera,seconds));
