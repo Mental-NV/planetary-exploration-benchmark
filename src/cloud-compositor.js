@@ -101,7 +101,9 @@ vec4 filteredCloud(){
  float total=0.,nearest=2.;
  for(int i=0;i<9;i++){
   vec2 tap=floor(p+.5)+vec2(i%3-1,i/3-1),at=(tap+.5)/size;
-  vec2 weight=1.5-abs(tap-p);
+  // Cap the centre of the tent so a single jittered ray cannot
+  // dominate. The outer taps still fade to zero as the window moves.
+  vec2 weight=min(vec2(.90),1.5-abs(tap-p));
   float dz=abs(texture(sceneDepth,at).r-center);
   float w=weight.x*weight.y/(1.+dz*dz*24000.);
   vec4 c=texture(volume,at);

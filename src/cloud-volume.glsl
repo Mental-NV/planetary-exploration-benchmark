@@ -106,10 +106,12 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
  }
  // Neighboring rays cover the whole interval. Restricting the offset
  // to its center leaves gaps that line up into layers at grazing angles.
- ivec2 pixel=ivec2(gl_FragCoord.xy);
- float phase=hash(ivec3(pixel/3,0),971u);
- int stratum=(pixel.x%3)*3+pixel.y%3;
- float jitter=fract(phase+float(stratum)*(4./9.))-.5;
+ // Offset neighbours by close to four and three ninths of a step so
+ // the 3x3 filter covers the interval. Vary phase smoothly over six
+ // pixels to break up repeating stripes without hard tile boundaries.
+ vec2 pixel=floor(gl_FragCoord.xy);
+ float phase=noise(vec3(pixel/6.,0.),971u);
+ float jitter=fract(dot(pixel,vec2(.442,.318))+phase)-.5;
  float trans=1.;
  vec3 lit=vec3(0.);
  // During the tour fade, let optical depth go to zero continuously.
