@@ -26,7 +26,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
 | W2b · Geographic plausibility | Fail | All eight [profiles](#river-profiles) contain stretches where the generator raises the riverbed above sea level over submerged terrain. Check the rim, spillway and valley sides after changing the generator. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. Check both banks, tile edges, picks and wet/dry agreement across the orbital blend. |
-| V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. Atmospheric absorption, twilight and night need review. |
+| V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
 | V2b · Water appearance | Partial | Ocean reflections and [depth-based shading](../src/ground.glsl) are present. Compare glint, shoals, visible beds and the sediment transition at a fixed mouth. |

@@ -7,7 +7,7 @@ import {makeGroundRenderer} from './ground.js';
 import {makePropsRenderer} from './props-renderer.js';
 import {biomeClimate,classifyBiome,BIOMES} from './biomes.js';
 import {findDestination,findMountainVista,MOUNTAIN_SITE} from './destinations.js';
-import {CINEMATIC_DURATION,cinematicPlan,tourMomentum,cinematicElapsed,sunAtHour,solarViewHours} from './tour.js';
+import {CINEMATIC_DURATION,cinematicPlan,tourMomentum,cinematicElapsed,sunAtHour,solarViewHours,polarLight,localLightHour} from './tour.js';
 import {PRESETS,resolution,percentile,adaptiveResolution} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
@@ -81,6 +81,7 @@ try {
  let nav=makeNavigation(),settled=false,navFrame=0,lastNav=0,tour=null,tourFrame=0,globe=null;
  let seconds=0,solarHours=12,lastRender=performance.now(),paused=false,targetPoint=null,orbitView=null;
  const solar=document.querySelector('#solar'),solarRate=document.querySelector('#solar-rate'),weather=document.querySelector('#weather'),quality=document.querySelector('#quality');
+ const lightLabel=document.querySelector('#light-label'),sunrise=document.querySelector('#sunrise'),sunset=document.querySelector('#sunset');
  const tuning=Object.fromEntries(['cloud-density','wind','waves','fov','exposure','terrain-detail','vegetation-density'].map(key=>[key,document.getElementById(key)]));
  const diagnostics=document.querySelector('#diagnostics'),perfOutput=document.querySelector('#perf'),flightData=document.querySelector('#flight-data');
  const horizon=document.querySelector('#horizon');
@@ -101,6 +102,7 @@ try {
  let lastSwap=null,lastView=null,shadowEnabled=true,shadowCasters=0;
  let frameTime=[],lastMeasure=0;
  const currentSun=()=>sunAtHour(solarHours);
+ const lightDirection=()=>targetPoint&&!landing?targetPoint:unit(previousCamera);
  const isLocal=()=>landing && settled && !flight && !tour;
 
  let orbitAttitude=null;
@@ -234,6 +236,11 @@ try {
   previousCamera=worldCamera;
   speed=lerp(speed,instant,1-Math.exp(-dt*5));
   const solarTime=localClock(localSolarTime(worldCamera,sun)),rho=densityRatio(worldCamera)*100;
+  const polar=polarLight(lightDirection()),label=polar??'Set local light…';
+  if(lightLabel.textContent!==label){
+   lightLabel.textContent=label;
+   sunrise.disabled=sunset.disabled=!!polar;
+  }
   const speedLabel=speed>1000?(speed/1000).toFixed(1)+' km/s':Math.round(speed)+' m/s';
   flightData.textContent=(landing&&alt<=30000?'Above surface':'Mean radius datum')+' · '+speedLabel+' · '+solarTime+' solar time · '+rho.toFixed(1)+'% air density';
   const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
@@ -426,10 +433,9 @@ try {
  const localLight=document.querySelector('#local-light');
  localLight.addEventListener('change',()=>{
   if(!localLight.value)return;
-  const direction=targetPoint&&!landing?targetPoint:previousCamera?unit(previousCamera):fromGeo(lat,lon);
-  const target=solarViewHours(direction)[localLight.value];
+  const target=localLightHour(lightDirection(),localLight.value);
   localLight.value='';
-  if(target===null){status.textContent='The sun does not cross this elevation here.';return;}
+  if(target===null)return;
   restore=null;solarHours=target;solar.value=String(target);solarRate.value='0';render();
  });
  adapt.addEventListener('change',render);

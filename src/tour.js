@@ -10,6 +10,12 @@ export function sunAtHour(hour){
  const angle=(hour-12)*Math.PI/12,c=Math.cos(angle),s=Math.sin(angle);
  return unit([.271*c+.617*s,.739,.617*c-.271*s]);
 }
+// With fixed solar declination, the sine of the polar circle's latitude
+// equals the horizontal component of the unit sun direction.
+const polarLimit=Math.sqrt(1-sunAtHour(12)[1]**2);
+export function polarLight([,y]){
+ return y>=polarLimit?'Polar day':y<=-polarLimit?'Polar night':null;
+}
 // Convert a location and requested sun elevation to the global sun-slider
 // times. A polar location can have no crossing at the chosen elevation.
 export function solarViewHours([x,y,z],target=.045){
@@ -20,6 +26,13 @@ export function solarViewHours([x,y,z],target=.045){
  if(!Number.isFinite(edge)||Math.abs(edge)>1)return {noon:hour(center),dawn:null,dusk:null};
  const reach=Math.acos(edge);
  return {noon:hour(center),dawn:hour(center-reach),dusk:hour(center+reach)};
+}
+export function localLightHour(direction,preset){
+ const hours=solarViewHours(direction);
+ if(preset==='noon')return hours.noon;
+ if(polarLight(direction))return null;
+ // On short days the sun may cross the horizon without reaching 2.6°.
+ return hours.dawn===hours.dusk?solarViewHours(direction,0)[preset]:hours[preset];
 }
 function sunsetHour(direction){
  const t=solarViewHours(direction,.05);
