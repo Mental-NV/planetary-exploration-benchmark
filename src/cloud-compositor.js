@@ -24,6 +24,7 @@ uniform highp sampler2D sceneDepth;
 #include <planet-noise>
 #include <cloud-volume>
 #include <atmosphere>
+#include <scene-output>
 ${cloudGrid}
 void main(){
  if(hemisphere){
@@ -62,7 +63,10 @@ void main(){
   float span=limits.y-limits.x-(diagnostic==2?limits.w-limits.z:0.);
   float q=floor(max(0.,span)*63710.+.5);
   outColor=vec4(floor(q/256.)/255.,mod(q,256.)/255.,surface>0.?1.:0.,1.);
- }else outColor=cloudLayer(camera,ray,surface);
+ }else{
+  vec4 cloud=cloudLayer(camera,ray,surface);
+  outColor=vec4(sceneOutput(cloud.rgb),cloud.a);
+ }
 }
 `;
 const combine=`#version 300 es
@@ -101,6 +105,9 @@ vec4 filteredCloud(){
   float dz=abs(texture(sceneDepth,at).r-center);
   float w=weight.x*weight.y/(1.+dz*dz*24000.);
   vec4 c=texture(volume,at);
+  // Decode before interpolation so dark clouds retain their gradients
+  // in the 8-bit path. Opacity stays linear.
+  if(!hdr)c.rgb=c.rgb*c.rgb*4.;
   if(dz<nearest){best=c;nearest=dz;}
   sum+=c*w;total+=w;
  }
@@ -125,7 +132,7 @@ export function makeCloudCompositor(gl,program,expand,hdr){
  const f=Object.fromEntries(['sceneColor','volume','sceneDepth','exposure','hdr','cloudy','eyeInView','rayScale'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
- let dims='',size=[0,0];
+ let dims='',size=[0,0],packedVolume=false;
  function texture(tex,w,h,format,internal,type,filter){
   gl.bindTexture(gl.TEXTURE_2D,tex);
   gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,null);
@@ -185,6 +192,7 @@ export function makeCloudCompositor(gl,program,expand,hdr){
  function end({alt,w,h,cw,ch,sun,camera,rightDir,upDir,forwardDir,seed,weather,lens,seconds,groundMix,cloudSteps,exposure,wind,diagnostic=0}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
   if(weather>0){
+   packedVolume=!hdr&&diagnostic===0;
    gl.bindFramebuffer(gl.FRAMEBUFFER,cloudFbo);gl.viewport(0,0,cw,ch);
    gl.useProgram(cloud);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,depth);gl.uniform1i(c.sceneDepth,0);
    gl.uniform2f(c.viewport,w,h);gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);gl.uniform1i(c.diagnostic,diagnostic);
@@ -209,7 +217,9 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,cloudFbo);
   gl.readPixels(Math.floor(size[0]/2),Math.floor(size[1]/2),1,1,gl.RGBA,hdr?gl.FLOAT:gl.UNSIGNED_BYTE,data);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,prior);
-  return {size:[...size],rgba:hdr?Array.from(data,v=>Math.round(255*Math.min(1,v))):[...data]};
+  const rgba=hdr?Array.from(data,v=>Math.round(255*Math.min(1,v))):[...data];
+  if(packedVolume)for(let k=0;k<3;k++)rgba[k]=Math.min(255,Math.round(4*rgba[k]**2/255));
+  return {size:[...size],rgba};
  }
  return {begin,end,centerPixel,reflectSky};
 }

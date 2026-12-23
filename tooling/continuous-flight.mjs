@@ -11,6 +11,8 @@ const traceMode=process.env.PLANET_TRACE==='1';
 const warmup=process.env.PLANET_WARMUP===undefined?traceMode:process.env.PLANET_WARMUP==='1';
 const fixed1080=process.env.PLANET_FIXED_1080==='1';
 const walk=process.env.PLANET_FLIGHT_WALK==='1';
+const night=process.env.PLANET_NIGHT==='1';
+assert.ok(!night||walk,'The night check needs the ground walk and camera samples');
 const launchDelay=Number(process.env.PLANET_LAUNCH_DELAY??0);
 const launchFallback=process.env.PLANET_LAUNCH_FALLBACK==='1';
 const requireUnimpeded=process.env.PLANET_REQUIRE_UNIMPEDED==='1'||launchDelay===0;
@@ -57,6 +59,12 @@ try {
  if(weather!==undefined){
   await page.locator('#weather').evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},weather);
  }
+ if(night)await page.evaluate(()=>{
+  // Local midnight at the Aster automatic landing, to the nearest slider tick.
+  const solar=document.querySelector('#solar'),adapt=document.querySelector('#adapt');
+  solar.value='2.3';solar.dispatchEvent(new Event('input',{bubbles:true}));
+  adapt.checked=true;adapt.dispatchEvent(new Event('change',{bubbles:true}));
+ });
  if(traceMode)await page.bringToFront();
  const config=await page.evaluate(()=>{
   const g=document.querySelector('canvas').getContext('webgl2');
@@ -77,7 +85,7 @@ try {
    'blink.user_timing','devtools.timeline','disabled-by-default-devtools.timeline.frame','cc','viz'
   ]}
  });
- const beginEvidence=()=>page.evaluate(({statsOnly,traceMode,walk})=>{
+ const beginEvidence=()=>page.evaluate(({statsOnly,traceMode,walk,night})=>{
   const canvas=document.querySelector('canvas'), samples=[];
   let moving=true,recorder=null,ready=null,recordingStartedMs=null,phaseWas='idle';
   const marks=new Set();
@@ -86,6 +94,7 @@ try {
    if(!moving)return;
    const nav=window.planetProbe.nav();
    const snapshot=walk?{view:planetProbe.view(),clearance:planetProbe.eyeClearance(),grounded:nav.grounded}:null;
+   if(night)snapshot.environment=planetProbe.environment();
    samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase,...snapshot,
     foreground:traceMode?document.hasFocus()&&!document.hidden:undefined});
    if(traceMode){
@@ -120,7 +129,7 @@ try {
    recorder.start(1000);
   }
   window.flightEvidence=async()=>{moving=false;recorder?.stop();return {samples,recordingStartedMs,video:ready?await ready:null,marks:performance.getEntriesByType('mark').filter(x=>x.name.startsWith('aster:')).map(x=>({name:x.name,ms:x.startTime}))};};
- },{statsOnly,traceMode,walk});
+ },{statsOnly,traceMode,walk,night});
  await beginEvidence();
  const rendered=async(button)=>page.evaluate(name=>{
   const c=document.querySelector('canvas'),g=c.getContext('webgl2');
@@ -232,11 +241,26 @@ try {
   for(const f of frames)if(f.clearance!==null){
    assert.ok(f.clearance>=1.99&&(!f.grounded||Math.abs(f.clearance-2)<.01),JSON.stringify(f));
   }
+  if(night){
+   const target=2.1+.22*Number(config.weather);
+   let step=0;
+   for(const [i,f] of frames.entries()){
+    const {exposure,sun,solarHours}=f.environment;
+    assert.equal(solarHours,2.3);
+    assert.ok(dot(unit(f.view.eye),sun)<-.18,'Eye crossed into twilight');
+    assert.ok(exposure>=1&&exposure<=target+1e-6);
+    if(i)step=Math.max(step,Math.abs(exposure-frames[i-1].environment.exposure));
+   }
+   const ground=frames.filter(f=>f.grounded&&f.clearance!==null);
+   assert.ok(ground.length>0&&Math.abs(ground.at(-1).environment.exposure-target)<.01);
+   assert.ok(frames.at(-1).environment.exposure<1.01);
+   console.log('Night exposure',target,'maximum step',step);
+  }
  }
  const {samples,video,marks,recordingStartedMs}=await page.evaluate(()=>window.flightEvidence());
  // Preserve expensive evidence even if a later acceptance gate fails.
  const raw={revision,config,ground,groundWalk,orbit,errors,marks,samples,recordingStartedMs,
-  mode:{traceMode,warmup,fixed1080,walk,reentry,statsOnly,launchDelay,launchFallback,requireUnimpeded}};
+  mode:{traceMode,warmup,fixed1080,walk,night,reentry,statsOnly,launchDelay,launchFallback,requireUnimpeded}};
  await writeFile(dir+'/flight-raw.json',JSON.stringify(raw,null,2));
  if(video)await writeFile(dir+'/continuous-flight.webm',Buffer.from(video,'base64'));
  if(walk)checkRoute(samples);

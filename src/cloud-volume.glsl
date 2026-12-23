@@ -144,7 +144,11 @@ vec4 cloudLayer(vec3 camera,vec3 ray,float surface){
    // cloud. Attenuate the contrast of distant lobes in that path.
    float haze=smoothstep(.0019,.017,fromEye)*(1.-smoothstep(18000.,65000.,h));
    float light=mix(.16+(.59+scatter)*shadow,.53+.31*scatter,haze);
-   vec3 tint=mix(vec3(.021,.036,.066),vec3(.91,.97,1.04)*light,illum);
+   // In planetary shadow only diffuse skylight remains. Exposed tops
+   // receive more of it than dense cores or the underside of the deck.
+   float top=smoothstep(2200.,6100.,(length(p)-1.)*6371000.);
+   float ambient=(1.+.67*top)/(1.+.25*den);
+   vec3 tint=mix(vec3(.0035,.0052,.0094)*ambient,vec3(.91,.97,1.04)*light,illum);
    lit+=trans*opacity*tint;
    trans*=1.-opacity;
   }
