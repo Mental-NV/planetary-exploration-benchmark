@@ -45,6 +45,56 @@ test('real button round trip preserves eye and all axes, including pause and res
  for(const pair of changes)samePose(...pair);
 });
 
+for(const mode of ['walking','local flight','global flight']){
+ test('pause freezes '+mode+' and resumes on the next simulation step',async()=>{
+  async function run(pause){
+   const {el,probe,step}=await controller();
+   el('quality').value='low';
+   el('solar-rate').value='900';
+   if(mode==='walking')probe.walkTo(0,0);
+   else probe.manualAt(mode==='local flight'?120:25000);
+   const press=key=>el('window').keydown({key,preventDefault(){}});
+   press('w');
+   if(mode!=='walking'){press(' ');press('e');}
+   for(let i=0;i<5;i++)step(16);
+   assert.equal(probe.nav().global,mode==='global flight');
+   const view=probe.view(),env=probe.environment();
+   if(pause){
+    press('p');
+    for(let i=0;i<20;i++)samePose(view,step(50));
+    assert.deepEqual(probe.environment(),env);
+   }
+   for(const key of ['w',' ','e'])el('window').keyup({key});
+   if(pause){
+    samePose(view,step(2000));
+    press('p');
+    samePose(view,probe.view());
+   }
+   const next=step(16);
+   assert.notDeepEqual(next.eye,view.eye);
+   return {next,env:probe.environment()};
+  }
+  const continuous=await run(false),resumed=await run(true);
+  samePose(continuous.next,resumed.next);
+  assert.deepEqual(resumed.env,continuous.env);
+ });
+}
+
+test('pause holds a pending terrain replacement and retries it on resume',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ probe.shiftTo(1400,0,100);
+ assert.ok(probe.stats().terrain.pending);
+ const view=probe.view();
+ const toggle=()=>el('window').keydown({key:'p'});
+ toggle();step(500);
+ assert.equal(probe.lastSwap(),null);
+ samePose(view,probe.view());
+ toggle();step(16);
+ assert.ok(probe.lastSwap());
+ samePose(view,probe.view());
+});
+
 import {coordinateTarget,projectMarker,orbitalPick} from '../src/navigation.js';
 test('marker and click are inverse across aspect ratios and hide the far hemisphere',()=>{
  const v={worldCamera:[9,0,0],f:[-1,0,0],r:[0,0,-1],up:[0,1,0],lens:.44};

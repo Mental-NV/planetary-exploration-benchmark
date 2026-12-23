@@ -1,10 +1,9 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-lake';
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:960,height:600}});
  const errors=[];
@@ -33,6 +32,7 @@ try {
  assert.ok(!dry.wet&&dry.local===0);
  await capture(46,'water','above-water');
  const pre=await page.evaluate(()=>window.planetProbe.lakeSamples());
+ await page.keyboard.press('p'); // Resume after the fixed-time captures.
  await page.evaluate(()=>window.planetProbe.shiftTo(7599,0,46));
  await page.keyboard.down('a');
  await page.waitForFunction(()=>window.planetProbe.lastSwap()?.moving,null,{timeout:18000});

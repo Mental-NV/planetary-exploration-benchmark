@@ -137,8 +137,14 @@ try {
   if(contextLost||gl.isContextLost())return;
   const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
-  if(!paused){seconds+=dt;if(!preserveFirstEye)heightBias=settleTerrainBias(heightBias,dt);if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;}
-  if(!preserveFirstEye&&(!paused||navFrame||keys.size))ground.advance(dt);
+  if(!paused){
+   seconds+=dt;
+   if(!preserveFirstEye){
+    heightBias=settleTerrainBias(heightBias,dt);
+    ground.advance(dt);
+   }
+   if(!tour)solarHours=(solarHours+dt*Number(solarRate.value)/3600)%24;
+  }
   preserveFirstEye=false;
   if(restore&&!paused){
    restore.elapsed+=dt;
@@ -250,7 +256,10 @@ try {
   }
   const displayedAltitude=isLocal()&&!globe?clearance():alt;
   telemetry.textContent=region+' · '+(displayedAltitude>=1000?Math.round(displayedAltitude/1000).toLocaleString()+' km':displayedAltitude.toFixed(1)+' m')+' · '+(coords[0]*180/Math.PI).toFixed(3)+'° lat, '+(coords[1]*180/Math.PI).toFixed(3)+'° lon'+terrainType;
-  hints.textContent=tour?'C / Esc stop tour':isLocal()?'WASD move · Drag look · Space / Ctrl altitude · Shift boost · Q/E roll':flight?'Flight in progress · R to reset':'Drag to orbit · Scroll to zoom · Double-click a destination · R reset';
+  hints.textContent=paused&&!flight?'Paused · P to resume':
+   tour?'C / Esc stop tour':
+   isLocal()?'WASD move · Drag look · Space / Ctrl altitude · Shift boost · Q/E roll':
+   flight?'Flight in progress · R to reset':'Drag to orbit · Scroll to zoom · Double-click a destination · R reset';
   if(diagnostics.checked){
    if(dt>0&&now>lastMeasure){
     frameTime.push(gap);if(frameTime.length>100)frameTime.shift();
@@ -674,7 +683,7 @@ try {
   destination.value='pin';selectPoint(pick);
  });
  canvas.addEventListener('pointerdown',e=>{canvas.focus({preventScroll:true});canvasEngaged=true;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
- canvas.addEventListener('pointermove',e=>{if(!drag||flight||tour)return;
+ canvas.addEventListener('pointermove',e=>{if(!drag||flight||tour||(paused&&isLocal()))return;
   const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
   if(isLocal()){nav.yaw-=dx*.004;nav.pitch=clamp(nav.pitch+dy*.004,-1.52,1.52);}
   else if(!landing){orbitAttitude=null;lon-=dx*.005;lat=clamp(lat+dy*.005,-1.55,1.55);}
@@ -692,7 +701,7 @@ try {
  function rebaseIfNeeded(){
   const walking=nav.grounded;
   const radius=walking?32:streamRadius(alt);
-  const canSwap=()=>isLocal()&&!globe&&nav.grounded===walking&&
+  const canSwap=()=>!paused&&isLocal()&&!globe&&nav.grounded===walking&&
    (walking||alt>EYE_HEIGHT)&&Math.hypot(nav.x,nav.y)>=(walking?radius:streamRadius(alt));
   if(!canSwap()||ground.previousWeight()>0)return;
   if(rejectedStream&&rejectedStream.site===landing&&rejectedStream.walking===walking&&
@@ -743,12 +752,12 @@ try {
   },{budgeted:true,waitForProps:walking});
  }
  function scheduleMotion(){
-  if(!navFrame){lastNav=performance.now();navFrame=requestAnimationFrame(navTick);}
+  if(!paused&&!navFrame){lastNav=performance.now();navFrame=requestAnimationFrame(navTick);}
  }
  horizon.addEventListener('change',()=>{nav.level=horizon.checked;if(isLocal())scheduleMotion();});
  function navTick(now){
   navFrame=0;
-  if(contextLost||gl.isContextLost()||!isLocal()||(!keys.size&&!needsMotion(nav)))return;
+  if(paused||contextLost||gl.isContextLost()||!isLocal()||(!keys.size&&!needsMotion(nav)))return;
   const dt=clamp((now-lastNav)/1000,0,.05);
   lastNav=now;
   nav.level=horizon.checked;
@@ -782,7 +791,19 @@ try {
   if(key==='escape'&&tour){endTour();return;}
   if(key==='escape'&&e.target===canvas&&!document.body.classList.contains('hud-hidden')){panelToggle.focus();return;}
   if(key==='f'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return;}
-  if(key==='p'){if(flight||lastDirection!==null)startFlight();else {paused=!paused;lastRender=performance.now();render();if(!paused&&isLocal())scheduleMotion();}return;}
+  if(key==='p'){
+   if(flight||lastDirection!==null){startFlight();return;}
+   paused=!paused;
+   drag=null;
+   lastNav=lastRender=performance.now();
+   render();
+   if(!paused&&isLocal()){
+    // A replacement that finished during pause was discarded without moving the eye.
+    rebaseIfNeeded();
+    scheduleMotion();
+   }
+   return;
+  }
   if(key==='o'&&isLocal()&&globe){
    [lat,lon]=toGeo(globe.d);
    alt+=referenceHeight(globe.d,alt);

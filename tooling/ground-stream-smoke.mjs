@@ -1,7 +1,6 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:520,height:340}});
  const errors=[];
@@ -9,7 +8,6 @@ try {
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
  await page.goto('http://127.0.0.1:4173/?qa'+(process.env.PLANET_WALK_MOUNTAIN==='1'?'#mountain':''));
  await page.waitForFunction(()=>document.documentElement.dataset.rendered==='true',null,{timeout:35000});
- await page.keyboard.press('p');
  await page.evaluate(()=>{
   document.querySelector('#quality').value='low';
   document.querySelector('#weather').value='0';

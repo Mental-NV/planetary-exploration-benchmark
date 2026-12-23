@@ -1,7 +1,6 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:720,height:480}});
  const errors=[];
@@ -10,7 +9,6 @@ try {
  await page.goto('http://127.0.0.1:4173/?qa');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
- await page.keyboard.press('p');
  // CPU-rendered cloud frames can starve the input loop; the collision
  // regression does not depend on cloud rendering or framebuffer density.
  await page.evaluate(()=>{
@@ -31,8 +29,7 @@ try {
  await page.keyboard.up('a');
  const inMotion=await page.evaluate(()=>window.planetProbe.lastSwap());
  assert.ok(inMotion.oldX>=7600&&inMotion.firstProps>0,JSON.stringify(inMotion));
- // Paused weather keeps the measured swap correction from decaying in time,
- // making this a regression for the actual world-camera clearance.
+ // Check the recorded correction at commit, before it relaxes in flight.
  assert.ok(Math.abs(inMotion.correction)>.05,JSON.stringify(inMotion));
  await page.keyboard.down('Control');
  await page.keyboard.down('Shift');

@@ -1,7 +1,6 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:800,height:500}});
  const errors=[];
@@ -11,7 +10,33 @@ try {
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.locator('#quality').evaluate(el=>{el.value='low';el.dispatchEvent(new Event('change',{bubbles:true}));});
+ await page.locator('#solar-rate').evaluate(el=>{el.value='900';el.dispatchEvent(new Event('change'));});
+ const snapshot=()=>page.evaluate(()=>({view:planetProbe.view(),env:planetProbe.environment(),nav:planetProbe.nav()}));
+ const moved=state=>page.waitForFunction(eye=>planetProbe.view().eye.some((v,i)=>v!==eye[i]),state.view.eye,{timeout:5000});
+ async function checkPause(mode){
+  const start=await snapshot();
+  await page.keyboard.down('w');
+  await moved(start);
+  await page.keyboard.press('p');
+  const paused=await snapshot();
+  assert.match(await page.locator('#hints').textContent(),/P to resume/);
+  await page.mouse.move(600,250);
+  await page.mouse.down();
+  await page.mouse.move(660,280);
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await snapshot(),paused,mode+' changed while paused');
+  await page.keyboard.press('p');
+  await moved(paused);
+  await page.keyboard.up('w');
+  const resumed=await snapshot();
+  assert.ok(resumed.env.seconds>paused.env.seconds&&resumed.env.solarHours!==paused.env.solarHours);
+ }
  const at=a=>page.evaluate(a=>window.planetProbe.manualAt(a),a);
+ await page.evaluate(()=>window.planetProbe.walkTo(0,0));
+ await checkPause('walking');
+ await at(100);
+ await checkPause('local flight');
  await at(22990);
  await page.keyboard.down('Space');
  await page.waitForFunction(()=>window.planetProbe.nav().global);
@@ -23,6 +48,7 @@ try {
  const wide=await page.evaluate(()=>window.planetProbe.nav());
  assert.ok(wide.global);
  assert.match(await page.locator('#telemetry').textContent(),/GLOBAL FLIGHT/);
+ await checkPause('global flight');
  await at(17990);
  await page.keyboard.down('Control');
  await page.waitForFunction(()=>!window.planetProbe.nav().global);
@@ -31,5 +57,5 @@ try {
  assert.ok(after.alt<18000);
  assert.ok(Math.hypot(...after.geo.map((v,i)=>v-wide.geo[i]))<.01);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({globalMotion:true,localReentry:true,errors}));
+ console.log(JSON.stringify({manualPause:true,globalMotion:true,localReentry:true,errors}));
 } finally { await browser.close(); }
