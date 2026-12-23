@@ -83,7 +83,7 @@ try {
    eye:alt,focal:canvas.height/lens,diagonal:Math.hypot(1,lens*.5,lens*.5*canvas.width/canvas.height)};
  };
  const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,terrainProjection);
- const props=makePropsRenderer(gl,program,ground);
+ const props=makePropsRenderer(gl,(v,f)=>program(expand(v),f),ground);
  const clouds=makeCloudCompositor(gl,program,expand,hdr);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
  const mouths=['Reed river mouth','Vale river mouth'];

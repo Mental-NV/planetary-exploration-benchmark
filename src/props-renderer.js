@@ -91,12 +91,15 @@ uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal, sunLocal;
 uniform vec2 projection;
 uniform float time, maxRange,density,windScale;
 uniform int organic;
-out vec3 litColor,shadowPoint,directColor;
+uniform vec3 worldCamera,sun;
+uniform mat3 tangentToWorld;
+out vec3 litColor,shadowPoint,directColor,airLight;
 out float receiveShadow;
 out float distanceToEye;
 out vec3 localPoint;
 flat out float bark;
 flat out float rangeLimit;
+#include <atmosphere>
 ${treeForm}
 void main(){
  float yaw=instance.y,len=instance.x,rnd=instance.z;
@@ -124,8 +127,12 @@ void main(){
   tint*=.38+.62*smoothstep(-.02,.35,position.z);
  }
  vec3 albedo=tint*material*material*(.86+.44*fract(rnd*13.));
- litColor=albedo*ambient;
- directColor=albedo*direct;
+ // Haze changes slowly across a branch or stone. Evaluate one midpoint
+ // per vertex and keep scattered light independent of material and shade.
+ vec3 trans;
+ airLight=airScatter(worldCamera,tangentToWorld*p/max(distanceToEye,.001),distanceToEye/6371000.,sun,1,trans);
+ litColor=albedo*ambient*trans;
+ directColor=albedo*direct*trans;
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
                  z-.02,z);
  rangeLimit=maxRange*(.84+.16*fract(rnd*23.));
@@ -133,7 +140,7 @@ void main(){
 }`;
 const fs=`#version 300 es
 precision highp float;
-in vec3 litColor,shadowPoint,directColor;
+in vec3 litColor,shadowPoint,directColor,airLight;
 in float receiveShadow;
 ${propShadow}
 ${ridgeReceiver}
@@ -198,11 +205,10 @@ void main(){
   if(cover<.36*nearby)discard;
   c*=mix(1.,.34+.95*canopy+.51*leaves,nearby);
  }
- c=mix(c,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
  float fade=1.-smoothstep(rangeLimit*.76,rangeLimit,distanceToEye);
  float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  if(fade<=threshold)discard;
-
+ c+=airLight;
  outColor=vec4(sceneOutput(c),1.);
 }`;
 const shadowVS=`#version 300 es
@@ -422,10 +428,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   bindShadow(shadow);bindRidge(ridge);
   gl.uniform1i(u.cloudy,!!reflection);
   gl.uniform1i(u.reflectedSky,4);
+  gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
+  gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
   if(reflection){
    gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);
-   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
-   gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
   }
   gl.uniform1f(u.previousWeight,terrain.previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);

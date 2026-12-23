@@ -20,10 +20,11 @@ vec2 airSpan(vec3 p,vec3 ray){
  float q=sqrt(disc);
  return vec2(-b-q,-b+q);
 }
-vec3 atmosphericLight(vec3 behind,vec3 p,vec3 ray,float surface,vec3 star,int steps){
+vec3 airScatter(vec3 p,vec3 ray,float surface,vec3 star,int steps,out vec3 trans){
  vec2 span=airSpan(p,ray);
  float start=max(0.,span.x),end=surface>0.?min(span.y,surface):span.y;
- if(end<=start)return behind;
+ trans=vec3(1.);
+ if(end<=start)return vec3(0.);
  const vec3 rayleigh=vec3(.0058,.0135,.0331);
  const vec3 aerosol=vec3(.0046,.0046,.0046);
  const vec3 ozone=vec3(.00072,.00196,.000085);
@@ -80,6 +81,11 @@ vec3 atmosphericLight(vec3 behind,vec3 p,vec3 ray,float surface,vec3 star,int st
   inscatter+=viewT*(rayleigh*pr*cell.x+aerosol*pm*cell.y)*(lightT*lit*incident+diffuse);
   viewColumn+=cell;
  }
- vec3 trans=exp(-rayleigh*viewColumn.x-aerosol*1.19*viewColumn.y-ozone*column);
+ trans=exp(-rayleigh*viewColumn.x-aerosol*1.19*viewColumn.y-ozone*column);
+ return inscatter;
+}
+vec3 atmosphericLight(vec3 behind,vec3 p,vec3 ray,float surface,vec3 star,int steps){
+ vec3 trans;
+ vec3 inscatter=airScatter(p,ray,surface,star,steps,trans);
  return behind*trans+inscatter;
 }
