@@ -1,8 +1,8 @@
-import {dot,cross,unit} from './world.js';
+import {dot} from './world.js';
 import {makeVisibleStream} from './prop-visibility.js';
 import {ridgeUniforms,ridgeReceiver} from './terrain-shadow.js';
 import {cloudReceiver} from './cloud-shadow.js';
-import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
+import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowAxes,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
 import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
 import {groundCover} from './ground-cover.js';
@@ -261,8 +261,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  const depth=gl.createTexture(),shadowFbo=gl.createFramebuffer();
  gl.bindTexture(gl.TEXTURE_2D,depth);
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SHADOW_SIZE*2,SHADOW_SIZE);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
- gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.GEQUAL);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
  gl.bindTexture(gl.TEXTURE_2D,null);
@@ -291,6 +293,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   // A zero-size instance collapses its first triangle to one point.
   const {vao,instances}=items[0];
   gl.useProgram(p);gl.bindVertexArray(vao);gl.enable(gl.DEPTH_TEST);
+  bindShadow(null);
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);
   gl.bufferData(gl.ARRAY_BUFFER,28,gl.STATIC_DRAW);
   gl.drawArraysInstanced(gl.TRIANGLES,0,3,1);
@@ -366,12 +369,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   if(!shadowReady||!enabled||!frame||prepared!==frame||alt>=123||density===0)return null;
   const sunLocal=[dot(sun,frame.east),dot(sun,frame.north),dot(sun,frame.d)];
   if(sunLocal[2]<=.12)return null;
-  const n=unit(sunLocal.map(v=>-Math.round(v*144)/144));
-  const r=unit(cross([0,1,0],n)),up=cross(n,r);
-  const axes=[r,up,n],basis=axes.flat(),key=[...n,preset,density,terrain.previousWeight()].join(':');
   function tile(index,span){
+   const axes=shadowAxes(sunLocal,span),basis=axes.flat();
    const origin=shadowTile(axes,cameraLocal,span);
-   const id=key+':'+origin.join(':');
+   const id=[...axes[2],preset,density,terrain.previousWeight(),...origin].join(':');
    const cached=shadowCache[index],speed=index?wind:0,time=speed?seconds:0;
    const same=cached?.id===id;
    if(same&&cached.time===time&&cached.speed===speed)return cached;
@@ -414,10 +415,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
     pointInstances(0);
    }
    gl.bindVertexArray(null);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-   return shadowCache[index]={id,origin,casters,ranges,time,speed};
+   return shadowCache[index]={id,basis,origin,casters,ranges,time,speed};
   }
   const far=tile(0,SHADOW_SPAN),close=alt<32?tile(1,CONTACT_SPAN):null;
-  return {depth,basis,origin:far.origin,contact:close?.origin,casters:far.casters+(close?.casters??0)};
+  return {depth,basis:far.basis,origin:far.origin,contact:close,casters:far.casters+(close?.casters??0)};
  }
  function draw({ridge,frame,cameraLocal,worldCamera,reflection,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
   rendered={draws:0,triangles:0,instances:0,uploadBytes:0};

@@ -1,6 +1,15 @@
-// The two atlas tiles share a light orientation and depth interval. Snap
-// each footprint independently so a step need only refresh the close tile.
+import {cross,unit} from './world.js';
+
 export const SHADOW_SIZE=512,SHADOW_SPAN=160,CONTACT_SPAN=8;
+export function shadowAxes(sun,span){
+ // The contact tile resolves 3 cm. Even small angular steps move a
+ // tree shadow several texels at once. Cache coarser 62.5 cm shadows
+ // across small changes in the sun, with their own sampling basis.
+ const n=unit(sun.map(v=>span===CONTACT_SPAN?-v:-Math.round(v*512)/512));
+ const r=unit(cross([0,1,0],n));
+ return [r,cross(n,r),n];
+}
+// Snap each footprint independently so a step need only refresh the close tile.
 export function shadowTile(basis,eye,span){
  const snap=(axis,step)=>Math.round((eye[0]*axis[0]+eye[1]*axis[1]+eye[2]*axis[2])/step)*step;
  const step=2*span/SHADOW_SIZE*32;
@@ -35,7 +44,7 @@ export function contactCasters(items,basis,origin,qualityCount){
  return {ranges,data:new Float32Array(packed)};
 }
 export function shadowUniforms(gl,program){
- const u=Object.fromEntries(['shadowDepth','shadowBasis','shadowOrigin','shadowSpan','contactOrigin']
+ const u=Object.fromEntries(['shadowDepth','shadowBasis','shadowOrigin','shadowSpan','contactOrigin','contactBasis']
   .map(k=>[k,gl.getUniformLocation(program,k)]));
  return shadow=>{
   gl.uniform1f(u.shadowSpan,shadow?SHADOW_SPAN:0);
@@ -43,29 +52,28 @@ export function shadowUniforms(gl,program){
   if(shadow){
    gl.uniformMatrix3fv(u.shadowBasis,false,shadow.basis);
    gl.uniform3fv(u.shadowOrigin,shadow.origin);
-   gl.uniform4f(u.contactOrigin,...(shadow.contact??shadow.origin),shadow.contact?CONTACT_SPAN:0);
+   if(shadow.contact)gl.uniformMatrix3fv(u.contactBasis,false,shadow.contact.basis);
+   gl.uniform4f(u.contactOrigin,...(shadow.contact?.origin??shadow.origin),shadow.contact?CONTACT_SPAN:0);
   }
  };
 }
 export const propShadow=`
-uniform highp sampler2D shadowDepth;
+uniform highp sampler2DShadow shadowDepth;
 uniform vec3 cameraLocal;
-uniform mat3 shadowBasis;
+uniform mat3 shadowBasis,contactBasis;
 uniform vec3 shadowOrigin;
 uniform vec4 contactOrigin;
 uniform float shadowSpan;
 float shadowTile(vec3 p,float tile,float bias){
- // Filter comparison results. Half-texel coordinates stay inside the
- // current tile because the caller fades everything before its rim.
- const float size=${SHADOW_SIZE}.;
- vec2 texel=(p.xy+vec2(tile,0.))*size-.5,f=fract(texel);
- float blocked=0.;
- for(int i=0;i<4;i++){
-  vec2 corner=vec2(i&1,i>>1),weight=mix(1.-f,f,corner);
-  vec2 uv=(floor(texel)+corner+.5)/vec2(2.*size,size);
-  blocked+=weight.x*weight.y*step(texture(shadowDepth,uv).r+bias,p.z);
- }
- return blocked;
+ // Average four bilinearly filtered depth comparisons for thin
+ // casters. Both tiles fade before the kernel reaches the seam.
+ vec3 uvz=vec3((p.x+tile)*.5,p.y,p.z-bias);
+ if(tile==0.)return texture(shadowDepth,uvz);
+ vec2 d=vec2(.25,.5)/${SHADOW_SIZE}.;
+ return .25*(texture(shadowDepth,uvz+vec3(d,0.))+
+             texture(shadowDepth,uvz-vec3(d,0.))+
+             texture(shadowDepth,uvz+vec3(d.x,-d.y,0.))+
+             texture(shadowDepth,uvz+vec3(-d.x,d.y,0.)));
 }
 float foliageShadow(vec3 p,float bias){
  if(shadowSpan<=0.)return 0.;
@@ -75,9 +83,11 @@ float foliageShadow(vec3 p,float bias){
  if(rim<=0.||q.z<0.||q.z>1.)return 0.;
  float fine=0.,weight=0.;
  if(contactOrigin.w>0.){
-  vec2 uv=(transpose(shadowBasis)*(p-contactOrigin.xyz)).xy/(2.*contactOrigin.w);
   weight=1.-smoothstep(.55*contactOrigin.w,.90*contactOrigin.w,range);
-  if(weight>0.)fine=shadowTile(vec3(uv+.5,q.z),1.,bias*contactOrigin.w/shadowSpan);
+  if(weight>0.){
+   vec3 uvz=transpose(contactBasis)*(p-contactOrigin.xyz)/vec3(2.*contactOrigin.ww,2.*shadowSpan)+.5;
+   fine=shadowTile(uvz,1.,bias*contactOrigin.w/shadowSpan);
+  }
  }
  if(weight>=1.)return fine;
  return mix(shadowTile(q,0.,bias),fine,weight)*rim;

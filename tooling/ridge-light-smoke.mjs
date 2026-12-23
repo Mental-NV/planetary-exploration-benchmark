@@ -31,7 +31,8 @@ try{
   ['Voyager','Reed',3430,35277,4.4,'shade'],
   ['Night','Reed',2500,17000,10.4,'shade'],
   ['Night','Reed',2500,17000,11.6,'sun'],
-  ['Aster','Vale',11000,29597,13.1,'edge']
+  ['Aster','Vale',11000,29597,13.1,'early'],
+  ['Aster','Vale',11000,29597,13.15,'edge']
  ]){
   const row=await page.evaluate(({name,x,y,id,hour,normal})=>{
    const p=planetProbe,gl=document.querySelector('#sky').getContext('webgl2');
@@ -79,6 +80,7 @@ try{
    for(const v of [row.mean,row.objectMean]){
     if(kind==='shade')assert.ok(v>250);
     if(kind==='sun')assert.ok(v<1&&row.occluded===0);
+    if(kind==='early')assert.ok(v>220&&v<250);
     if(kind==='edge')assert.ok(v>50&&v<220);
    }
   }

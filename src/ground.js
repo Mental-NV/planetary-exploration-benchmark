@@ -199,6 +199,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   initialized=true;
   const setup=upload(()=>({data:new Float32Array(RING_STRIDE),indices:new Uint16Array(3)}),0);
   gl.useProgram(program);gl.bindVertexArray(setup.vao);gl.enable(gl.DEPTH_TEST);
+  bindShadow(null);
   const submit=()=>gl.drawElements(gl.TRIANGLES,3,gl.UNSIGNED_SHORT,0);
   drawPasses(.5,submit);drawPasses(1,submit);
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);dispose([setup]);

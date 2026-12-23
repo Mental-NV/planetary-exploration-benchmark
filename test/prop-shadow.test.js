@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CONTACT_SPAN,SHADOW_SPAN,SHADOW_SIZE,contactCasters,intersectsTile,shadowTile} from '../src/prop-shadow.js';
+import {CONTACT_SPAN,SHADOW_SPAN,SHADOW_SIZE,contactCasters,intersectsTile,shadowAxes,shadowTile} from '../src/prop-shadow.js';
+import {dot,unit} from '../src/world.js';
+
+test('contact axes track small sun movements while distant shadows can reuse their map',()=>{
+ const first=[.6,0,.8],next=unit([.6,.0001,.8]);
+ const a=shadowAxes(first,CONTACT_SPAN),b=shadowAxes(next,CONTACT_SPAN);
+ assert.notDeepEqual(a,b);
+ assert.ok(Math.abs(dot(next,b[2])+1)<1e-12);
+ assert.deepEqual(shadowAxes(first,SHADOW_SPAN),shadowAxes(next,SHADOW_SPAN));
+ assert.notDeepEqual(shadowAxes(first,SHADOW_SPAN),shadowAxes(unit([.6,.01,.8]),SHADOW_SPAN));
+ for(const span of [CONTACT_SPAN,SHADOW_SPAN]){
+  const axes=shadowAxes(next,span);
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+   assert.ok(Math.abs(dot(axes[i],axes[j])-Number(i===j))<1e-12);
+ }
+});
 
 const axes=[[1,0,0],[0,1,0],[0,0,1]],zero=[0,0,0];
 test('shadow tiles snap to whole texels and use the same light depth',()=>{

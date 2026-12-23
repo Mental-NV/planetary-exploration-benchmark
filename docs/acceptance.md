@@ -27,7 +27,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. [Valley profiles](#valley-profiles) check inland fill. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings) checked picks, plant roots, telemetry and hover height. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. The [grazing fork](#grazing-fork) check compares wet and dry points near a tributary tip. Review the moving waterline between sampled points. |
 | V1a · Sky and exposure | Partial | [Startup framing](#startup-framing), HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Two [night flights](#night-flights) covered automatic exposure in Clear and Storm. Check the transition through the terminator in flight. |
-| V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. [Forest haze](#night-forest) follows the sun. Review thin shadows and changing sun angles. |
+| V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. [Forest haze](#night-forest) follows the sun. [Moving sunlight](#moving-sunlight) has 90× and 900× checks. Compare shade on the walk from gravel into the forest. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. [Foreground clipping](#foreground-clipping) passed across four presets. [Horizon sampling](#horizon-sampling) improved at grazing angles. Check peak edges in broken cloud. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. The [lake margin](#lake-margin) now keeps a narrow reflection under grazing light. Check above and oblique views against the same depth sections. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
@@ -391,9 +391,23 @@ Chrome 159 on Apple M5, High 1920 × 1080, Clear, showed water but labeled all e
 
 ### Ridge shadows
 
+With `aster-3.13`, the original Aster edge check at 13.10 solar hours failed on both the pinned `08da061` and the moving sunlight build. Both measured mean shadow attenuation of 240.68 on objects and 224.32 on terrain. The comparison retains that darker view and adds the edge three solar minutes later, at 187.05 and 206.30 respectively. Both builds passed the five-view check. The new full-color traversal returned through 48 identical pairs.
+
 The [light comparison](../tooling/ridge-light-smoke.mjs) used High 1920 × 1080 in Chrome 159 on Apple M5. Previously only the terrain pass read the ridge map. In deep shade all 32,828 Voyager and 75,140 Night object pixels in the central crop received full ridge attenuation, matching the ground. Under direct sun the same Night objects averaged 0.043 levels out of 255 and none exceeded half attenuation. At the Aster shadow edge the mean was 179 on objects and 151 on ground. The two sets cover different areas and heights. Turning shadows off yielded zero throughout. Moving the map away and back reproduced every crop.
 
 In the full-color views the mean green level in the shaded Night crop fell from 37.34 on `1f99886` to 36.26. The direct sun control remained 58.51. The 96-frame Aster traversal returned through 48 identical frame pairs on each build. With other tests running, the median of twelve draws with one-pixel readback rose from 8.50 to 8.80 ms at the edge and from 9.60 to 12.60 ms in the shaded Night view. These are diagnostic timings.
+
+### Moving sunlight
+
+The [solar sweep](../tooling/shadow-time-smoke.mjs) tested Aster at High 1920 × 1080 in Chrome 159 on Apple M5. At 90× the previous temperate forest refreshed its light maps on only three of 144 ticks. The close tile now follows each light change, with filtered depth comparisons for thin blades. The table counts the largest number of pixels with an eight-level change in the shadow contribution between adjacent ticks. Each crop has 518,400 pixels.
+
+| Morning scene | 90× on `3e586c3` | 90× revised | 900× on `3e586c3` | 900× revised |
+|---|---:|---:|---:|---:|
+| Temperate roots | 11,787 | 2,790 | 17,585 | 4,976 |
+| Grassland | 4,150 | 39 | 4,521 | 40 |
+| Tropical roots | 0 | 0 | 3,046 | 2,824 |
+
+All 576 changed poses drew shadow casters. All six static repeats reused the maps, and the 48 full-color return frames matched exactly. The 900× temperate clip showed a steadier progression across the ground, though thin shadows still changed abruptly in places. In tropical shade at 900× peak RMS **increased** from 1.105 to 1.150 levels. Updating both tiles continuously cost 9.4 ms median in the 90× tropical view. With the wide tile cached, medians across the six views were 7.7–8.7 ms compared with 7.4–8.0 ms before, including readback. A repeat with clip capture and other checks running ranged from 8.2 to 9.3 ms. Early shader warmup produced GL error 1282 until the shadow sampler was assigned its own texture unit for the startup draws.
 
 ### Contact shadows
 
