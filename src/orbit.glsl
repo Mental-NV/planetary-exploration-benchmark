@@ -112,10 +112,9 @@ void main(){
    float canopy=canopyCover(radial,cover.x,wet,p.x*6371000.,pixel);
    land=canopyAlbedo(land,canopy,surfaceHeat(q,h));
    vec3 albedo=mix(water,land,smoothstep(-edge,edge,wet));
-   vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
-   float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
+   vec3 glint=wet<edge?distantGlint(q,d,p.x*6371000.)*(1.-smoothstep(-edge,edge,wet)):vec3(0.);
    float cloudLight=1.-.53*cloudOcclusion(q,sun);
-   c=albedo*(.035+1.1*cloudLight*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+vec3(.75,.49,.25)*glint*waterSun(dot(q,sun))*cloudLight;
+   c=albedo*(.035+1.1*cloudLight*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+glint*cloudLight;
  }
  c=atmosphericLight(c,camera,d,p.x,sun,airSteps);
 

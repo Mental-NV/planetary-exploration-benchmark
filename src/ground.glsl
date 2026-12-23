@@ -538,11 +538,22 @@ void main(){
    texture(reflectedSky,uv+vec2(texel.x,-texel.y)).rgb+texture(reflectedSky,uv+vec2(-texel.x,texel.y)).rgb);
   skyReflection=4.*encoded*encoded;
  }
- float spec=0.;
- if(ocean>0.&&detail>0.){
-  float calm=pow(clamp(dot(reflect(-eye,waterN),sunLocal),0.,1.),32000.);
-  float rough=pow(clamp(dot(waterN,normalize(sunLocal+eye)),0.,1.),86.);
-  spec=shadowLight*mix(calm,rough,smoothstep(0.,.5,waveScale));
+ vec3 glint=vec3(0.);
+ if(ocean>0.){
+  float farWeight=smoothstep(1000.,4200.,max(height,length(cameraRelative)));
+  if(farWeight<1.){
+   float calm=pow(clamp(dot(reflect(-eye,waterN),sunLocal),0.,1.),32000.);
+   float rough=pow(clamp(dot(waterN,normalize(sunLocal+eye)),0.,1.),86.);
+   glint=mix(calm,rough,smoothstep(0.,.5,waveScale))*vec3(3.1,2.1,1.23)*waterSun(dot(wNormal,sun));
+  }
+  if(farWeight>0.){
+   // Use the orbital intersection at sea. Faceted triangles can shift a
+   // narrow reflection by several pixels on a grazing ray.
+   vec3 ray=pixelRay(),radial=wNormal;
+   float t=hit(worldCamera,ray,1.).x;
+   if(t>0.&&network.y<=0.)radial=normalize(worldCamera+t*ray);
+   glint=mix(glint,distantGlint(radial,ray,t>0.?t*6371000.:length(cameraRelative)),farWeight);
+  }
  }
  // Deep crests follow the displacement pass. Across shoals, bend the
  // incoming fronts with depth and planet-fixed variation in the bed.
@@ -575,7 +586,7 @@ void main(){
  sea=mix(sea,ground*lit,bank*transmission);
  float ambient=.027+.973*daylight;
  sea=mix(sea*ambient,skyReflection,fres*detail);
- sea+=spec*vec3(3.1,2.1,1.23)*detail*waterSun(dot(wNormal,sun));
+ sea+=glint*shadowLight;
  sea=mix(sea,vec3(.71,.81,.82)*ambient,foam);
  vec3 dry=ground*lit;
  if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,shadowLight);

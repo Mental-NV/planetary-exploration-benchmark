@@ -29,7 +29,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. Check horizon grain and peak edges in motion. |
-| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Review glint across the horizon. |
+| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Compare lake margins under grazing light. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
@@ -62,6 +62,12 @@ After freezing `76c7500` and `45373f8` we drew **Survey-f82229cb90** and **Surve
 Reed and Vale were available on all six seeds. The [profile tool](../tooling/watershed-profile.mjs) recorded 16,643 main and fork stations across twelve catchments. The largest sampled rise downstream was 0 m with no dry stations. Across 1,398,276 outlet samples there were no raised offshore banks or elevated sections with open sea on both flanks. Both flanks reached land at all twelve landing sections. The two new seeds' Reed and Vale mouths were 57.4 and 59.0 km, then 58.1 and 60.4 km downstream of their lake centres.
 
 The [drainage tests](../test/inland-water.test.js) checked 1,440 radial sections per lake. Each rim had one inlet and one outlet with the bed submerged at all three insets. The main stem checks now start within 101 m of the spring or ice terminus, then continue downstream every 100 m. Fork samples are 50 m apart. These are measurements of the continuous terrain functions. A separate [mesh check](#feeder-streams) addresses gaps introduced by rendering.
+
+### Distant glint
+
+On `61c2998`, the [sunrise check](../tooling/glint-smoke.mjs) showed a 22–29 px separation between the two highlights at 4.2–10 km. Only the orbital reflection survived at 12,999, 13,000 and 15,500 m. With the shared solar term, all 5,468,115 sampled pixels agreed across seven altitudes and three wave settings in Clear at High 1920 × 1080 on Chrome 159 and Apple M5. This isolates reflected sunlight before scattering and exposure.
+
+In the full-color descent the reflection now extends from the horizon toward the viewer. At normal waves its vertical spread was 1.16–1.49 times the horizontal spread in the measured window, up from 0.48–0.57. All 48 frames repeated exactly on the return at fixed time. The separate 2 m sunset check retained 33 red levels of local contrast at +2.6° and at most two at −2.1° and −5.1°. Both checks cover open sea.
 
 ### Sky reflections
 
