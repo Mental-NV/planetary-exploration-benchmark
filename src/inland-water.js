@@ -1,6 +1,6 @@
-import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,scale,unit} from './world.js';
+import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.5';
+export const WORLD_VERSION='aster-3.6';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -74,7 +74,8 @@ export function basinForSeed(seed){
  if(cache.has(seed))return cache.get(seed);
  const catchments=outlets(seed).map((site,i)=>{
   const id=i?'Vale':'Reed',graph=drainage(id);
-  return fitOutlet({...site,id,graph,width:14500+8500*hash(11+i,7,19,seed),
+  const glaciation=1-smooth((surfaceHeat(site.d,site.level)-.33)/.09);
+  return fitOutlet({...site,id,graph,seed,glaciation,width:14500+8500*hash(11+i,7,19,seed),
    length:9500+7000*hash(7+i,11,23,seed),depth:83+35*hash(3+i,17,29,seed),
    trunk:420*Math.sqrt(graph[2].flow),fork:420*Math.sqrt(graph[3].flow),
    estuary:420*Math.sqrt(graph[5].flow),junction:JUNCTION},seed);
@@ -124,7 +125,8 @@ export function forkCenter(b,y){
 }
 function riverProfile(d,b){
  const x=dot(d,b.east)*RADIUS,y=dot(d,b.north)*RADIUS;
- if(y<b.mouth-12000||y>b.length*2.52||Math.abs(y)<b.length*.45)return null;
+ // Leave the entire 2.5-width fade beyond the rounded head of the river.
+ if(y<b.mouth-12000||y>b.length*2.4+2400||Math.abs(y)<b.length*.45)return null;
  const width=riverHalfWidth(b,y),across=(x-riverCenter(b,y))/width;
  const end=Math.max(0,(y-b.length*2.4+width)/width);
  let shape=Math.max(Math.hypot(across,end)-1,(b.length*.55-Math.abs(y))/1200);
@@ -136,9 +138,31 @@ function riverProfile(d,b){
  return {shape,surface:riverSurface(b,y),ocean:smooth((b.mouth-4000-y)/8000),
   bankRaise:smooth((y-b.mouth)/600)};
 }
+// A broad glacial trough with an open downstream end and a rounded
+// headwall. Keep the low-frequency axis smoother than the stream bends.
+function headwaterRelief(d,b,base){
+ if(!b.glaciation||base<=200)return base;
+ const y=dot(d,b.north)*RADIUS;
+ if(y<b.length*.55)return base;
+ const x=dot(d,b.east)*RADIUS,head=2.4*b.length;
+ const axis=.48*b.width+680*Math.sin((y-b.length*.55)/2700);
+ const bend=noise(scale(d,680),b.seed^561)-.5;
+ const r=Math.hypot((x-axis+1500*bend)/7100,Math.max(0,y-head+1600)/7900);
+ if(r>=3.6)return base;
+ const strength=b.glaciation*smooth((base-200)/270)*smooth((y/b.length-.55)/1.2)*(1-smooth((r-1.24)/2.36));
+ const ridge=1-Math.abs(2*noise(scale(d,1520),b.seed^841)-1);
+ const spur=1-Math.abs(2*noise(scale(d,4980),b.seed^467)-1);
+ const wall=smooth((r-.32)/.78);
+ const crags=noise(scale(d,14700),b.seed^477)-.5;
+ const rock=1300+1590*ridge**3+475*spur**2+490*bend+270*crags;
+ const stage=riverSurface(b,y);
+ const floor=stage+58+.22*Math.abs(base-stage)+430*smooth((y-head+1600)/7300);
+ return lerp(base,floor+wall*rock,strength);
+}
 export function basinBed(d,primary,base){
  const b=basinAt(d,primary);
  if(!b)return base;
+ base=headwaterRelief(d,b,base);
  const shape=basinShape(d,b);
  let result=base;
  if(shape<1.55){

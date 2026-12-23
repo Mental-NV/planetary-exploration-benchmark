@@ -34,7 +34,7 @@ vec3 drainage(vec3 d,out vec4 current){
   int j=min(7,int(t));
   float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008;
   float river=10000.;
-  if(y>=mouth-12000.&&y<len*2.52&&abs(y)>=len*.45){
+  if(y>=mouth-12000.&&y<2.4*len+2400.&&abs(y)>=len*.45){
    float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):b.lake.x*.48+1550.*sin((y-len*.55)/2700.)+660.*sin(y/1450.);
    float width=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
    float tip=max(0.,(y-len*2.4+width)/width);
@@ -75,6 +75,32 @@ vec3 drainage(vec3 d){
 }
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);
+}
+// Use the same valley and cirque as inland-water.js for orbital snow cover.
+float headwaterRelief(vec3 d,float base){
+ if(base<=200.)return base;
+ for(int i=0;i<2;i++){
+  Basin b=basins[i];
+  if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
+  float glaciation=1.-smoothstep(.33,.42,surfaceHeat(b.center,b.lake.w));
+  float y=dot(d,b.north)*6371000.,len=b.lake.y;
+  if(glaciation<=0.||y<len*.55)return base;
+  float x=dot(d,b.east)*6371000.,head=2.4*len;
+  float axis=.48*b.lake.x+680.*sin((y-len*.55)/2700.);
+  float bend=noise(d*680.,seed^561u)-.5;
+  float r=length(vec2((x-axis+1500.*bend)/7100.,max(0.,y-head+1600.)/7900.));
+  if(r>=3.6)return base;
+  float strength=glaciation*smoothstep(200.,470.,base)*smoothstep(.55,1.75,y/len)*(1.-smoothstep(1.24,3.6,r));
+  float ridge=1.-abs(2.*noise(d*1520.,seed^841u)-1.);
+  float spur=1.-abs(2.*noise(d*4980.,seed^467u)-1.);
+  float wall=smoothstep(.32,1.10,r);
+  float crags=noise(d*14700.,seed^477u)-.5;
+  float rock=1300.+1590.*ridge*ridge*ridge+475.*spur*spur+490.*bend+270.*crags;
+  float stage=b.lake.w+max(0.,y-1.3*len)*.008;
+  float valley=stage+58.+.22*abs(base-stage)+430.*smoothstep(-1600.,5700.,y-head);
+  return mix(base,valley+wall*rock,strength);
+ }
+ return base;
 }
 float ridgeMoisture(vec3 normal,float h){
  if(h<=1200.)return 0.;

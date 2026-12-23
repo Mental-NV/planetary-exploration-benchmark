@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.5`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.6`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -31,9 +31,17 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
-| V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
+| V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. The [woodland floor](#woodland-floor) has a motion and replacement check. Scree, snow and ice still need route checks. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Cold headwaters
+
+The [headwater profiles](../test/headwaters.test.js) on `aster-3.6` found a broad valley floor, snow on both flanks and a high headwall on Voyager Reed and `123` Reed. The former channel cutoff on `123` produced a 171.46 m height step in 20 cm of travel. After extending the blend, the same interval changed by 9 cm. This correction affects warm river sources too.
+
+On the 500 m [landscape grid](#landscape-route-coverage) at Voyager Reed, snow candidates increased from 0 to 1,872 and forest samples fell from 10,823 to 8,127 out of 11,323 land points. Maximum elevation rose from 1,727 to 4,306 m. Reed on `123` reached 4,467 m and remained too cold for forest. The six warm catchments had no snow candidates in either version.
+
+The [browser comparison](../tooling/headwater-smoke.mjs) used Chrome 159 on Apple M5, High 1920 × 1080, Clear. Compared with `d13bd6b`, Voyager's 760 m approach improved in self-review. Peaks frame the inlet and the valley opens downhill on return. The channel head still looks rounded and the forest disappears at distance. The two cold rim views had different elevations at the same clearance and are excluded from matched comparisons. At the Voyager valley pose, submitted ground triangles rose from 114,298 to 257,185 and the median of seven draws with one-pixel readback rose from 7.5 to 12.0 ms. These timings do not establish presentation rate.
 
 ### Lake rims
 
@@ -149,7 +157,7 @@ The matched High 1080p Mac comparison at Aster Reed shows the offshore strips re
 
 All four [continuous route reviews](test-method.md#landscape-routes) are **Unverified**. Existing stills and separate site visits cover portions of the routes. No blind-seed or independent review has been recorded.
 
-Only Reed on seed `123` had sampled land cold enough for the [snow material](../src/planet-material.glsl) near its lake. The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
+The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. Only Reed on `123` qualified then. On `aster-3.6`, [Voyager Reed](#cold-headwaters) also qualifies. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
 
 | Route | Evidence still needed |
 |---|---|

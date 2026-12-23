@@ -2,6 +2,7 @@ export const RADIUS = 6_371_000;
 export const ORBIT_ALTITUDE = 50_000_000;
 export const ATMOSPHERE_HEIGHT = 105_000;
 export const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
+export const surfaceHeat = (d,h) => clamp(1.05-Math.abs(d[1])*.92-Math.max(0,h)*.000105,0,1);
 export const lerp = (a,b,t) => a+(b-a)*t;
 export const add = (a,b) => a.map((v,i)=>v+b[i]);
 export const scale = (a,s) => a.map(v=>v*s);

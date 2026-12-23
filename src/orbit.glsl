@@ -75,7 +75,7 @@ void main(){
     q=normalize(camera+t*d);
     network=drainage(q);
    }
-   float h=elevation(q),sunlit=worldDay(q,sun);
+   float h=headwaterRelief(q,elevation(q)),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    float wet=shoreline(q,h,network);
 #ifdef EDGE_MASK

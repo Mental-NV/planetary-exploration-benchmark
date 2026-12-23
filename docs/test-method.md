@@ -101,6 +101,8 @@ Run `node --test test/inland-water.test.js` to bisect the shoreline along 1,440 
 
 ### Landscape routes
 
+Run `PLANET_CLIPS=1 node tooling/headwater-smoke.mjs` to sample five Reed views each on Voyager, 123 and Aster. The Voyager clip moves upstream 8 m per frame for 96 frames at 1 km clearance. Use `PLANET_PORT` and `PLANET_EXPECT_VERSION` for a pinned comparison server. Compare exact eye positions before using each pair, especially when the underlying terrain has changed. Check both walls, the floor and the source profile separately with `node --test test/headwaters.test.js`.
+
 Cover all four routes across the reference set. Freeze a seed, coordinates, approach, named landmarks, light and input trace for each route before comparing renderers. Apply the same site-selection rules to the two blind seeds and record which routes are available. Log missing features and destinations. A different climate on a blind seed is valid. Changing a seed or splicing unrelated sites to complete a route invalidates that comparison.
 
 | Route | Continuous path | What to recognize on return |
