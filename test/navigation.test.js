@@ -2,11 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fromGeo,seedFromText,dot,RADIUS,scale,unit,cross} from '../src/world.js';
 import {localDirection,landingFrame,landingPoint,makeRing} from '../src/landing.js';
-import {basinForSeed,watershedDirection,riverCenter,riverHalfWidth,localWaterLevel,orbitalDatum} from '../src/inland-water.js';
+import {basinForSeed,watershedDirection,riverCenter,forkCenter,riverHalfWidth,localWaterLevel,orbitalDatum} from '../src/inland-water.js';
 import {meshHeight} from '../src/ground.js';
 import {makeNavigation,move,cameraLook,projectMarker,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
+test('a grazing ray can hit the raised tributary before the sea-level ray reaches dry land',()=>{
+ const b=basinForSeed(seedFromText('Night'));
+ const center=y=>watershedDirection(b,forkCenter(b,y),y);
+ const eye=scale(center(-30700),1+3000/RADIUS);
+ for(let y=-26000;y<=-23500;y+=100){
+  const d=center(y),level=localWaterLevel(d,b);
+  assert.ok(level>0);
+  const p=scale(d,1+level/RADIUS);
+  const ray=unit(p.map((v,i)=>v-eye[i]));
+  const hit=orbitalPick(eye,ray,b.east,b.north,.78,960,540,1920,1080,b);
+  assert.ok(Math.abs(localWaterLevel(hit,b)-level)<.01,'station '+y);
+  assert.ok(RADIUS*Math.hypot(...hit.map((v,i)=>v-d[i]))<.01);
+ }
+});
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
  const nav=makeNavigation();
  assert.equal(move(nav,new Set(['w','d']),1,2),2);

@@ -1,4 +1,4 @@
-import {orbitalDatum} from './inland-water.js';
+import {localWaterLevel,orbitalDatum,regionalWaterLevel} from './inland-water.js';
 import {fromGeo,clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
 export const EYE_HEIGHT=2;
 export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
@@ -81,14 +81,34 @@ export function orbitalPick(observer,forward,right,up,lens,px,py,width,height,ba
  const t=-b-Math.sqrt(discriminant);
  if(t<=0)return null;
  let candidate=unit(add(observer,scale(ray,t))),level=0;
+ // A shallow ray can cross raised water before its sea-level hit on dry
+ // terrain. Try the full regional level first, accepting only a wet hit.
+ const atLevel=h=>{
+  const radius=1+h/RADIUS;
+  const hit=-b-Math.sqrt(discriminant+(radius-1)*(radius+1));
+  return hit>0?unit(add(observer,scale(ray,hit))):null;
+ };
+ let trial=regionalWaterLevel(candidate,basin);
+ if(trial>0&&localWaterLevel(candidate,basin)===0){
+  for(let i=0;i<8;i++){
+   const point=atLevel(trial);
+   if(!point)break;
+   const next=regionalWaterLevel(point,basin);
+   // A first trial can overshoot the far bank on the next step. Hand
+   // off to the normal pin solver only after the estimate settles.
+   if(Math.abs(next-trial)<2&&localWaterLevel(point,basin)>0){
+    candidate=point;level=trial;break;
+   }
+   if(next<=0||Math.abs(next-trial)<.1)break;
+   trial=next;
+  }
+ }
  for(let i=0;i<12;i++){
   const next=orbitalDatum(candidate,basin);
   if(Math.abs(next-level)<.001)break;
   level=next;
-  const radius=1+level/RADIUS;
-  const hit=-b-Math.sqrt(discriminant+(radius-1)*(radius+1));
-  if(hit<=0)return null;
-  candidate=unit(add(observer,scale(ray,hit)));
+  candidate=atLevel(level);
+  if(!candidate)return null;
  }
  return candidate;
 }

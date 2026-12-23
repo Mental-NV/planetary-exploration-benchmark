@@ -186,6 +186,12 @@ export function riverSurface(b,y){
  const rise=b.stages[i+1]-b.stages[i],a=b.tangents[i],c=b.tangents[i+1];
  return b.stages[i]+u*(a+u*(3*rise-2*a-c+u*(a+c-2*rise)));
 }
+// Initial ray estimate only. A station's level extends beyond the banks
+// here so a ray can approach the water from the dry side.
+export function regionalWaterLevel(d,primary){
+ const b=basinAt(d,primary);
+ return b?riverSurface(b,dot(d,b.north)*RADIUS):0;
+}
 // Keep the orbital surface continuous across raised banks. Fade it out
 // over the dry shoulders before reaching the end of the channel profile.
 // Only localWaterLevel decides whether a destination is actually wet.

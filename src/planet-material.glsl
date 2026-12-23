@@ -141,6 +141,25 @@ vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out
  vec4 unused;
  vec3 network=drainage(q,unused,glacier,deposits);
  float level=0.;
+ // At a shallow angle the mean-radius hit can be past the end of a
+ // tributary. Match orbitalPick's trial at the full regional level.
+ if(network.x>0.&&network.y>0.){
+  float trial=network.y;
+  for(int i=0;i<8;i++){
+   float t=hit(eye,ray,1.+trial/6371000.).x;
+   if(t<=0.)break;
+   vec3 point=normalize(eye+t*ray),sediment;
+   vec4 ice;
+   vec3 at=drainage(point,unused,ice,sediment);
+   // Let the normal shoreline solve finish a wet estimate within 2 m.
+   // An earlier handoff can overshoot the far bank on the next step.
+   if(at.x<=0.&&at.y>0.&&abs(at.y-trial)<2.){
+    q=point;network=at;glacier=ice;deposits=sediment;level=trial;break;
+   }
+   if(at.y<=0.||abs(at.y-trial)<.1)break;
+   trial=at.y;
+  }
+ }
  for(int i=0;i<12;i++){
   float next=network.y*(1.-smoothstep(0.,60.,network.x));
   if(abs(next-level)<.1)break;
