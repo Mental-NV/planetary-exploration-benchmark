@@ -1,4 +1,16 @@
-import {add,clamp,cross,dot,scale,unit,lerp} from './world.js';
+import {add,clamp,cross,dot,scale,unit,lerp,flightAltitude} from './world.js';
+
+export const MESH_START=16000;
+
+// Last fraction of the descent still at or above the requested altitude.
+export function descentTime(start,end,height){
+ let lo=0,hi=1;
+ for(let i=0;i<36;i++){
+  const mid=(lo+hi)/2;
+  if(flightAltitude(start,end,mid)>=height)lo=mid;else hi=mid;
+ }
+ return lo;
+}
 
 export function smoothRange(a,b,x){
  const t=clamp((x-a)/(b-a),0,1);

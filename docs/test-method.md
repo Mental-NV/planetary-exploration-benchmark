@@ -223,6 +223,8 @@ The [manual flight check](../tooling/global-flight-smoke.mjs) presses **Esc** du
 
 The same check holds **W**, pauses with **P** and drags the view while walking, flying locally and flying globally. It compares the camera, navigation state and environment across the pause, then checks that motion and the accelerated clock resume.
 
+After reentering local flight, the check climbs back into global flight, switches to orbit with **O** and selects the Reed river mouth. It compares the eye, basis and lens immediately before and after starting descent in the same browser callback. On the first sample below 16 km it measures the distance between the direction under the eye and the selected point.
+
 The journey script saves the actual startup view and fixed-clock samples, verifies the first manual pose and environment in the Escape handler, checks a resized pick and records a Low worker swap. It then reloads with `?qa&ldr` to exercise 8-bit composition. The continuous runs record the canvas. Use the separate native protocol for timing.
 
 For a deterministic long route without Chrome, run `PLANET_QUALITY=high node tooling/route-distance.mjs`. The default seed is Aster and the destination is Temperate forest. Override with `PLANET_SEED` and `PLANET_SITE`. The controller fixture advances in 50 ms steps and drains idle work between steps. It asserts walking and airborne clearance, position continuity and progress through terrain replacements. It cannot measure visible motion or worker backlog.

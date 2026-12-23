@@ -1,4 +1,4 @@
-import {approachPitch,routeDirection,transferLook,smoothRange as ease} from './flight.js';
+import {approachPitch,routeDirection,transferLook,descentTime,MESH_START,smoothRange as ease} from './flight.js';
 import {STAGED_PROPS_MAX_OFFSET} from './surface-props.js';
 import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
@@ -173,11 +173,14 @@ try {
   const position=fromGeo(lat,lon);
   const pitch=landing?approachPitch(alt):(scenicOrbitPitch??Math.PI/2);
   const automatic={yaw:0,pitch,roll:0};
-  const attitude=flight?.launch?transferLook(flight.startLook,automatic,ease(0,.35,flight.t)):automatic;
+  const attitude=flight?.launch?transferLook(flight.startLook,automatic,flight.shift):automatic;
   let {right:r,up,forward:f}=cameraLook(landingFrame(position),attitude.yaw,attitude.pitch,attitude.roll);
   const takeoff=flight&&!flight.launch;
   let localCamera=[0,0,alt],coords=[lat,lon];
-  let worldCamera=scale(position,1+(alt+(landing?referenceHeight(position,alt):0))/RADIUS);
+  // Orbit already measures the eye above mean radius. Blend in the destination
+  // datum as the route converges, without following intervening mountain peaks.
+  const offset=flight?.launch?flight.shift*referenceHeight(landing.d,alt):landing?referenceHeight(position,alt):0;
+  let worldCamera=scale(position,1+(alt+offset)/RADIUS);
   if(landing&&!pendingLanding)localCamera[2]+=ground.heightAt(0,0);
   if(tour?.shot&&alt>=30000){
    ({right:r,up,forward:f}=cameraLook(landingFrame(position),tour.shot.yaw,tour.shot.pitch,tour.shot.roll));
@@ -212,7 +215,7 @@ try {
      tangentSpeedMps:Math.hypot(nav.vx,nav.vy)});
    else streamTrace.droppedSamples++;
   }
-  const opacity=landing ? 1-ease(4200,16000,alt) : 0;
+  const opacity=landing ? 1-ease(4200,MESH_START,alt) : 0;
   if(!landing)orbitView={worldCamera,f,r,up,lens};
   destination.disabled=coordinateInput.disabled=locate.disabled=!!landing||!!tour;
   const pin=!landing&&selection&&scale(selection.point,1+localWaterLevel(selection.point,basinForSeed(seed))/RADIUS);
@@ -248,13 +251,14 @@ try {
    sunrise.disabled=sunset.disabled=!!polar;
   }
   const speedLabel=speed>1000?(speed/1000).toFixed(1)+' km/s':Math.round(speed)+' m/s';
-  flightData.textContent=(landing&&alt<=30000?'Above surface':'Mean radius datum')+' · '+speedLabel+' · '+solarTime+' solar time · '+rho.toFixed(1)+'% air density';
-  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
+  const aboveSurface=landing&&alt<=30000&&(!flight?.launch||flight.shift===1);
+  flightData.textContent=(aboveSurface?'Above surface':'Mean radius datum')+' · '+speedLabel+' · '+solarTime+' solar time · '+rho.toFixed(1)+'% air density';
+  const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):!landing||alt>=105000?'ORBIT':alt>=4200?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
   let terrainType='';
   if(alt<5000&&landing){
    terrainType=' · '+surfaceLabel(unit(worldCamera));
   }
-  const displayedAltitude=isLocal()&&!globe?clearance():alt;
+  const displayedAltitude=aboveSurface?(isLocal()&&!globe?clearance():alt):(Math.hypot(...worldCamera)-1)*RADIUS;
   telemetry.textContent=region+' · '+(displayedAltitude>=1000?Math.round(displayedAltitude/1000).toLocaleString()+' km':displayedAltitude.toFixed(1)+' m')+' · '+(coords[0]*180/Math.PI).toFixed(3)+'° lat, '+(coords[1]*180/Math.PI).toFixed(3)+'° lon'+terrainType;
   hints.textContent=paused&&!flight?'Paused · P to resume':
    tour?'C / Esc stop tour':
@@ -312,20 +316,15 @@ try {
   if(freshLaunch)performance.mark('aster:launch:setup-end');
   let start=performance.now();
   const duration=launch?27000:23000,id=++job,preparing=pendingLanding;
-  let guard=1,held=false,released=false;
-  if(preparing){
-   let lo=0,hi=1;
-   for(let i=0;i<36;i++){
-    const mid=(lo+hi)/2;
-    if(flightAltitude(startAlt,endAlt,mid)>=18000)lo=mid;else hi=mid;
-   }
-   guard=lo;
-  }
+  // A low orbit can reach the mesh blend before the usual 35% transfer ends.
+  const transferEnd=launch?Math.min(.35,descentTime(startAlt,endAlt,MESH_START)):.35;
+  const guard=preparing?descentTime(startAlt,endAlt,GLOBAL_EXIT):1;
+  let held=false,released=false;
   keys.clear();
   const startLook=orbitAttitude??{yaw:0,pitch:Math.PI/2,roll:0};
   orbitAttitude=null;
   if(launch)nav.yaw=0;
-  flight={launch,wide,t:0,startLook,resume(){start=performance.now()-duration*this.t;lastRender=performance.now();}};
+  flight={launch,wide,t:0,shift:0,startLook,resume(){start=performance.now()-duration*this.t;lastRender=performance.now();}};
   lastDirection=launch;flightButton.textContent='Pause flight';
   let motionSubmitted=false;
   function tick(now){
@@ -341,10 +340,10 @@ try {
     start=performance.now()-guard*duration;t=guard;held=false;released=true;
    }
    flight.t=t;
-   const shift=ease(0,.35,t);
-   [lat,lon]=toGeo(routeDirection(startDir,target,shift));
+   flight.shift=t===0?0:ease(0,transferEnd,t);
+   [lat,lon]=toGeo(routeDirection(startDir,target,flight.shift));
    alt=flightAltitude(startAlt,endAlt,t);render();
-   if(freshLaunch&&!motionSubmitted&&(alt!==startAlt||shift>0)){
+   if(freshLaunch&&!motionSubmitted&&(alt!==startAlt||flight.shift>0)){
     performance.mark('aster:launch:first-motion-submitted');
     motionSubmitted=true;
    }
@@ -416,11 +415,11 @@ try {
   nav.pitch=shot.pitch;nav.roll=shot.roll;nav.grounded=false;solarHours=shot.sunHours;
   render();
   return {phase:tour.phase,alt,hasSea:shot.hasSea,region:shot.region,
-   usingMesh:alt<16000,worldAlt:(Math.hypot(...previousCamera)-1)*RADIUS,
+   usingMesh:alt<MESH_START,worldAlt:(Math.hypot(...previousCamera)-1)*RADIUS,
    sunElevation:Math.asin(clamp(dot(unit(previousCamera),currentSun()),-1,1)),
    view:qa?lastView:undefined,site:qa?[...landing.d]:undefined,
-   waterline:qa&&alt<16000?ground.waterlineAt(nav.x,nav.y):null,
-   surface:qa&&alt<16000?ground.heightAt(nav.x,nav.y)+relief(landing.d,seed):null};
+   waterline:qa&&alt<MESH_START?ground.waterlineAt(nav.x,nav.y):null,
+   surface:qa&&alt<MESH_START?ground.heightAt(nav.x,nav.y)+relief(landing.d,seed):null};
  }
  function startTour(){
   if(contextLost||gl.isContextLost())return;

@@ -1,5 +1,6 @@
 import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
+import {RADIUS,unit} from '../src/world.js';
 const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:800,height:500}});
@@ -82,6 +83,33 @@ try {
  const after=await page.evaluate(()=>window.planetProbe.nav());
  assert.ok(after.alt<18000);
  assert.ok(Math.hypot(...after.geo.map((v,i)=>v-wide.geo[i]))<.01);
+ await at(22990);
+ await page.keyboard.down('Space');
+ await page.waitForFunction(()=>planetProbe.nav().global);
+ await page.keyboard.up('Space');
+ await page.keyboard.press('o');
+ assert.match(await page.locator('#telemetry').textContent(),/^ORBIT/);
+ const environment=page.getByText('Environment & telemetry',{exact:true});
+ await environment.click();
+ await page.locator('#destination').selectOption('Reed river mouth');
+ await environment.click();
+ const {orbit,descent,target}=await page.evaluate(()=>{
+  const orbit=planetProbe.view(),target=planetProbe.target();
+  document.querySelector('#flight').click();
+  planetProbe.redraw(); // Observe t=0 before the first animation callback.
+  return {orbit,descent:planetProbe.view(),target};
+ });
+ const delta=k=>Math.hypot(...orbit[k].map((x,i)=>x-descent[k][i]));
+ const jump=delta('eye')*RADIUS;
+ assert.ok(target);
+ assert.ok(jump<.01,'orbit to descent moved the eye by '+jump+' m');
+ for(const axis of ['forward','right','up'])assert.ok(delta(axis)<1e-6,axis);
+ assert.equal(orbit.lens,descent.lens);
+ await page.waitForFunction(()=>planetProbe.nav().alt<16000);
+ const entry=await snapshot();
+ assert.ok(entry.nav.alt>15000);
+ const miss=Math.hypot(...unit(entry.view.eye).map((v,i)=>v-target[i]))*RADIUS;
+ assert.ok(miss<.01,'destination mesh appeared '+miss+' m from the target');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({focusRelease:true,manualPause:true,globalMotion:true,localReentry:true,errors}));
+ console.log(JSON.stringify({focusRelease:true,manualPause:true,globalMotion:true,localReentry:true,jump,miss,errors}));
 } finally { await browser.close(); }

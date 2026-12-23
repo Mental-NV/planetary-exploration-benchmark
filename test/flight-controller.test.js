@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {controller} from '../tooling/controller-fixture.mjs';
-import {routeDirection} from '../src/flight.js';
+import {routeDirection,descentTime} from '../src/flight.js';
 import {landingFrame} from '../src/landing.js';
-import {dot,RADIUS} from '../src/world.js';
+import {dot,flightAltitude,ORBIT_ALTITUDE,RADIUS,unit} from '../src/world.js';
 
 test('both exact poles and an antipodal route have finite unit bases',()=>{
  for(const y of [1,-1]){
@@ -22,6 +22,17 @@ function samePose(a,b){
  for(const k of ['forward','right','up'])assert.ok(delta(k)<1e-6,k);
  assert.equal(a.lens,b.lens);
 }
+
+test('descent timing reaches the terrain guard before the mesh blend',()=>{
+ for(const start of [18001,24000,155000,400000,ORBIT_ALTITUDE]){
+  const guard=descentTime(start,2,18000),blend=descentTime(start,2,16000);
+  assert.ok(0<guard&&guard<blend&&blend<1);
+  for(const [t,h] of [[guard,18000],[blend,16000]]){
+   const height=flightAltitude(start,2,t);
+   assert.ok(height>=h&&height-h<.001);
+  }
+ }
+});
 
 test('real button round trip preserves eye and all axes, including pause and resume',async()=>{
  let prior;
@@ -43,6 +54,50 @@ test('real button round trip preserves eye and all axes, including pause and res
  }
  assert.equal(changes.length,2);
  for(const pair of changes)samePose(...pair);
+});
+
+test('switching to orbit and descending again preserves the global flight pose',async()=>{
+ for(const height of [23000,50000,110000,160000]){
+  const {step,el,probe}=await controller();
+  el('quality').value='low';
+  probe.manualAt(height);
+  for(const key of [' ','e'])el('window').keydown({key,preventDefault(){}});
+  const flying=step(16);
+  for(const key of [' ','e'])el('window').keyup({key});
+  assert.ok(probe.nav().global);
+  el('window').keydown({key:'o'});
+  const orbit=probe.view();
+  samePose(flying,orbit);
+  assert.match(el('telemetry').textContent,/^ORBIT/);
+  assert.match(el('flight-data').textContent,/^Mean radius datum/);
+  el('flight').click();
+  samePose(orbit,step(0));
+  assert.match(el('flight-data').textContent,/^Mean radius datum/);
+ }
+});
+
+test('a low orbit descent reaches the selected direction before the destination mesh appears',async()=>{
+ const {step,el,probe}=await controller();
+ el('quality').value='low';
+ el('coordinates').value='7.642950, 108.116422';
+ el('locate').click();
+ const target=probe.target();
+ const distance=()=>Math.hypot(...unit(probe.view().eye).map((v,i)=>v-target[i]))*RADIUS;
+ probe.manualAt(23000);
+ el('window').keydown({key:' ',preventDefault(){}});
+ step(1);el('window').keyup({key:' '});
+ el('window').keydown({key:'o'});
+ assert.ok(distance()>1e6);
+ el('flight').click();
+ let elapsed=0;
+ while(probe.nav().alt>=16000&&elapsed<27000){step(50);elapsed+=50;}
+ assert.ok(probe.nav().alt>15000&&probe.nav().alt<16000);
+ assert.ok(distance()<.01);
+ assert.match(el('flight-data').textContent,/^Above surface/);
+ step(27000-elapsed);
+ assert.equal(probe.nav().phase,'idle');
+ assert.ok(distance()<.01);
+ assert.ok(Math.abs(probe.eyeClearance()-2)<.01);
 });
 
 for(const mode of ['walking','local flight','global flight']){

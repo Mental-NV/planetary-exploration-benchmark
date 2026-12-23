@@ -8,7 +8,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [focus loss](#focus-loss), [manual pause](#manual-pause) and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
 | W2 · Geography | Fail | The [estuary fix](#estuary-follow-up) removes artificial offshore banks from the local mesh. [Raised riverbeds](#river-profiles) persist upstream. |
@@ -84,6 +84,14 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Low orbit descent
+
+On `4f6ea42`, switching to orbit with **O** at 23.006 km and starting a descent moved the eye by 1,018.61 m at the same simulation time. In a separate descent to the Reed bank, the first 50 ms sample below 16 km put the eye direction 5,541 km from the site by straight-line distance across the sphere.
+
+On 23 December 2026 the [controller tests](../test/flight-controller.test.js) preserved the pose through **O** and descent from global flight near 23, 50, 110 and 160 km. The [browser check](../tooling/global-flight-smoke.mjs) measured a 1,004.95 m jump on the old build and 0 m after the fix. At the start of the mesh blend the direction under the eye matched the selected bank within 1 cm. The run used headless Chrome 159, Aster, Low and an 800 × 500 CSS viewport. This checks camera alignment. Shoreline and ridge motion during the blend still need visual comparison.
+
+The [continuous flight check](../tooling/continuous-flight.mjs) used the same browser and preset with a 16-second terrain delay from high orbit. Descent held at 18 km. The site was ready 162.5 ms before the mesh blend began, and the round trip finished without browser errors.
 
 ### Focus loss
 
