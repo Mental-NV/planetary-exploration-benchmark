@@ -172,11 +172,6 @@ try {
   if(qa)lastEnvironment={weatherAmount,solarHours,seconds,sun};
   const activeCloud=weatherAmount>.015;
   const wind=Number(tuning.wind.value),waveScale=Number(tuning.waves.value);
-  const daylight=ease(-.18,.38,dot(fromGeo(lat,lon),sun));
-  const desired=1+(1-ease(16000,105000,alt))*(1.1*(1-daylight)+.22*weatherAmount);
-  if(!paused)adaptation=lerp(adaptation,desired,1-Math.exp(-dt*.85));
-  const exposure=Number(tuning.exposure.value)*(adapt.checked?adaptation:1);
-  if(qa)lastEnvironment.exposure=exposure;
   const position=fromGeo(lat,lon);
   const pitch=landing?approachPitch(alt):(scenicOrbitPitch??Math.PI/2);
   const automatic={yaw:0,pitch,roll:0};
@@ -214,6 +209,13 @@ try {
     worldCamera=add(scale(worldCamera,1-fade),scale(radial,fade));
    }
   }
+  // In free flight the landing frame can be on the other side of the
+  // terminator. Adapt to the same eye used for the scene and solar clock.
+  const daylight=ease(-.18,.38,dot(unit(worldCamera),sun));
+  const desired=1+(1-ease(16000,105000,alt))*(1.1*(1-daylight)+.22*weatherAmount);
+  if(!paused)adaptation=lerp(adaptation,desired,1-Math.exp(-dt*.85));
+  const exposure=Number(tuning.exposure.value)*(adapt.checked?adaptation:1);
+  if(qa)lastEnvironment.exposure=exposure;
   const lens=lensAt(alt);
   lastView={eye:worldCamera,forward:f,right:r,up,lens};
   if(streamTrace&&isLocal()&&!globe){

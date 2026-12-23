@@ -25,6 +25,29 @@ test('boosted diagonal flight preserves the great circle and heading through bot
  assert.ok(maxDrift<1e-10,'great circle deviation '+maxDrift);
 });
 
+test('auto exposure follows the current global eye across the terminator and respects manual lock',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ el('adapt').checked=true;
+ probe.galleryPose({site:[1,0,0],altitude:50000,light:'dawn'});
+ probe.shiftTo(0,0,50000,{yaw:Math.PI});
+ el('sky').wheel({deltaY:-1500,preventDefault(){}});
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ press('p');press('shift');press('w');
+ const sun=probe.environment().sun;
+ for(let i=0;i<500;i++)step(50);
+ assert.ok(probe.nav().global);
+ assert.ok(dot(unit(probe.view().eye),sun)<-.35);
+ assert.deepEqual(probe.environment().sun,sun);
+ const automatic=probe.environment().exposure;
+ assert.ok(automatic>1.65&&automatic<1.8,'night exposure '+automatic);
+ press('p');step(50);
+ assert.equal(probe.environment().exposure,automatic);
+ el('adapt').checked=false;el('exposure').value='1.25';
+ press('p');step(50);
+ assert.equal(probe.environment().exposure,1.25);
+});
+
 test('both exact poles and an antipodal route have finite unit bases',()=>{
  for(const y of [1,-1]){
   const start=[0,y,0],target=[0,-y,0];

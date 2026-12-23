@@ -26,7 +26,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
 | W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. Check valley walls and the cold coastal route. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
-| V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
+| V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. Check horizon grain, peak edges and reflection alignment. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
@@ -254,6 +254,10 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Exposure in flight
+
+The [exposure probe](../tooling/exposure-smoke.mjs) used High 1920 × 1080 in Chrome. From the equator at local dawn, it flew south at 50 km with Shift and speed scale 6, Clear and a fixed sun. All 500 camera poses matched `abd5a6f`. At the last pose the sun was 28° below the local horizon. Automatic exposure reached 1.741, up from 1.478 when the controller used the departure coordinates. The largest change per virtual 50 ms tick was 0.0192. Pause held exposure fixed and manual lock returned exactly 1.25.
 
 ### Great circles
 
