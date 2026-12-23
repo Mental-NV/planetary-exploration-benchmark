@@ -25,7 +25,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
 | W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. [Feeder streams](#feeder-streams) narrow toward their sources. Check the uniform band of exposed sand. |
-| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and [Voyager replacements](#cold-watershed-flight) have regression checks. Verify more tile edges and bank crossings. |
+| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
@@ -269,6 +269,12 @@ On `abf0d37`, Low sampled the spillway at 803.982 m outbound and 803.380 m on re
 The [round-trip comparison](../tooling/compare-landscape.mjs) used High on `abf0d37` and Low with the fix. At the four water checkpoints the largest outbound versus return difference was 0.14 mm on High and 3.61 mm on Low, rounded up. Across presets the largest difference was 4.91 mm. The beach was dry on approach and landing. All 1,034 plants and stones within 60 m of the forest checkpoint matched on all four visits, with less than 0.51 mm root drift.
 
 The walks covered 1,077 m and 1,073 m respectively. The ice return misses were 0.91 and 0.57 m. None of the 27 High or 51 Low replacements lost contact or corrected the eye by more than 0.006 mm. No sampled penetration or browser error occurred. The two uncut VP8 recordings decoded to 4,468 frames in 217.6 s and 5,865 in 206.6 s with maximum timestamp gaps of 410 and 385 ms. Callback gaps reached 373 and 305 ms during steering, recording and readbacks. These figures do not measure displayed cadence. The sampled views still show a rounded source, even sand bands and a soft distant canopy. Independent playback review remains open.
+
+### Tropical bay
+
+The Night Low flight on `76c7500` crossed the same bay twice. From the cape, the mesh classified the checkpoint as wet but put it **1.860 m above sea level**. On the way back the level was −0.00052 m. The [regression test](../test/inland-water.test.js) recreates the two landing frames. Low now refines the shore in sites where the continental elevation is within 250 m of sea level. The repeated flight reduced the outbound versus return difference to 0.93 mm. The largest High versus Low difference was 1.13 mm.
+
+The [worker check](../tooling/ground-worker-smoke.mjs) compared five pairs of Low builds in Chrome. Vertex arrays, indices, spatial trees, batch bounds and object placements matched the main thread. The two regular sites each had 288,072 bytes of vertex and index arrays. Including the spatial trees, the cape used 1,220,208 bytes, the Aster dune field 2,701,936 bytes and the Voyager spillway 1,351,856 bytes.
 
 ### Landscape route coverage
 

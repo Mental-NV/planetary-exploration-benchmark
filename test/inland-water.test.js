@@ -175,6 +175,22 @@ test('Voyager meltwater survives a terrain replacement and remains wet across th
  }
 });
 
+test('Low keeps the tropical bay at sea level when approaching from the cape and the beach',()=>{
+ const seed=seedFromText('Night');
+ const shore=landingFrame(fromGeo(3.972892*Math.PI/180,-4.1244085*Math.PI/180));
+ const bay=localDirection(shore,1500*.810064,-1500*.586341);
+ // Landing frames recorded on the outbound and return legs of the tropical route.
+ for(const [lat,lon] of [[.06988288970020505,-.07270860830244578],[.0692718458323933,-.07207895690490278]]){
+  const frame=landingFrame(fromGeo(lat,lon)),origin=relief(frame.d,seed);
+  const [u,v]=worldToSite(frame,origin,scale(bay,RADIUS));
+  const make=terrainSource(frame,seed,21,'low'),rings=[];
+  for(let l=10;l>=6;l--)rings[l]=make(l);
+  const level=Math.hypot(...relativeToWorld(frame,origin,u,v,meshHeight(rings,u,v)))-RADIUS;
+  assert.ok(meshHeight(rings,u,v,6)<0);
+  assert.ok(Math.abs(level)<.025,'Low bay height '+level);
+ }
+});
+
 test('Low preserves the Voyager spillway and dry beach across the recorded terrain frames',()=>{
  const seed=seedFromText('Voyager'),b=basinForSeed(seed);
  function probe(lat,lon,x,y){

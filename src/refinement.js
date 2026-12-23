@@ -191,9 +191,12 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
 }
 
 // Low joins the last regular ring at 256 m with 64 m stitches when
-// the site needs extra sampling for narrow water or dry escarpments.
+// the site needs extra sampling for coasts, channels or dry escarpments.
 export function refineLow(frame,seed){
- if(dryTerrain(frame.d,seed,elevation(frame.d,seed)))return true;
+ const macro=elevation(frame.d,seed);
+ // On low coasts a single coarse triangle can bridge a bay and put a
+ // wet point well above sea level, even far from any river mouth.
+ if(Math.abs(macro)<250||dryTerrain(frame.d,seed,macro))return true;
  const basin=basinForSeed(seed);
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
 }
