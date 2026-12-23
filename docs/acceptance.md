@@ -13,7 +13,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
-| V2 · Clouds and water | Fail | [Channel motion](#channel-motion) follows the river. Ocean crests still lack displacement. |
+| V2 · Clouds and water | Partial | [Channel motion](#channel-motion) and [ocean crests](#ocean-crests) have measured motion. Cloud transitions and blind comparisons remain open. |
 | V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
@@ -30,10 +30,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
-| V2c · Water motion | Fail | [Channel motion](#channel-motion) and lake shelter checks pass. Ocean waves perturb normals only. Verify crests, breakers and the three water types in unlabeled clips. |
+| V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
 | V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### Ocean crests
+
+The [swell probe](../tooling/swell-smoke.mjs) used Chrome 159 on Apple M5, Aster, High 1920 × 1080, Clear, with vegetation disabled. At 2 m over deep ocean the largest crest rose 96 px above the still skyline at 42 s with waves set to 3. The 12 moving samples had no sky gaps below the water silhouette. At a 15 m view over the Reed shoal, all 1,036,855 wet pixels and the dry pixels kept their classifications. The camera and clearance stayed fixed. Two 60-frame local sequences show the passing crest and changing white water along the shoal.
+
+Deep sea added one draw and 41,472 triangles. The shoal added none. Rendering and reading the complete buffer took 8.3–10.3 ms over the ocean and 14.4–15.7 ms at the shoal for those moving samples under shared load. This includes synchronization and readback. The Low [reframe check](../tooling/water-rebase.mjs) measured at most 1.53% of the wave signal and zero dry signal. The [tour sea pass](../tooling/tour-water-smoke.mjs) covered all 25 samples. [Sun restoration](../tooling/water-smoke.mjs) reproduced the HUD-hidden ocean image byte for byte. The full-HUD comparison stalled while formatting an image difference and was stopped. The new comparison isolates the scene.
 
 ### Channel motion
 

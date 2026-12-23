@@ -123,6 +123,8 @@ For a fixed Reed bank comparison, run `node tooling/bank-smoke.mjs` with the ser
 
 For river motion, run `PLANET_CLIPS=1 node tooling/flow-smoke.mjs` to capture four 24 Hz sequences and eight fixed views. The probe aims the top of the image downstream using the CPU centerline. It searches vertical shifts from −44 to +44 pixels for the smallest squared green-channel difference at a 0.25 s interval. It checks the direction in five reaches, compares apparent speed at the bend and pool and tests lake motion with two wind settings. Each patch must repeat exactly after rewinding the clock. The speed estimate assumes a locally flat surface 12 m below the eye. Inspect the oblique views separately.
 
+Run `PLANET_CLIPS=1 node tooling/swell-smoke.mjs` to capture a High 1080p ocean horizon and Reed shoal at 24 Hz. Compare the still-water mask with 12 samples at maximum intensity from 32 to 43 seconds. Record the highest water pixel and reject sky holes below it in each ocean column. Require identical wet and dry masks at the shoal. Check the normal color pass separately and count the additional draw and triangles. Run `node tooling/water-rebase.mjs` for the frozen morning and noon origin changes.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.

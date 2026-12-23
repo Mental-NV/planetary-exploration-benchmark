@@ -1,10 +1,9 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-water';
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:960,height:600}});
  const errors=[];
@@ -12,6 +11,7 @@ try {
  page.on('console', e=>{if(e.type()==='error')errors.push(e.text())});
  await page.goto('http://127.0.0.1:4173/?qa');
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
+ await page.keyboard.press('h');
  const a=await page.evaluate(()=>window.planetProbe.water(0));
  assert.ok(a.terrain>100);
  assert.equal(a.height,7);
@@ -19,15 +19,13 @@ try {
  const b=await page.evaluate(()=>window.planetProbe.water(3));
  assert.deepEqual(b,a);
  const image2=await page.screenshot({path:dir+'/ocean-b.png'});
- assert.notDeepEqual(image1,image2);
- await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
+ assert.ok(!image1.equals(image2),'changing time should move the waves');
  await page.locator('#solar').evaluate(el=>{el.value='0';el.dispatchEvent(new Event('input',{bubbles:true}));});
  const night=await page.screenshot({path:dir+'/ocean-night.png'});
- assert.notDeepEqual(image2,night);
+ assert.ok(!image2.equals(night),'night should change the water lighting');
  await page.locator('#solar').evaluate(el=>{el.value='12';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.locator('summary').filter({hasText:/^Environment & telemetry$/}).click();
- const restored=await page.screenshot();
- assert.deepEqual(image2,restored);
+ const restored=await page.screenshot({path:dir+'/ocean-restored.png'});
+ assert.ok(image2.equals(restored),'restoring the sun should restore the wave image');
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({a,b,framesDiffer:true,nightAndDay:true,errors}));
 } finally { await browser.close(); }

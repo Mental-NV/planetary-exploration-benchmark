@@ -3,7 +3,7 @@ import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
 import {smoothRange} from './flight.js';
 import {terrainSource,refinedHeight} from './refinement.js';
-import {WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
+import {SWELL_CELLS,SWELL_VECTORS,swellHeight,swellPhases,WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
 import {ringIndex,RING_STRIDE} from './landing.js';
@@ -60,11 +60,41 @@ layout(location=3) in float signedWaterline;
 layout(location=4) in vec3 localNormal;
 uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal;
 uniform vec2 projection;
+uniform mat3 tangentToWorld,swellVectors,waveVectors;
+uniform vec3 worldCamera,swellPhase,swellInfo,wavePhase;
+uniform bool swellPatch;
 out vec3 localPos,cameraRelative,smoothNormal;
 
 out float reliefM, meshLine;
 void main(){
- localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);reliefM=terrainHeight;meshLine=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
+ if(swellPatch){
+  // Procedural rows with 2 m spacing. The tangent at the eye can differ
+  // from that of the active terrain, especially just before a replacement.
+  vec2 grid=2.*vec2(gl_VertexID/2,gl_InstanceID+(gl_VertexID&1))-${SWELL_CELLS}.;
+  vec3 radial=normalize(worldCamera);
+  vec3 north=normalize(cross(radial,tangentToWorld[0]));
+  vec3 rel=grid.x*cross(north,radial)+grid.y*north;
+  float radius=length(grid);
+  rel-=radial*(swellInfo.x+dot(grid,grid)/12742000.);
+  vec3 phase=swellPhase+rel*swellVectors;
+  vec3 weights=vec3(.50,.26,.15);
+  float chop=wavePhase.x+dot(rel,waveVectors[0]);
+  float crossSea=phase.z-phase.x+2.*phase.y;
+  // Keep the eye above every crest. Meet the mean sphere before the
+  // overlap with the outer mesh so there is no moving open edge.
+  float height=mix(min(.6*swellInfo.x,swellInfo.y),swellInfo.y,smoothstep(3.,25.,radius));
+  height*=1.-smoothstep(80.,113.,radius);
+  float lift=dot(weights,sin(phase))+.055*sin(chop)+.035*sin(crossSea);
+  rel+=radial*(height*lift);
+  vec3 slope=height*(swellVectors*(weights*cos(phase)+vec3(-1.,2.,1.)*.035*cos(crossSea))
+                     +waveVectors[0]*.055*cos(chop));
+  smoothNormal=normalize(radial-slope+radial*dot(radial,slope))*tangentToWorld;
+  cameraRelative=rel*tangentToWorld;localPos=cameraLocal+cameraRelative;
+  meshLine=swellInfo.z;reliefM=swellInfo.z;
+ }else{
+  localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);
+  reliefM=terrainHeight;meshLine=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
+ }
  float z=dot(forwardLocal,cameraRelative);
  // Keep near-plane clipping linear, even for coarse triangles crossing the eye.
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
@@ -78,6 +108,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  gl.useProgram(program);
+ for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
+ gl.uniformMatrix3fv(u.swellVectors,false,SWELL_VECTORS);
  gl.uniformMatrix3fv(u.waveVectors,false,WATER_WAVE_VECTORS);
  let rings=[],frame,seed,lastCounts={rings:0,draws:0,triangles:0},staging=null;
  const levels=21;
@@ -253,6 +285,11 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform1f(u.waveScale,waveScale);
   gl.uniform3fv(u.wavePhase,waterWavePhases(worldCamera,seconds));
+  const eye=(Math.hypot(...worldCamera)-1)*RADIUS;
+  const line=eye<120&&waveScale>0?meshHeight(rings,cameraLocal[0],cameraLocal[1],6):0;
+  const swell=swellHeight(eye,line,waveScale);
+  gl.uniform3fv(u.swellPhase,swellPhases(worldCamera,seconds));
+  gl.uniform3f(u.swellInfo,eye,swell,line);
   gl.uniform1f(u.weather,weather);gl.uniform1i(u.cloudSteps,cloudSteps);
   gl.uniform2f(u.projection,2*h/(w*lens),2/lens);
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);
@@ -262,6 +299,12 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   const planes=[right,up].flatMap((axis,i)=>[-1,1].map(sign=>
    local(axis.map((v,k)=>v*sign+forward[k]*lens*.5*(i?1:w/h)))));
   const submit=()=>{
+   if(swell>0){
+    gl.bindVertexArray(null);gl.uniform1i(u.swellPatch,1);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,2*(SWELL_CELLS+1),SWELL_CELLS);
+    gl.uniform1i(u.swellPatch,0);
+    lastCounts.draws++;lastCounts.triangles+=2*SWELL_CELLS**2;
+   }
    for(let l=last;l>=0;l--){
     const {vao,count,batches}=rings[l];
     gl.bindVertexArray(vao);

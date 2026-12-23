@@ -664,7 +664,7 @@ try {
   }, gpu(){return gpu.stats();
   }, stats(){
    const preset=PRESETS[quality.value]??PRESETS.high;
-   return {hdr,bufferScale,worldVersion:WORLD_VERSION,terrain:ground.stats(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
+   return {hdr,bufferScale,worldVersion:WORLD_VERSION,terrain:ground.stats(),ground:ground.counts(),resolution:[canvas.width,canvas.height],quality:quality.value,cloud:preset.cloud,air:preset.air,props:props.counts()};
   }, water(s){
    if(!paused)paused=true;
    lastDirection=null;

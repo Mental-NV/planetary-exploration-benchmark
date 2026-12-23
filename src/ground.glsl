@@ -17,6 +17,9 @@ uniform float weather,windScale;
 uniform vec3 sun, worldCamera;
 uniform mat3 tangentToWorld, shadowBasis, waveVectors;
 uniform vec3 wavePhase;
+uniform bool swellPatch;
+uniform vec3 swellInfo,swellPhase;
+uniform mat3 swellVectors;
 uniform sampler2D shadowDepth;
 uniform vec3 shadowOrigin;
 uniform float shadowSpan;
@@ -152,6 +155,7 @@ void main(){
  if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
  vec3 relativeWorld=tangentToWorld*cameraRelative;
+ if(swellInfo.y>0.&&!swellPatch&&meshLine<0.&&length(cross(relativeWorld,normalize(worldCamera)))<128.)discard;
  // Use the world-space pixel footprint (including foreshortening) to fade
  // each band before it becomes subpixel. Texture settings never move mesh.
  float pixel=max(length(dFdx(relativeWorld)),length(dFdy(relativeWorld)));
@@ -171,7 +175,7 @@ void main(){
  outColor=surfaceMask(waterline);return;
 #endif
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
- vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));
+ vec3 n=swellPatch?normalize(smoothNormal):normalize(mix(geometric,normalize(smoothNormal),highland*.87));
  vec3 base=landAlbedo(wNormal,reliefM);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
@@ -250,6 +254,12 @@ void main(){
  phase+=warp*vec3(5.,4.,3.);
  vec3 worldSlope=waveVectors*(vec3(.17,.055,.022)*cos(phase)*gain);
  worldSlope+=vec3(warp.z,warp.x,warp.y)*.12;
+ if(ocean>0.&&pixel<.2&&freshwater<1.){
+  vec3 drift=meters+vec3(.24,0.,-.33)*seconds;
+  float a=terrainBand(drift,pixel,.25,172u)-.5;
+  float b=terrainBand(drift,pixel,.125,212u)-.5;
+  worldSlope+=vec3(a,b,.5*(a-b))*.125*(1.-freshwater);
+ }
  // Near shallow lake margins the wind has little fetch. Keep some
  // residual capillary motion in calm water.
  float exposure=smoothstep(1.,28.,-network.x)*smoothstep(0.,1.6,windScale);
@@ -276,14 +286,28 @@ void main(){
   skyReflection=mix(skyReflection,vec3(.66,.69,.72),clouds*.84);
  }
  float spec=shadowLight*pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
- float shore=(1.-smoothstep(0.,16.,abs(waterline)))*smoothstep(.77,1.08,sin(phase.x)*.39*waveScale*gain.x+terrainBand(meters,pixel,4.,946u));
+ // Match the long crests in the vertex pass. Breakers are confined to
+ // shallow beds. Shorter streaks persist on the back of a passing wave.
+ float salt=(1.-max(freshwater,current.w))*(1.-smoothstep(1.,6.,pixel));
+ if(ocean>0.&&waveScale>0.&&salt>0.){
+  vec3 longWave=swellPhase+relativeWorld*swellVectors;
+  float crest=dot(sin(longWave),vec3(.55,.285,.165));
+  float wash=dot(sin(longWave+vec3(.92,1.10,1.28)),vec3(.55,.285,.165));
+  float flecks=.46*terrainBand(meters,pixel,4.,946u)+.32*terrainBand(meters,pixel,.5,372u)
+              +.22*terrainBand(meters,pixel,.125,343u);
+  float cap=smoothstep(.87,1.20,.86*crest+1.18*(flecks-.5)+.085*waveScale);
+  float shoal=1.-smoothstep(1.,15.,-waterline);
+  float breaker=smoothstep(.61,.95,max(crest,.68*wash)*.59+flecks);
+  float lace=(1.-smoothstep(0.,1.4,-waterline))*smoothstep(.48,.81,flecks+.31*wash);
+  foam=max(foam,salt*min(1.,waveScale)*max(cap*.84,shoal*max(breaker*.77,lace*.8)));
+ }
  sea*=mix(.47,1.,shadowLight);
  // Attenuate the bed along the optical path. Reflections remain on top.
  float path=max(0.,-waterline)/max(.18,dot(eye,waterN));
  vec3 transmission=exp(-path*vec3(1.45,.87,.68));
  sea=mix(sea,ground*lit,bank*transmission);
  sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
- sea=mix(sea,vec3(.71,.81,.82),max(foam,shore*.62*(1.-max(freshwater,current.w))))*(.027+.973*daylight);
+ sea=mix(sea,vec3(.71,.81,.82),foam)*(.027+.973*daylight);
  vec3 dry=ground*lit;
  if(bank>0.&&ocean<1.)dry+=bank*daylight*bankReflection(groundN,eye,damp,shadowLight);
  vec3 c=mix(dry,sea,ocean);
