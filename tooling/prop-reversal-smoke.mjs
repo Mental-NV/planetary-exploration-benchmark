@@ -30,10 +30,10 @@ try{
    const initial=p.propsAnchors(),pixels=read(),start=p.stats().props;
    const pending=[],idle=window.requestIdleCallback;
    window.requestIdleCallback=(fn,options)=>{
-    if(options?.timeout===180)return pending.push(fn);
+    if(options?.timeout===16)return pending.push(fn);
     return idle.call(window,fn,options);
    };
-   const release=()=>{for(const fn of pending.splice(0))fn();};
+   const release=()=>{for(const fn of pending.splice(0))fn({timeRemaining:()=>0});};
    try{
     // Repeated reversals must not accumulate idle work.
     for(let i=0;i<4;i++){
@@ -51,7 +51,23 @@ try{
     shift(930,-720);shift(0,0);shift(-925,0);
     const requeued=pending.length;
     release();
-    return {start,end,initial,anchors,latest:p.propsAnchors(),changed,queued,repairs,requeued,error:gl.getError()};
+    const partial=p.propsAnchors(),remaining=pending.length;
+    // Cancel ongoing scans before replacing the target completely.
+    shift(930,-720);shift(0,0);
+    release();
+    const cancelled=p.propsAnchors();
+    // Change to a nearby window while a forest scan is underway.
+    // Its cells can seed the next job, but it must never reach the GPU.
+    shift(-525,0);
+    release();
+    shift(-925,0);
+    let slices=0;
+    const forest=new Set();
+    while(pending.length&&++slices<500){
+     release();
+     forest.add(p.propsAnchors().forest[0]);
+    }
+    return {start,end,initial,anchors,latest:p.propsAnchors(),changed,queued,repairs,requeued,partial,remaining,cancelled,slices,forest:[...forest],error:gl.getError()};
    }finally{window.requestIdleCallback=idle;}
   },{site,height});
   results.push({site,height,...row});
@@ -60,16 +76,21 @@ try{
  assert.deepEqual(errors,[]);
  for(const r of results){
   assert.equal(r.error,0);assert.ok(r.start.instances>0);
-  assert.equal(r.queued,r.height===240?3:4);
+  assert.equal(r.queued,4);
   assert.equal(r.queued,r.requeued);
   assert.equal(r.repairs,0);
   assert.deepEqual(r.anchors,r.initial);
   assert.deepEqual(r.start,r.end);
   assert.equal(r.changed,0);
+  assert.ok(r.remaining>0&&r.remaining<=r.queued);
+  assert.ok(r.slices>1&&r.slices<500);
+  assert.deepEqual(r.partial.forest,r.initial.forest);
+  assert.deepEqual(r.cancelled.forest,r.initial.forest);
+  assert.deepEqual(r.forest,[0,-920]);
   assert.deepEqual(r.latest.forest,[-920,0]);
   assert.deepEqual(r.latest.grove,[-936,0]);
   assert.deepEqual(r.latest.stone,[-900,0]);
-  if(r.height!==240)assert.deepEqual(r.latest.grass,[-928,0]);
+  assert.deepEqual(r.latest.grass,[-928,0]);
  }
 }finally{
  await writeFile(dir+'/results.json',JSON.stringify({browser:browser.version(),errors,results},null,2));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dot,fromGeo,RADIUS,seedFromText} from '../src/world.js';
 import {landingFrame,landingPoint,localDirection,relief} from '../src/landing.js';
-import {scatterSurface,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
+import {scatterSurface,scatterSteps,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
 import {trees} from '../src/tree-mesh.js';
 import {BIOMES,PREVAILING_WIND} from '../src/biomes.js';
 import {findDestination} from '../src/destinations.js';
@@ -216,4 +216,25 @@ test('cached cell facts preserve exact transforms through rebases, band refresh 
   [site,seed,()=>3,[0,0],undefined],
  ];
  for(const args of scenarios)assert.deepEqual(scatterSurface(...args,cache),scatterSurface(...args));
+});
+
+test('sliced placement keeps old roots until the complete footprint is ready',()=>{
+ const seed=seedFromText('Aster'),frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
+ const height=(x,y)=>.012*x-.008*y,cache=makePropCellCache();
+ const band=['grass'];
+ scatterSurface(frame,seed,height,[0,0],band,cache);
+ const resident=cache.get(seed,'grass'),ids=[...resident.cells.keys()];
+ const cancelled=scatterSteps(frame,seed,height,[192,0],band,cache);
+ for(let i=0;i<60;i++)assert.equal(cancelled.next().done,false);
+ cancelled.return();
+ assert.equal(cache.get(seed,'grass'),resident);
+ assert.deepEqual([...resident.cells.keys()],ids);
+ const target=[-96,32],job=scatterSteps(frame,seed,height,target,band,cache);
+ let result;
+ do{
+  assert.equal(cache.get(seed,'grass'),resident);
+  result=job.next();
+ }while(!result.done);
+ assert.notEqual(cache.get(seed,'grass'),resident);
+ assert.deepEqual(result.value,scatterSurface(frame,seed,height,target,band));
 });

@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
-| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. Check pacing during the cloud crossing. |
+| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. [Placement scheduling](#placement-scheduling) reduced the worst callback gap through cloud and forest. |
 | P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Pass on `08da061` | Ten [extended soaks](#extended-soak) completed. The latest 30-minute run and separate [recovery checks](#recovery-checks) cover the larger Low terrain and the current resource layout. The run predates the cloud sampling, sunlight and leaf shader changes. |
 
@@ -938,6 +938,23 @@ The [frame scan](../tooling/playback-continuity.mjs) flagged Aster at 99.949 s o
 The revised director found a 192 m approach for all six benchmark seeds. In Chrome 159 on Apple M5 at High 1920 × 1080, the [mesh check](../tooling/tour-smoke.mjs) sampled 169 poses per seed. Each path crossed one shore with a peak eye speed below 41.15 m/s. The sun and water were both visible in each 2 m sunset frame. The 72 stills and nine interruption checks passed separately on High and Low. All 25 foreground samples in the Low ocean control remained covered by the local mesh.
 
 The revised Aster recording completed 12 shots in 116.03 s with no missing terrain or waits. At 94–101 s the largest mean absolute luma change fell to 7.64 levels and p95 from 18.06 to 6.60. The two recordings had 181 and 210 frames in that interval under different concurrent loads. In the revised clip foam gave way to a single beach and the reflection remained in view during the retreat. The largest callback gap was 164.2 ms during cloud passage. The longest encoded timestamp gap was 167 ms. This leaves pacing work outside the coastal shot. Unseen seeds can still fall back to the wider transect.
+
+### Placement scheduling
+
+In an [instrumented Aster tour](../tooling/tour-stream.mjs) on `70ac25d`, all six callback gaps over 50 ms overlapped placement of trees, stones or grass. The longest was 164.4 ms at 46.45 s during cloud passage. The forest scan occupied 164.1 ms of that interval. The next longest was 100.0 ms in the valley with 99.6 ms spent placing young trees.
+
+In fresh Chrome 159 tabs on Apple M5, High 1920 × 1080 at DPR 1, all four measured tours below completed twelve shots and returned to orbit in 116.03–116.04 s with three worker builds and zero terrain waits. Each row gives the worst interval between callbacks, the longest and total placement work on the main thread, and the number of frames per band with a potential gap at the edge of a flat surface. Frame counts vary with timing. Some runs overlapped CPU tests.
+
+| Scheduling | Gap (ms) | Longest work (ms) | Total work (s) | Forest | Young trees | Grass | Stones |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `70ac25d` | 151.4 | 151.2 | 1.31 | 1 | 20 | 10 | 18 |
+| Short slices | 38.3 | 6.5 | 2.06 | 20 | 52 | 56 | 25 |
+| Earlier start | 41.3 | 6.0 | 2.97 | 0 | 0 | 0 | 0 |
+| Earlier start and cache reuse | 38.4 | 7.4 | 1.96 | 0 | 0 | 0 | 0 |
+
+In the last run, 459 slices produced 65 completed uploads across 6,634 observed frames. The smallest estimated margins over 5,911 band samples were 174.9 m for mature trees, 42.4 m for young trees, 5.4 m for grass and 56.5 m for stones. Starting earlier increased the total work relative to the original 42 uploads. The four [reversal checks](#fast-reversals) also interrupted partial jobs and changed a forest request from 525 to 925 m west. The active centre went straight from 0 to 920 m west in all four cases. Full buffers matched on return. These checks cover sampled placement and callback timing. Occlusion, sloped terrain and displayed frame rate require separate evidence.
+
+One concurrent VP8 capture had a 1,351 ms gap at startup, before the first placement callback. The first shot was observed 1.37 s after **C**. Repeating the same instrumented recording with no other test running yielded 3,454 decoded frames over 115.987 s, a maximum timestamp gap of 65 ms and no flat frames. The worst callback gap was 60.6 ms during cloud passage. The longest placement slice took 6.1 ms. Both recordings kept nonnegative estimated margins. In self-review at 45–51 s the hill emerged gradually through cloud. At 69–75 s the individual trees resolved at different distances, though distant woodland still showed strong light and dark patches. The isolated run did not reproduce the startup delay. Its cause is unresolved.
 
 ### Tour coast checks
 

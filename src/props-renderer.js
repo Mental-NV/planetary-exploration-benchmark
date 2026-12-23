@@ -3,7 +3,7 @@ import {makeVisibleStream} from './prop-visibility.js';
 import {ridgeUniforms,ridgeReceiver} from './terrain-shadow.js';
 import {cloudReceiver} from './cloud-shadow.js';
 import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowAxes,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
-import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
+import {shapes,visibleAt,propBands,scatterSteps,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
 import {groundCover} from './ground-cover.js';
 const rock=k=>k==='stone'||k==='riverRock';
@@ -403,23 +403,52 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){
    const queued=pending.get(key);
-   if(alt>def.range*.86||Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step){
-    // A reversal can return to the resident window before idle work
-    // starts. Retain the single callback, but drop the obsolete target.
-    if(queued)queued.anchor=null;
+   // Start cold windows above the visible range. Fast descents can
+   // otherwise reach the old edge while the first scan is still running.
+   if(alt>def.range*1.5+160||Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step){
+    // A reversal can retire a partial scan. Keep the one scheduled
+    // callback so repeated reversals cannot grow the work queue.
+    if(queued){queued.anchor=null;queued.scan=null;}
     continue;
    }
-   const label={frame,anchor:[Math.round(local[0]/def.step)*def.step,Math.round(local[1]/def.step)*def.step]};
-   if(queued){queued.anchor=label.anchor;continue;}
+   // A diagonal can cross a rounding boundary every few frames.
+   // Keep working while this footprint would still cover the eye.
+   if(queued?.anchor&&Math.hypot(local[0]-queued.anchor[0],local[1]-queued.anchor[1])<def.step)continue;
+   const anchor=[Math.round(local[0]/def.step)*def.step,Math.round(local[1]/def.step)*def.step];
+   if(queued){
+    // Finish overlapping scans to seed the next one. Always discard
+    // obsolete results before upload, even if the cache can use them.
+    if(queued.scan&&Math.hypot(anchor[0]-queued.origin[0],anchor[1]-queued.origin[1])>def.extent)
+     queued.scan=null;
+    queued.anchor=anchor;
+    continue;
+   }
+   const label={anchor,scan:null};
    pending.set(key,label);
-   const build=()=>{
-    if(prepared!==label.frame||pending.get(key)!==label)return;
-    pending.delete(key);
-    if(!label.anchor)return;
-    anchors[key]=label.anchor;
-    upload(scatterSurface(frame,siteSeed,sampleHeight,label.anchor,[key],cells),def.kinds);
+   const schedule=()=>window.requestIdleCallback?requestIdleCallback(build,{timeout:16}):setTimeout(build,0);
+   const build=deadline=>{
+    if(prepared!==frame||pending.get(key)!==label)return;
+    if(!label.anchor){pending.delete(key);return;}
+    // Make progress even on a busy display. Only replace the visible
+    // instances once the entire new footprint is ready.
+    const until=performance.now()+Math.min(5,Math.max(3,deadline?.timeRemaining()??5));
+    if(!label.scan){
+     label.origin=label.anchor;
+     label.scan=scatterSteps(frame,siteSeed,sampleHeight,label.origin,[key],cells);
+    }
+    do{
+     const step=label.scan.next();
+     if(step.done){
+      if(label.anchor!==label.origin){label.scan=null;schedule();return;}
+      pending.delete(key);
+      anchors[key]=label.anchor;
+      upload(step.value,def.kinds);
+      return;
+     }
+    }while(performance.now()<until);
+    schedule();
    };
-   if(window.requestIdleCallback)requestIdleCallback(build,{timeout:180});else setTimeout(build,0);
+   schedule();
   }
  }
  function shadow({frame,cameraLocal,sun,alt,enabled,density,preset,wind,seconds}){
@@ -481,9 +510,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  function draw({ridge,frame,cameraLocal,worldCamera,reflection,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
   rendered={draws:0,triangles:0,instances:0,uploadBytes:0};
-  if(!enabled||prepared!==frame||!frame||alt>1400)return;
-  const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
+  if(!enabled||prepared!==frame||!frame)return;
   refresh(frame,cameraLocal,alt);
+  if(alt>1400)return;
+  const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(p);gl.enable(gl.DEPTH_TEST);
   bindShadow(shadow);bindRidge(ridge);
   gl.uniform1i(u.cloudy,!!reflection);

@@ -128,14 +128,25 @@ function appendInstance(out,frame,meshHeight,plant,x,y){
  // underlying bed while preserving the water height used for hovering.
  out[kind].push(x,y,meshHeight(x,y)-.03-(plant.depth??0),size,yaw,variation);
 }
-export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
+export function scatterSurface(...args){
+ const job=scatterSteps(...args);
+ let step;
+ do step=job.next();while(!step.done);
+ return step.value;
+}
+
+// One band per moving job. Publish the new cache only after the last
+// cell so cancelling a partial scan leaves the previous window usable.
+export function* scatterSteps(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const [ax,ay]=anchor,aim=localDirection(frame,ax,ay),basin=basinForSeed(seed);
  for(const band of only){
   const {spacing,extent,key}=propBands[band];
   const previous=cache?.get(seed,band)?.cells;
   const window=cache?{aim,cells:new Map(),roots:[]}:null;
+  let count=0;
   for(const {direction:dir,rnd,row,col} of planetCells(aim,spacing,extent,seed,key)){
+   if(++count%96===0)yield;
    const east=dot(dir,frame.east),north=dot(dir,frame.north);
    if((east*RADIUS-ax)**2+(north*RADIUS-ay)**2>(extent+spacing+14)**2)continue;
    const id=window?row+','+col:null;

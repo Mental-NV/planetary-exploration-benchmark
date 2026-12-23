@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {launchBrowser} from './headless-browser.mjs';
 import {recordCanvas} from './canvas-clip.mjs';
+import {propBands} from '../src/surface-props.js';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/tour-stream';
 await mkdir(dir,{recursive:true});
@@ -16,10 +17,22 @@ try{
  await page.waitForFunction(()=>document.documentElement.dataset.rendered==='true');
  await page.keyboard.press('h');
  const finish=process.env.PLANET_CLIPS==='1'?await recordCanvas(page,dir+'/tour.webm'):null;
- await page.evaluate(()=>{
+ await page.evaluate(({trace,bands})=>{
   const label=document.querySelector('#telemetry');
   const log=window.director={frames:0,shots:[],builds:[],gaps:[],maxGap:0};
   let start,previous,build;
+  if(trace){
+   log.idle=[];log.coverage={};
+   const idle=window.requestIdleCallback.bind(window);
+   window.requestIdleCallback=(work,options)=>idle(deadline=>{
+    const before=planetProbe.propsAnchors(),remaining=deadline.timeRemaining();
+    const t=performance.now();
+    work(deadline);
+    const dt=performance.now()-t,after=planetProbe.propsAnchors();
+    const changed=Object.keys(after).filter(k=>String(before[k])!==String(after[k]));
+    log.idle.push({ms:t-start,dt,timeout:options?.timeout,remaining,changed});
+   },options);
+  }
   const observe=()=>{
    const now=performance.now();
    const [mode,phase]=label.textContent.split(' · ');
@@ -34,7 +47,21 @@ try{
      build=terrain.lastBuild;
      log.builds.push({ms:now-start,phase,...build});
     }
-    const alt=planetProbe.nav().alt;
+    const {x,y,alt}=planetProbe.nav();
+    if(trace&&alt<1400){
+     const anchors=planetProbe.propsAnchors();
+     for(const [band,{extent,range}] of Object.entries(bands)){
+      if(alt>=range)continue;
+      // Horizontal footprint over a flat surface. Slopes, occlusion,
+      // density and the shader's fade change actual visibility.
+      const [a,b]=anchors[band];
+      const margin=extent-Math.sqrt(range*range-alt*alt)-Math.hypot(x-a,y-b);
+      const record=log.coverage[band]??={minimum:Infinity,outside:0,frames:0};
+      record.frames++;
+      if(margin<0)record.outside++;
+      if(margin<record.minimum)Object.assign(record,{minimum:margin,ms:now-start,alt,x,y,a,b});
+     }
+    }
     if(alt<16000&&(!terrain.bytes||terrain.pending))log.missing??={alt,phase,terrain};
    }else if(log.frames){
     log.end={ms:now-start,mode,stats:planetProbe.stats(),
@@ -48,7 +75,7 @@ try{
    previous=start=performance.now();
    requestAnimationFrame(observe);
   },{once:true,capture:true});
- });
+ },{trace:process.env.PLANET_IDLE==='1',bands:propBands});
  try{
   await page.keyboard.press('c');
   await page.waitForFunction(()=>window.director.end,null,{timeout:145000});
@@ -58,6 +85,16 @@ try{
  const result=await page.evaluate(()=>window.director);
  await writeFile(dir+'/run.json',JSON.stringify({revision:process.env.PLANET_REVISION??'working-tree',
   browser:browser.version(),errors,...result},null,2));
+ if(result.coverage){
+  const placement=result.idle.filter(task=>task.timeout!==60);
+  assert.ok(placement.length>0);
+  assert.deepEqual(Object.keys(result.coverage).sort(),Object.keys(propBands).sort());
+  console.log({placement:placement.length,totalMs:placement.reduce((sum,r)=>sum+r.dt,0),
+   longestMs:Math.max(...placement.map(t=>t.dt)),coverage:result.coverage});
+  if(process.env.PLANET_EXPECT_COVERAGE==='1'){
+   for(const [band,row] of Object.entries(result.coverage))assert.equal(row.outside,0,band);
+  }
+ }
  const {frames,maxGap,shots,gaps,builds,end,missing}=result;
  console.log({frames,maxGap,phases:shots.length,builds,elapsed:end.ms,
   worst:gaps.sort((a,b)=>b.dt-a.dt).slice(0,5)});
