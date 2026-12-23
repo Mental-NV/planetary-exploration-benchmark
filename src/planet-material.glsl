@@ -136,10 +136,9 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice,out vec3 deposits){
 }
 // Match orbitalPick on both sides of a raised shoreline. Start at the
 // mean-radius hit, then converge on the channel or lake elevation.
-vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out vec3 deposits){
+vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out vec3 deposits,out vec4 current){
  q=normalize(eye+rayT*ray);
- vec4 unused;
- vec3 network=drainage(q,unused,glacier,deposits);
+ vec3 network=drainage(q,current,glacier,deposits);
  float level=0.;
  // At a shallow angle the mean-radius hit can be past the end of a
  // tributary. Match orbitalPick's trial at the full regional level.
@@ -149,12 +148,12 @@ vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out
    float t=hit(eye,ray,1.+trial/6371000.).x;
    if(t<=0.)break;
    vec3 point=normalize(eye+t*ray),sediment;
-   vec4 ice;
-   vec3 at=drainage(point,unused,ice,sediment);
+   vec4 ice,flow;
+   vec3 at=drainage(point,flow,ice,sediment);
    // Let the normal shoreline solve finish a wet estimate within 2 m.
    // An earlier handoff can overshoot the far bank on the next step.
    if(at.x<=0.&&at.y>0.&&abs(at.y-trial)<2.){
-    q=point;network=at;glacier=ice;deposits=sediment;level=trial;break;
+    q=point;network=at;current=flow;glacier=ice;deposits=sediment;level=trial;break;
    }
    if(at.y<=0.||abs(at.y-trial)<.1)break;
    trial=at.y;
@@ -167,7 +166,7 @@ vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out
   float t=hit(eye,ray,1.+level/6371000.).x;
   if(t<=0.)break;
   q=normalize(eye+t*ray);
-  network=drainage(q,unused,glacier,deposits);
+  network=drainage(q,current,glacier,deposits);
  }
  return network;
 }
@@ -265,18 +264,28 @@ vec3 canopyAlbedo(vec3 base,float cover,float heat){
 vec3 waterSun(float elevation){
  return smoothstep(-.00465,.00465,elevation)*mix(vec3(.82,.39,.16),vec3(1.),smoothstep(0.,.25,elevation));
 }
+// Ease into ocean water over the last reach, confined to the wet channel.
+float freshwaterWeight(vec3 network){
+ return smoothstep(0.,24.,network.y)*(1.-smoothstep(0.,5.,network.x));
+}
+// Depth approximates the available fetch near the edge of a lake.
+// Sheltered margins retain a little capillary motion even in still air.
+float waveExposure(vec3 network){
+ float fetch=smoothstep(1.,28.,-network.x)*smoothstep(0.,1.6,windScale);
+ return mix(1.,.07+.82*fetch,freshwaterWeight(network));
+}
 // Beyond the range of individual waves, both passes see the same broad
 // distribution of reflecting slopes. Still water retains a narrow disc.
-vec3 distantGlint(vec3 radial,vec3 ray,float distanceM){
+vec3 distantGlint(vec3 radial,vec3 ray,float distanceM,float waves){
  float elevation=dot(radial,sun);
  if(elevation<=-.00465)return vec3(0.);
  vec3 tilt=vec3(sin(dot(radial,vec3(141.,331.,198.))+seconds*.36),
                 sin(dot(radial,vec3(201.,103.,242.))-seconds*.27),
                 sin(dot(radial,vec3(307.,167.,-190.))+seconds*.49));
  float footprint=distanceM*lens/(viewport.y*max(.01,-dot(radial,ray)));
- vec3 normal=normalize(radial+.006*waveScale*tilt*(1.-smoothstep(6000.,22000.,footprint)));
+ vec3 normal=normalize(radial+.006*waves*tilt*(1.-smoothstep(6000.,22000.,footprint)));
  float cosine=clamp(dot(reflect(-sun,normal),-ray),0.,1.);
- float rough=smoothstep(0.,.5,waveScale);
+ float rough=smoothstep(0.,.5,waves);
  vec3 disc=vec3(3.1,2.1,1.23)*pow(cosine,32000.);
  vec3 glitter=vec3(.75,.49,.25)*pow(cosine,115.);
  // At low sun, small facet tilts stretch the path of reflected light
@@ -295,10 +304,6 @@ vec3 distantGlint(vec3 radial,vec3 ray,float distanceM){
   if(footprint<72.)glitter*=1.+(noise(radial*66365.,seed^3587u)-.5)*1.3*(1.-smoothstep(19.,72.,footprint));
  }
  return mix(disc,glitter,rough)*waterSun(elevation);
-}
-// Ease into ocean water over the last reach, confined to the wet channel.
-float freshwaterWeight(vec3 network){
- return smoothstep(0.,24.,network.y)*(1.-smoothstep(0.,5.,network.x));
 }
 vec3 waterAlbedo(float line,vec3 network,vec3 deposits,vec3 radial){
  float depth=max(0.,-line);

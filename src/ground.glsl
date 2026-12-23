@@ -249,8 +249,8 @@ void main(){
   float t=hit(worldCamera,ray,1.).x;
   if(t>0.){
    vec3 q,projected;
-   vec4 ice;
-   vec3 shore=projectedWater(worldCamera,ray,t,q,ice,projected);
+   vec4 ice,flow;
+   vec3 shore=projectedWater(worldCamera,ray,t,q,ice,projected,flow);
    waterline=mix(meshLine,shoreline(q,elevation(q),shore),refine);
    deposits=mix(deposits,projected,refine);
   }
@@ -519,10 +519,8 @@ void main(){
   float b=terrainBand(drift,pixel,.125,212u)-.5;
   worldSlope+=vec3(a,b,.5*(a-b))*.125*(1.-freshwater);
  }
- // Near shallow lake margins the wind has little fetch. Keep some
- // residual capillary motion in calm water.
- float exposure=smoothstep(1.,28.,-network.x)*smoothstep(0.,1.6,windScale);
- worldSlope*=mix(1.,.07+.82*exposure,freshwater);
+ float exposure=waveExposure(network);
+ worldSlope*=exposure;
  float foam=0.;
  float river=current.w*(1.-smoothstep(.25,.8,pixel));
  if(river>0.&&ocean>0.){
@@ -558,11 +556,14 @@ void main(){
  }
  vec3 glint=vec3(0.);
  if(ocean>0.){
+  // Match the unresolved glint to the same shelter as the resolved
+  // slopes. Flowing water keeps its own current-driven roughness.
+  float waves=waveScale*mix(exposure,1.,current.w);
   float farWeight=smoothstep(1000.,4200.,max(height,length(cameraRelative)));
   if(farWeight<1.){
    float calm=pow(clamp(dot(reflect(-eye,waterN),sunLocal),0.,1.),32000.);
    float rough=pow(clamp(dot(waterN,normalize(sunLocal+eye)),0.,1.),86.);
-   glint=mix(calm,rough,smoothstep(0.,.5,waveScale))*vec3(3.1,2.1,1.23)*waterSun(dot(wNormal,sun));
+   glint=mix(calm,rough,smoothstep(0.,.5,waves))*vec3(3.1,2.1,1.23)*waterSun(dot(wNormal,sun));
   }
   if(farWeight>0.){
    // Use the orbital intersection at sea. Faceted triangles can shift a
@@ -570,7 +571,7 @@ void main(){
    vec3 ray=pixelRay(),radial=wNormal;
    float t=hit(worldCamera,ray,1.).x;
    if(t>0.&&network.y<=0.)radial=normalize(worldCamera+t*ray);
-   glint=mix(glint,distantGlint(radial,ray,t>0.?t*6371000.:length(cameraRelative)),farWeight);
+   glint=mix(glint,distantGlint(radial,ray,t>0.?t*6371000.:length(cameraRelative),waves),farWeight);
   }
  }
  // Deep crests follow the displacement pass. Across shoals, bend the

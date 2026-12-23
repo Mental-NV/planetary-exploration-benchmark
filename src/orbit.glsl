@@ -76,8 +76,8 @@ void main(){
 #endif
  if(p.x>0.){
    vec3 q,deposits;
-   vec4 glacier;
-   vec3 network=projectedWater(camera,d,p.x,q,glacier,deposits);
+   vec4 glacier,current;
+   vec3 network=projectedWater(camera,d,p.x,q,glacier,deposits,current);
    float h=headwaterRelief(q,elevation(q),glacier.w),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    float wet=shoreline(q,h,network);
@@ -128,7 +128,8 @@ void main(){
    float canopy=canopyCover(radial,cover.x,wet,p.x*6371000.,pixel);
    land=canopyAlbedo(land,canopy,surfaceHeat(q,h));
    vec3 albedo=mix(water,land,smoothstep(-edge,edge,wet));
-   vec3 glint=wet<edge?distantGlint(q,d,p.x*6371000.)*(1.-smoothstep(-edge,edge,wet)):vec3(0.);
+   float waves=waveScale*mix(waveExposure(network),1.,current.w);
+   vec3 glint=wet<edge?distantGlint(q,d,p.x*6371000.,waves)*(1.-smoothstep(-edge,edge,wet)):vec3(0.);
    float cloudLight=1.-.53*cloudOcclusion(q,sun);
    c=albedo*(.035+1.1*cloudLight*sunlit*max(.20,dot(q,sun)))*mix(.82,1.18,grain)+glint*cloudLight;
  }

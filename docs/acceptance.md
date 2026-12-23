@@ -29,7 +29,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1a · Sky and exposure | Partial | [Startup framing](#startup-framing), HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Two [night flights](#night-flights) covered automatic exposure in Clear and Storm. Check the transition through the terminator in flight. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. [Forest haze](#night-forest) follows the sun. Review thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. [Foreground clipping](#foreground-clipping) passed across four presets. Check horizon grain and peak edges inside the cloud layer. |
-| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Compare lake margins under grazing light. |
+| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. The [lake margin](#lake-margin) now keeps a narrow reflection under grazing light. Check above and oblique views against the same depth sections. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
@@ -113,6 +113,14 @@ On `8a4a641` the [transect check](../tooling/river-transect.mjs) followed Reed a
 | Ultra | 330,541 | 10,583 | 5.83 |
 
 The signed waterline stayed below −1.13 m throughout. All ring crossings agreed in height and the largest uncovered length from numerical rounding was under 10⁻¹² m. The largest rise occurred between successive terrain frames on Aster Reed. Every frame change met the 5 cm limit. This check covers the mesh along the specified polylines. It leaves the visible width, bank appearance and moving water effects to separate checks.
+
+### Lake margin
+
+At sunset on `8a4a641` an orange streak crossed almost still water right up to shore. The [lake check](../tooling/lake-light-smoke.mjs) found 48,483 and 46,312 bright warm pixels in the two shallow foreground patches with no wind. The waves responded to shelter but their reflected highlight kept the open-water width.
+
+Matching highlight spread to the same shelter estimate kept the reflected disc by the horizon. No foreground pixels met the warm threshold in the calm and shallow controls. With wind at 2×, open water retained 35,504 bright warm pixels on Aster Vale and 31,075 on Night Vale. In 0.6 seconds the RGB change at the shallow sites was 1.62 and 1.23 levels RMS against 31.11 and 25.14 on open water. Resetting the wind and clock restored all six patches exactly.
+
+The 2 m views used Chrome 159 on Apple M5, High 1920 × 1080, Clear and a sun elevation of 2.58°. Three 96-frame Aster clips cover the bank, shallow margin and lake centre. In self-review the sheltered reflection now breaks into small moving highlights. Wind shelter still uses water depth as a proxy for fetch. Distant sea glint, reflections, channel flow, shoal foam, Reed banks, eight rim hovers and the grazing fork checks passed again.
 
 ### Distant glint
 
