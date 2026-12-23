@@ -80,6 +80,39 @@ for(const mode of ['walking','local flight','global flight']){
  });
 }
 
+test('focus loss releases held controls like keyup and ignores repeats until a fresh press',async()=>{
+ async function run(target){
+  const {el,probe,step}=await controller();
+  el('quality').value='low';
+  probe.manualAt(100);
+  const held=['w','shift','e',' '];
+  const press=(key,repeat=false)=>el('window').keydown({key,repeat,preventDefault(){}});
+  const release=()=>{for(const key of held)el('window').keyup({key});};
+  for(const key of held)press(key);
+  step(50);
+  const altitude=probe.nav().alt;
+  assert.ok(altitude>100);
+  if(target){
+   el(target).blur();
+   for(const key of held)press(key,true);
+  }else release();
+  for(let i=0;i<20;i++)step(50);
+  assert.equal(probe.nav().alt,altitude);
+  const released=probe.view();
+  if(target)release();
+  press(' ');
+  const resumed=step(50);
+  assert.ok(probe.nav().alt>altitude);
+  return {released,resumed};
+ }
+ const reference=await run();
+ for(const target of ['sky','window']){
+  const {released,resumed}=await run(target);
+  samePose(released,reference.released);
+  samePose(resumed,reference.resumed);
+ }
+});
+
 test('pause holds a pending terrain replacement and retries it on resume',async()=>{
  const {el,probe,step}=await controller();
  el('quality').value='low';

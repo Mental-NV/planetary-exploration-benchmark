@@ -689,7 +689,15 @@ try {
   else if(!landing){orbitAttitude=null;lon-=dx*.005;lat=clamp(lat+dy*.005,-1.55,1.55);}
   drag=[e.clientX,e.clientY];render();});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{drag=null;});
- canvas.addEventListener('blur',()=>{canvasEngaged=false;});
+ function releaseControls(){
+  keys.clear();
+  drag=null;
+  canvasEngaged=false;
+ }
+ canvas.addEventListener('blur',releaseControls);
+ window.addEventListener('blur',releaseControls);
+ // Global motion shortcuts can be held when entering the console without a canvas blur.
+ window.addEventListener('focusin',e=>{if(e.target!==canvas)releaseControls();});
  canvas.addEventListener('wheel',e=>{e.preventDefault();if(isLocal()){nav.speedScale=clamp(nav.speedScale*Math.exp(-e.deltaY*.0015),.2,6);return;}if(landing||flight)return;alt=clamp(alt*Math.exp(e.deltaY*.0015),400_000,ORBIT_ALTITUDE);render();},{passive:false});
  function reset(){
   if(contextLost||gl.isContextLost())return;
@@ -784,8 +792,13 @@ try {
  window.addEventListener('keydown',e=>{
   if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement)return;
   const key=e.key.toLowerCase();
+  // Held keys are sampled by navTick. A repeat after blur must not start a new press.
+  if(e.repeat){
+   if(isLocal()&&motionKeys.has(key))e.preventDefault();
+   return;
+  }
   if(key==='h'){document.body.classList.toggle('hud-hidden');return;}
-  if(contextLost||e.repeat&&!motionKeys.has(key))return;
+  if(contextLost)return;
   if(key==='r'){reset();return;}
   if(key==='c'){startTour();return;}
   if(key==='escape'&&tour){endTour();return;}
@@ -819,7 +832,6 @@ try {
   e.preventDefault();keys.add(key);scheduleMotion();
  });
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
- window.addEventListener('blur',()=>{keys.clear();drag=null;});
  haltUpdates=()=>{
   pendingLanding=null;job++;lastDirection=null;flight=null;tour=null;
   cancelAnimationFrame(tourFrame);cancelAnimationFrame(navFrame);keys.clear();ground.cancel();

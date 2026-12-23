@@ -22,7 +22,9 @@ To explore a watershed, choose **Reed river mouth** or **Vale river mouth** unde
 
 **Auto exposure** adapts to light and weather. Leave it off for manual exposure. **Adaptive resolution** adjusts the drawing buffer when rendering slows down. **Frame diagnostics** reports the active scale and terrain array size. All three options start off.
 
-Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn. **Esc** returns focus to the console outside the tour.
+Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn.
+
+Outside the tour, **Esc** returns focus to the console. Moving focus to a console control or leaving the window releases held movement keys and ends any drag. Press a movement key again to resume steering.
 
 ## Benchmark
 

@@ -44,7 +44,10 @@ try {
   const rendered=await page.locator('canvas').evaluate(e=>e.width);
   assert.equal(rendered,Math.floor(width*.64));
   await toggle.focus();
-  await page.keyboard.press('h');assert.equal(await panel.isVisible(),false);
+  await page.keyboard.down('h');
+  await page.keyboard.down('h'); // auto-repeat must not toggle the console back on
+  await page.keyboard.up('h');
+  assert.equal(await panel.isVisible(),false);
   await page.keyboard.press('h');assert.equal(await panel.isVisible(),true);
   if(name==='desktop'){
    await page.mouse.click(width*.75,height*.6);

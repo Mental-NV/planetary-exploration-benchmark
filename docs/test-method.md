@@ -219,7 +219,9 @@ PLANET_EVIDENCE="$run/storm" PLANET_WEATHER=1 node tooling/continuous-flight.mjs
 
 The [target check](../tooling/target-smoke.mjs) flies to the Reed river mouth bank in real time, returns to orbit and verifies the marker, coordinates, confirmation and flight button. It regenerates Night and then Aster, submits the saved coordinates and measures both arrivals against the original target.
 
-The [manual flight check](../tooling/global-flight-smoke.mjs) holds **W**, pauses with **P** and drags the view while walking, flying locally and flying globally. It compares the camera, navigation state and environment across the pause, then checks that motion and the accelerated clock resume.
+The [manual flight check](../tooling/global-flight-smoke.mjs) presses **Esc** during a climb and drag, then repeats **Space** while the console has focus. Altitude and heading must stay fixed as the clock advances. It starts another climb and checks that **Tab** into the seed field ends it.
+
+The same check holds **W**, pauses with **P** and drags the view while walking, flying locally and flying globally. It compares the camera, navigation state and environment across the pause, then checks that motion and the accelerated clock resume.
 
 The journey script saves the actual startup view and fixed-clock samples, verifies the first manual pose and environment in the Escape handler, checks a resized pick and records a Low worker swap. It then reloads with `?qa&ldr` to exercise 8-bit composition. The continuous runs record the canvas. Use the separate native protocol for timing.
 

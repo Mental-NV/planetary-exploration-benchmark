@@ -32,7 +32,33 @@ try {
   const resumed=await snapshot();
   assert.ok(resumed.env.seconds>paused.env.seconds&&resumed.env.solarHours!==paused.env.solarHours);
  }
+ async function checkFocusRelease(key,focus){
+  if(key==='Escape'){
+   await page.mouse.move(600,250);
+   await page.mouse.down();
+  }
+  const start=await snapshot();
+  await page.keyboard.down('Space');
+  await page.waitForFunction(a=>planetProbe.nav().alt>a,start.nav.alt);
+  await page.keyboard.press(key);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),focus);
+  const released=await snapshot();
+  if(key==='Escape'){
+   await page.mouse.move(680,290);
+   await page.mouse.up();
+   await page.keyboard.down('Space'); // auto-repeat while the original press is still held
+  }
+  await page.waitForFunction(t=>planetProbe.environment().seconds>t+.25,released.env.seconds);
+  await page.keyboard.up('Space');
+  const idle=await snapshot();
+  assert.equal(idle.nav.alt,released.nav.alt,'climb continued on '+focus);
+  assert.deepEqual(idle.view.forward,released.view.forward,'drag continued on '+focus);
+ }
  const at=a=>page.evaluate(a=>window.planetProbe.manualAt(a),a);
+ await at(100);
+ await checkFocusRelease('Escape','panel-toggle');
+ await checkFocusRelease('Tab','seed');
+ await page.mouse.click(600,250);
  await page.evaluate(()=>window.planetProbe.walkTo(0,0));
  await checkPause('walking');
  await at(100);
@@ -57,5 +83,5 @@ try {
  assert.ok(after.alt<18000);
  assert.ok(Math.hypot(...after.geo.map((v,i)=>v-wide.geo[i]))<.01);
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({manualPause:true,globalMotion:true,localReentry:true,errors}));
+ console.log(JSON.stringify({focusRelease:true,manualPause:true,globalMotion:true,localReentry:true,errors}));
 } finally { await browser.close(); }
