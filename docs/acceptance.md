@@ -8,7 +8,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) completed. Review uninterrupted playback and reference round trips. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback and global edge cases. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay) and [landmark journeys](#landmark-journeys), including nearby object identities. Blind picks remain open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
@@ -42,6 +42,12 @@ The [canopy check](../tooling/canopy-smoke.mjs) used High 1920 × 1080, Clear, o
 The first version projected distant stands at sea level, producing radial streaks in the 9.5 km blend. After correcting the sample radius, the canopy responses of the two passes correlated at 0.988 and 0.929 respectively over 518,400 pixels per site. Self-review of the approach found clearer forest openings. Groups of crowns still look flat at grazing angles. The 96-frame approach and reversal reproduced its first frame exactly.
 
 In separate runs the median of seven draws with one-pixel readback rose from 8.9 to 9.9 ms at the 1 km temperate approach and from 7.7 to 10.7 ms at 9.5 km. Computing the hidden orbital canopy at low altitude had cost 12.4 ms total at 1 km. Skipping it reduced that overhead. Poses and submitted instance counts matched across all six views. These measurements exclude display timing.
+
+### Default round trips
+
+The [continuous flight harness](../tooling/continuous-flight.mjs) used pinned `c3f742a`, Aster, Automatic, High 1920 × 1080 at DPR 1 in headless Chrome 159 on Apple M5, ANGLE Metal. Each weather ran twice in one tab without resetting. The four walks measured 120.26–120.29 m at median 4.7 m/s. Each lifted to 15.08 m and landed with Tab at 2 m within 1 cm. All 12 walking replacements used staged placements. Eye corrections stayed below 0.001 mm. Both tabs recovered their original tracked GL allocation counts and bytes on both returns, with zero context losses or incomplete framebuffer checks.
+
+Each ascent and descent sampled all eight altitude bands within 10% of target. The longest flight callback intervals were 16.8 ms in Clear and 33.4 ms in Storm. The two Clear canvas recordings decoded to 2,447 and 2,445 frames over 81.58 and 81.53 s. The two Storm recordings decoded to 2,446 and 2,443 frames over 81.60 and 81.58 s. Encoded timestamps increased throughout, with maximum gaps of 94, 98, 104 and 106 ms respectively. The recorder can omit visual events between frames. These checks do not establish display rate or replace a normal-speed visual review.
 
 ### Landmark journeys
 

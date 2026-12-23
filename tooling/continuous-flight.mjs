@@ -3,6 +3,7 @@ import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {observeGL} from './gl-observer.mjs';
 import {blendCoverage} from './blend-coverage.mjs';
+import {RADIUS,unit,dot,cross} from '../src/world.js';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const traceMode=process.env.PLANET_TRACE==='1';
@@ -45,7 +46,7 @@ try {
  if(launchFallback)await page.addInitScript(()=>{
   window.Worker=class {constructor(){throw Error('QA: worker constructor unavailable');}};
  });
- await page.goto('http://127.0.0.1:4173/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':'')+(traceMode?'&traceLaunch=1':'')+(launchDelay?'&launchDelay='+launchDelay:''));
+ await page.goto('http://127.0.0.1:'+(process.env.PLANET_PORT??4173)+'/?qa'+(fixed1080?'&fixed1080=1':'')+(walk?'&traceWalk=1':'')+(traceMode?'&traceLaunch=1':'')+(launchDelay?'&launchDelay='+launchDelay:''));
  await page.waitForFunction(()=>window.planetProbe||document.documentElement.dataset.rendered==='error',null,{timeout:15000});
  await page.locator('#quality').evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},quality);
  if(warmup){
@@ -74,7 +75,7 @@ try {
    'blink.user_timing','devtools.timeline','disabled-by-default-devtools.timeline.frame','cc','viz'
   ]}
  });
- await page.evaluate(({statsOnly,traceMode})=>{
+ const beginEvidence=()=>page.evaluate(({statsOnly,traceMode,walk})=>{
   const canvas=document.querySelector('canvas'), samples=[];
   let moving=true,recorder=null,ready=null,recordingStartedMs=null,phaseWas='idle';
   const marks=new Set();
@@ -82,7 +83,8 @@ try {
   function collect(now){
    if(!moving)return;
    const nav=window.planetProbe.nav();
-   samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase});
+   const snapshot=walk?{view:planetProbe.view(),clearance:planetProbe.eyeClearance(),grounded:nav.grounded}:null;
+   samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase,...snapshot});
    if(traceMode){
     const {phase,alt}=nav;
     if(phase!==phaseWas){
@@ -115,7 +117,8 @@ try {
    recorder.start(1000);
   }
   window.flightEvidence=async()=>{moving=false;recorder?.stop();return {samples,recordingStartedMs,video:ready?await ready:null,marks:performance.getEntriesByType('mark').filter(x=>x.name.startsWith('aster:')).map(x=>({name:x.name,ms:x.startTime}))};};
- },{statsOnly,traceMode});
+ },{statsOnly,traceMode,walk});
+ await beginEvidence();
  const rendered=async(button)=>page.evaluate(name=>{
   const c=document.querySelector('canvas'),g=c.getContext('webgl2');
   if(window.contextLosses||!g||g.isContextLost())throw Error('WebGL context lost during '+name);
@@ -167,7 +170,11 @@ try {
  }
  async function walkingSegment(){
   const swaps=[];
-  await page.evaluate(()=>window.planetProbe.streamTrace(true));
+  const origin=unit(await page.evaluate(()=>{
+   planetProbe.streamTrace(true);
+   return planetProbe.view().eye;
+  }));
+  await page.locator('#sky').click({position:{x:80,y:80}});
   // No staged position, reset, seed change, mouse-wheel speed change or Shift.
   await page.keyboard.down('a');
   try{
@@ -179,38 +186,76 @@ try {
     assert.ok(snap.swap.walking&&snap.swap.moving);
     assert.ok(Math.abs(snap.clearance-2)<.001,JSON.stringify(snap));
     const {eye:before}=snap.swap.priorView,{eye:after}=snap.swap.nextView;
-    const eyeDelta=Math.hypot(...before.map((v,j)=>v-after[j]))*6371000;
+    const eyeDelta=Math.hypot(...before.map((v,j)=>v-after[j]))*RADIUS;
     assert.ok(eyeDelta<=.12001,JSON.stringify({eyeDelta,snap}));
     for(const basis of ['forward','right','up'])
      assert.ok(Math.hypot(...snap.swap.priorView[basis].map((v,j)=>v-snap.swap.nextView[basis][j]))<1e-6);
     console.error('Walking swap '+count+' at 2 m');
     swaps.push({eyeDelta,clearance:snap.clearance,stagedProps:snap.swap.stagedProps});
    }
+   await page.waitForFunction(({origin,radius})=>{
+    const eye=planetProbe.view().eye,len=Math.hypot(...eye);
+    return radius*Math.hypot(...eye.map((v,i)=>v/len-origin[i]))>=120;
+   },{origin,radius:RADIUS},{timeout:30000});
   }finally{await page.keyboard.up('a');}
   const trace=await page.evaluate(()=>window.planetProbe.streamTrace('stop'));
   assert.equal(trace.droppedSamples,0);
   assert.ok(trace.frames.length>10&&trace.frames.every(f=>Math.abs(f.clearance-2)<.001));
   const speeds=trace.frames.map(f=>f.tangentSpeedMps).filter(v=>v>.04).sort((a,b)=>a-b);
-  return {swaps,samples:trace.frames.length,refusals:trace.refusals.length,droppedSamples:trace.droppedSamples,
-   medianMps:speeds[Math.floor(speeds.length/2)]??0};
+  const medianMps=speeds[Math.floor(speeds.length/2)]??0;
+  const end=unit(await page.evaluate(()=>planetProbe.view().eye));
+  const metres=RADIUS*Math.atan2(Math.hypot(...cross(origin,end)),dot(origin,end));
+  assert.ok(metres>=120&&Math.abs(medianMps-4.7)<.01,JSON.stringify({metres,medianMps}));
+  await page.keyboard.down('Space');
+  try{await page.waitForFunction(()=>planetProbe.nav().alt>=15);}
+  finally{await page.keyboard.up('Space');}
+  const lifted=await page.evaluate(()=>({nav:planetProbe.nav(),clearance:planetProbe.eyeClearance()}));
+  assert.ok(!lifted.nav.grounded&&lifted.clearance>14);
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(()=>planetProbe.nav().grounded);
+  const touchdown=await page.evaluate(()=>({nav:planetProbe.nav(),clearance:planetProbe.eyeClearance()}));
+  assert.ok(Math.abs(touchdown.clearance-2)<.01);
+  console.error('Walked',metres.toFixed(2),'m, lifted to',lifted.clearance.toFixed(2),'m and landed');
+  return {metres,medianMps,lifted,touchdown,swaps,samples:trace.frames.length,
+   refusals:trace.refusals.length,droppedSamples:trace.droppedSamples};
+ }
+ function checkRoute(frames){
+  for(const phase of ['descent','ascent']){
+   const motion=frames.filter(f=>f.phase===phase);
+   for(const altitude of [50000000,10000000,400000,50000,10000,1000,100,2]){
+    assert.ok(motion.some(f=>Math.abs(f.alt-altitude)<=.1*altitude),phase+' missed '+altitude+' m');
+   }
+  }
+  for(const f of frames)if(f.clearance!==null){
+   assert.ok(f.clearance>=1.99&&(!f.grounded||Math.abs(f.clearance-2)<.01),JSON.stringify(f));
+  }
  }
  const {samples,video,marks,recordingStartedMs}=await page.evaluate(()=>window.flightEvidence());
  // Preserve expensive evidence even if a later acceptance gate fails.
- const raw={revision,config,ground,orbit,errors,marks,samples,recordingStartedMs,
+ const raw={revision,config,ground,groundWalk,orbit,errors,marks,samples,recordingStartedMs,
   mode:{traceMode,warmup,fixed1080,walk,reentry,statsOnly,launchDelay,launchFallback,requireUnimpeded}};
  await writeFile(dir+'/flight-raw.json',JSON.stringify(raw,null,2));
  if(video)await writeFile(dir+'/continuous-flight.webm',Buffer.from(video,'base64'));
+ if(walk)checkRoute(samples);
  let verifiedReentry=false;
  if(reentry){
+  await beginEvidence();
   await page.getByRole('button',{name:'Descend',exact:true}).click({timeout:90000});
   await reached('Return to orbit');
   assert.ok((await rendered('reentry')).some((v,i)=>Math.abs(v-returnPixels[i])>=12));
   const again=await page.evaluate(()=>({nav:window.planetProbe.nav(),clearance:window.planetProbe.eyeClearance()}));
   assert.ok(again.nav.grounded&&Math.abs(again.clearance-2)<.001,JSON.stringify(again));
+  const repeatWalk=await walkingSegment();
   await page.getByRole('button',{name:'Return to orbit',exact:true}).click({timeout:90000});
   await reached('Descend');
   await rendered('second orbit');
-  assert.ok(await page.evaluate(()=>window.planetProbe.nav().alt>=49_999_999));
+  const secondOrbit=await page.evaluate(()=>planetProbe.nav());
+  const {video:repeatVideo,...repeat}=await page.evaluate(()=>window.flightEvidence());
+  await writeFile(dir+'/flight-repeat.json',JSON.stringify({revision,config,ground:again,groundWalk:repeatWalk,
+   orbit:secondOrbit,errors,...repeat},null,2));
+  if(repeatVideo)await writeFile(dir+'/continuous-repeat.webm',Buffer.from(repeatVideo,'base64'));
+  checkRoute(repeat.samples);
+  assert.ok(secondOrbit.alt>=49_999_999);
   checkOrbitResources(await page.evaluate(()=>window.resourceSnapshot()));
   verifiedReentry=true;
  }

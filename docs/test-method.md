@@ -21,6 +21,18 @@ Use this section with the [v2 specification](benchmark.md) and [scorecard](accep
 | Edge cases · C1, W1 | Cross ±180° longitude, both poles, all cube-face edge orientations and corners if used, and the local/global transition at 18–23 km or its successor. Reverse during pending terrain work. Test exact pole vectors separately. | Finite orthonormal basis, continuous heading, complete edges and no stalls at the site limit. Test pause/resume, boost, rapid descent, input blur and roll. Inspect fixed-pose pairs immediately before and after replacement. |
 | Tour and UI · E1 | Run the entire tour in real time. In separate runs interrupt during cloud entry, low flight and both regional transfers, including immediately before and after each transfer. Try all shortcuts and adjust each setting independently. | Verify control on the next input, camera and environment continuity, shot coverage and duration. Check startup, selection and hidden HUD at desktop size and 320 × 400. Keep an uncut capture separate from timing. |
 
+For the default round trip use a running demo and set `PLANET_CHROMIUM` to an installed Chrome executable. Choose fresh output directories for each comparison.
+
+```sh
+export PLANET_HEADLESS=1 PLANET_FIXED_1080=1 PLANET_QUALITY=high
+export PLANET_VIEWPORT_WIDTH=1920 PLANET_VIEWPORT_HEIGHT=1080
+export PLANET_FLIGHT_WALK=1 PLANET_VERIFY_REENTRY=1
+PLANET_WEATHER=0 PLANET_EVIDENCE=evidence/default-clear node tooling/continuous-flight.mjs
+PLANET_WEATHER=1 PLANET_EVIDENCE=evidence/default-storm node tooling/continuous-flight.mjs
+```
+
+Each run saves two canvas recordings and two controller logs. Check samples within 10% of each target altitude in both directions. Require at least 120 m travel at median 4.7 m/s, three walking swaps, a manual lift to 15 m, a Tab landing and recovery of the original tracked GL allocations after each return. The recordings include diagnostic readback and resource tracking. Use a separate run for native performance.
+
 Run `PLANET_SEED=Aster node tooling/landmark-journey.mjs` with the local demo and `PLANET_CHROMIUM` set. Give each run a distinct `PLANET_EVIDENCE` directory. The default uses High, Partly cloudy, 1920 × 1080 and 50 km legs. A shorter diagnostic can set `PLANET_LEG_METRES=5500`. The script selects a point 250 m beyond the right edge of Reed, 6.5 km upstream from its mouth. It uses real pointer and keyboard events at speed scale 6 with Shift held during travel. It records stops, callback gaps, clearance, stream state and swap times. After returning, it compares the wet/dry state at the original flight start and packed roots within 60 m. The 50 m return radius and 5 cm root comparison are diagnostic limits. Screenshots and GPU readback exclude this run from P1 presentation results.
 
 **C1.** Compare poses on each side of a controller change at the same simulation timestamp. Use Euclidean eye distance in metres, and for each normalized axis use `acos(clamp(dot(before,after),−1,1))` in degrees. The vertical FOV in the current renderer is `2 × atan(lens/2)`. Inspect adjacent displayed frames as well. Ordinary flight displacement between timestamps is a different quantity.
