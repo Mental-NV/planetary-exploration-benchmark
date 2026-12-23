@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
-| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Address the long transfer gaps. |
+| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | Three [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
@@ -452,6 +452,22 @@ The [High tour probe](../tooling/tour-smoke.mjs) sampled all twelve shots on the
 On Chrome 159, M5, 1920 × 1080, the revised run captured all 72 views and passed the nine interruption checks. The forest assertion now reads the biome separately from the shot title. All six reported temperate forest with 3,775–4,740 visible instances. Each sea pass was over water at 7 m and each sunset over dry land at 2 m. The 18 [momentum samples](#tour-momentum) also passed. All 138 logic tests passed.
 
 A separate live Aster recording traversed all twelve phases in order and returned to orbit. The 116.047 s VP8 file decoded to 1,802 frames. Gaps of 1.451, 1.341 and 5.827 s occurred at the start and the two regional changes where terrain was built synchronously. The longest gap extended into the sea shot. These are capture timestamps under concurrent load. Native display pacing remains unverified.
+
+### Live tour transfers
+
+The [real-time check](../tooling/tour-stream.mjs) used fresh Aster tabs, High 1920 × 1080, Chrome 159 on Apple M5. It started with **C** and observed the controller and canvas through all twelve phases and the return to orbit. The runs were sequential. The pinned `51a83f9` build generated terrain synchronously. The revised director starts each job during the global view.
+
+| Measurement | Pinned | Worker |
+|---|---:|---:|
+| Key to orbit (s) | 116.037 | 116.038 |
+| Observed callbacks | 6,335 | 6,651 |
+| Longest callback interval (ms) | 4,148.1 | 140.2 |
+| Decoded VP8 frames | 3,303 | 3,455 |
+| Largest video timestamp gap (ms) | 4,183 | 141 |
+
+The earlier pauses occurred on startup, at 62 s and at 84.5 s. In the revised run the mountain, forest and coast were ready at 0.959, 59.872 and 87.138 s. Preparation took 926, 833 and 5,099 ms including 1.4, 0.8 and 9.6 ms staging uploads. There were no missing local surfaces, safety waits or stale jobs at the end. The longest remaining callback interval was at 46.44 s during cloud passage. This is a functional recording with a callback observer. It cannot certify native presentation.
+
+The [cancellation check](../tooling/tour-cancel-smoke.mjs) withheld four worker responses. Escape preserved the eye, basis, lens and environment on startup and both transfers. Holding the coast job into local descent preserved the last global pose. Reset also cancelled a pending job. All four workers terminated. The [controller fixture](../test/tour-velocity.test.js) completed the route without a worker. The complete logic suite passed 139 tests.
 
 ### Tour coast checks
 

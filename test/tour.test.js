@@ -87,6 +87,17 @@ test('expanded route visits three seeded sites and swaps only in analytic space'
   assert.equal(a.x,0);assert.equal(a.y,0);
   assert.ok(dot(a.direction,b.direction)>.99999999);
  }
+ for(const [t,before,after] of [[59,'mountain','forest'],[82,'forest','coast']]){
+  assert.equal(cinematicElapsed(t-.01,p).prepareRegion,before);
+  const transfer=cinematicElapsed(t,p);
+  assert.equal(transfer.prepareRegion,after);
+  assert.equal(transfer.region,before);
+  assert.ok(transfer.alt>=155000);
+ }
+ for(let t=0;t<=116;t+=.1){
+  const shot=cinematicElapsed(t,p);
+  if(shot.alt<30000)assert.equal(shot.region,shot.prepareRegion);
+ }
  const cloud=cinematicElapsed(45,p),end=cinematicElapsed(116,p);
  assert.ok(cloud.weather>.38);
  assert.ok(Math.abs(end.alt-ORBIT_ALTITUDE)<1e-4);

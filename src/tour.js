@@ -208,7 +208,10 @@ export function cinematicElapsed(t,plan){
  const phase=plan.scenes.reduce((p,k)=>t>=k[0]?k[1]:p,plan.scenes[0][1]);
  return {direction,alt,x:track(plan.knots,n,t,3),y:track(plan.knots,n,t,4),yaw:a[5]+angleDelta(a[5],b[5])*s,
    pitch:lerp(a[6],b[6],s),roll:Math.PI*.5*smooth(clamp((t-110)/6,0,1)),weather,sunHours:lerp(a[7],hourNear(a[7],b[7]),s),phase,
-   region:t<62?'mountain':t<84.5?'forest':'coast',hasSea:plan.hasSea};
+   region:t<62?'mountain':t<84.5?'forest':'coast',
+   // Start the next site as soon as the preceding climb reaches the
+   // high transfer knot. The local meshes are invisible at this height.
+   prepareRegion:t<59?'mountain':t<82?'forest':'coast',hasSea:plan.hasSea};
 }
 
 // Differentiate the actual directed route, including its attenuated local

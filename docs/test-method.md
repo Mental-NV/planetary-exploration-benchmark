@@ -68,6 +68,8 @@ PLANET_EVIDENCE=evidence/shots PLANET_QUALITY=high node tooling/tour-smoke.mjs A
 PLANET_EVIDENCE=evidence/director PLANET_QUALITY=high PLANET_REAL_TOUR=1 PLANET_CLIPS=1 node tooling/tour-smoke.mjs
 ```
 
+For the [live transfer check](../tooling/tour-stream.mjs) run `PLANET_EXPECT_STAGED=1 PLANET_CLIPS=1 node tooling/tour-stream.mjs` with a fresh `PLANET_EVIDENCE` directory. To compare a synchronous build omit `PLANET_EXPECT_STAGED` and set `PLANET_PORT` to its server port. This starts the tour with **C** from a cold Aster tab, records callback intervals over 50 ms, counts completed site builds and checks for missing local terrain. Inspect the video timestamps separately. Run `node tooling/tour-cancel-smoke.mjs` to withhold worker responses, interrupt both transfers and reset during preparation. This fault check uses a virtual clock.
+
 ### Watershed cross-sections
 
 **W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.

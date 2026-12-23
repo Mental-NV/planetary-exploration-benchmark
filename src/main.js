@@ -128,7 +128,7 @@ try {
      commit();
      props.setSite(site,siteSeed,ground.finalHeight,undefined,staged);
      pendingLanding=null;
-     if(markLaunch)performance.mark('aster:launch:site-ready');
+     if(markLaunch&&!tour)performance.mark('aster:launch:site-ready');
     },{budgeted:true,waitForProps:true});
    };
    return;
@@ -386,6 +386,10 @@ try {
   cancelAnimationFrame(navFrame);navFrame=0;
   cancelAnimationFrame(tourFrame);
   const {shot,plan,elapsed}=tour;
+  if(pendingLanding){
+   pendingLanding=null;
+   ground.cancel();
+  }
   tour=null;
   tourButton.textContent='Cinematic tour';
   if(shot){
@@ -419,11 +423,22 @@ try {
   const plan=cinematicPlan(initial,seed);
   return {plan,phase:'Planetrise',elapsed:0,region:null,shot:null};
  }
- function renderTourAt(t){
+ function renderTourAt(t,live=false){
   const shot=cinematicElapsed(t,tour.plan);
-  if(tour.region!==shot.region){
-   setLanding(tour.plan.sites[shot.region]);tour.region=shot.region;
+  const region=live?shot.prepareRegion:shot.region;
+  if(tour.region!==region||(!live&&pendingLanding)){
+   setLanding(tour.plan.sites[region],live&&shot.alt>=30000);
+   tour.region=region;
+   pendingLanding?.begin();
   }
+  // A slow worker or fallback must never expose an empty local surface.
+  // Keep the last global pose until its replacement is complete.
+  if(live&&pendingLanding&&shot.alt<30000){
+   if(!tour.waiting)performance.mark('aster:tour:site-wait');
+   tour.waiting=true;
+   return;
+  }
+  tour.waiting=false;
   tour.phase=shot.phase;tour.elapsed=t;tour.shot=shot;
   [lat,lon]=toGeo(shot.direction);
   alt=shot.alt;nav.x=shot.x;nav.y=shot.y;nav.yaw=shot.yaw;
@@ -449,7 +464,7 @@ try {
    if(!tour)return;
    const dt=Math.max(0,now-previous)/1000;previous=now;
    const t=Math.min(CINEMATIC_DURATION,tour.elapsed+(paused?0:dt));
-   renderTourAt(t);
+   renderTourAt(t,true);
    if(t<CINEMATIC_DURATION)tourFrame=requestAnimationFrame(tick);
    else endTour();
   }

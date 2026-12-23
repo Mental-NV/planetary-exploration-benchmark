@@ -21,6 +21,27 @@ test('coasting gives the same displacement and attitude across frame rates',()=>
  }
 });
 
+test('a live tour without a worker stages each site once and releases the last one',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ el('tour').click();
+ let elapsed=0,previous;
+ for(const [prepare,visit] of [[.1,53],[59.1,72],[82.1,94]]){
+  step((prepare-elapsed)*1000);
+  const {lastBuild,pending,bytes}=probe.stats().terrain;
+  assert.ok(lastBuild&&!pending&&bytes>0);
+  assert.notEqual(lastBuild,previous);
+  step((visit-prepare)*1000);
+  assert.equal(probe.stats().terrain.lastBuild,lastBuild);
+  assert.ok(probe.stats().ground.triangles>0);
+  previous=lastBuild;
+  elapsed=visit;
+ }
+ step(23000);
+ assert.equal(probe.stats().terrain.bytes,0);
+ assert.match(el('telemetry').textContent,/^ORBIT/);
+});
+
 test('tour takeover preserves angular motion below the clouds, in transit and during the final roll',async()=>{
  const {el,probe,step}=await controller();
  el('quality').value='low';
