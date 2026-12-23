@@ -60,17 +60,16 @@ void main(){
  if(p.x<=0.){outColor=vec4(0.,0.,0.,1.);return;}
 #endif
  if(p.x>0.){
-   vec3 q;
+   vec3 q,deposits;
    vec4 glacier;
-   vec3 network=projectedWater(camera,d,p.x,q,glacier);
+   vec3 network=projectedWater(camera,d,p.x,q,glacier,deposits);
    float h=headwaterRelief(q,elevation(q),glacier.w),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    float wet=shoreline(q,h,network);
 #ifdef EDGE_MASK
    outColor=surfaceMask(wet);return;
 #endif
-   vec3 water=waterAlbedo(wet);
-   water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
+   vec3 water=waterAlbedo(wet,network,deposits,q);
    float edge=clamp(.65*fwidth(wet),.0025,1.5);
    vec4 cover;
    vec3 land=landAlbedo(q,h,network.z,glacier.w,cover);

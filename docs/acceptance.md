@@ -24,12 +24,12 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
-| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. [Feeder streams](#feeder-streams) narrow toward their sources. Check the uniform band of exposed sand. |
+| W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
-| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections) and local glint have measured controls. Compare distant glint, shoals and the sediment transition at a fixed mouth. |
+| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Review glint across the horizon. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Verify foam past rocks and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
@@ -180,6 +180,23 @@ Median draw and readback time over seven draws per view rose from 12.1–13.0 to
 The [swell probe](../tooling/swell-smoke.mjs) used Chrome 159 on Apple M5, Aster, High 1920 × 1080, Clear, with vegetation disabled. At 2 m over deep ocean the largest crest rose 96 px above the still skyline at 42 s with waves set to 3. The 12 moving samples had no sky gaps below the water silhouette. At a 15 m view over the Reed shoal, all 1,036,855 wet pixels and the dry pixels kept their classifications. The camera and clearance stayed fixed. Two 60-frame local sequences show the passing crest and changing white water along the shoal.
 
 Deep sea added one draw and 41,472 triangles. The shoal added none. Rendering and reading the complete buffer took 8.3–10.3 ms over the ocean and 14.4–15.7 ms at the shoal for those moving samples under shared load. This includes synchronization and readback. The Low [reframe check](../tooling/water-rebase.mjs) measured at most 1.53% of the wave signal and zero dry signal. The [tour sea pass](../tooling/tour-water-smoke.mjs) covered all 25 samples. [Sun restoration](../tooling/water-smoke.mjs) reproduced the HUD-hidden ocean image byte for byte. The full-HUD comparison stalled while formatting an image difference and was stopped. The new comparison isolates the scene.
+
+### Bend deposits
+
+The [matched test](../tooling/deposition-smoke.mjs) used Voyager Reed, Chrome 159 on Apple M5, High 1920 × 1080, Clear, 3.5 local solar hours after noon with vegetation disabled. The inner bank was west at −23 km and east at −43 km in basin coordinates. In the first revision the dry west contrast was only 6.69 bytes. A warmer sand fraction on inside bends brought it to 16.23. The table gives mean red minus blue on the inner side less the same measure on the outer side. Each strip used 61 samples. The mouth rows give red minus blue directly over 51 samples centred on the channel. The metric checks the location of the tint.
+
+| Strip | `51a83f9` | Revised |
+|---|---:|---:|
+| West · 110 m into the water | −16.18 | 32.08 |
+| West · 80 m inland | −1.70 | 16.23 |
+| East · 110 m into the water | 16.23 | 57.79 |
+| East · 80 m inland | 2.03 | 31.87 |
+| Outlet · 6 km eye | −63.31 | −19.10 |
+| Outlet · 16 km eye | −71.00 | −34.18 |
+
+Both versions recorded two 96-frame flights at 24 Hz, 950 m above the surface. The return frame matched the first exactly. The revised frames show a narrower dark margin on the outside and a wider light shelf on the inside. The outlet glint is less linear. The bank outline is still smooth. At 2,450 m above the west and east bends the median of twelve draws with readback changed from 18.3 ms each to 22.0 and 20.5 ms. At 6 and 16 km it changed from 25.5 and 9.6 ms to 26.8 and 11.0 ms. These separate timing samples include the readback cost.
+
+All six 2 m bank views passed, as did the eight flow checks, shoal motion and rebase controls. The 48 High shoreline mask pairs still agreed exactly. Both passes classified all 8,087 unambiguous estuary probes correctly. The remaining 233 were excluded near the edge. All 139 logic tests passed.
 
 ### Channel motion
 

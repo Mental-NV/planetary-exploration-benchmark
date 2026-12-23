@@ -229,7 +229,8 @@ void main(){
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
  vec4 current,glacier;
- vec3 network=drainage(wNormal,current,glacier);
+ vec3 deposits;
+ vec3 network=drainage(wNormal,current,glacier,deposits);
  // Resample narrow coastal features that can fit between distant vertices.
  // At walking distances keep the triangle field used for contact and roots.
  float waterline=meshLine;
@@ -238,10 +239,11 @@ void main(){
   vec3 ray=pixelRay();
   float t=hit(worldCamera,ray,1.).x;
   if(t>0.){
-   vec3 q;
+   vec3 q,projected;
    vec4 ice;
-   vec3 shore=projectedWater(worldCamera,ray,t,q,ice);
+   vec3 shore=projectedWater(worldCamera,ray,t,q,ice,projected);
    waterline=mix(meshLine,shoreline(q,elevation(q),shore),refine);
+   deposits=mix(deposits,projected,refine);
   }
  }
 #ifdef EDGE_MASK
@@ -427,13 +429,24 @@ void main(){
  vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
  float normalWeight=max(reliefWeight,crownGain);
  if(normalWeight>0.)groundN=normalize(n-normalWeight*gradient/max(1.,1.4*length(gradient)));
- float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)));
+ // Deposit gravel on the inside of a bend. Cut banks expose a narrower,
+ // darker strip. Keep the wet edge attached to the original mesh line.
+ float bankWidth=1.;
+ float cut=deposits.y*max(0.,-deposits.x);
+ if(deposits.y>0.&&abs(waterline)<6.){
+  float bars=.68*terrainBand(meters,pixel,256.,1642u)+.32*terrainBand(meters,pixel,32.,237u);
+  bankWidth=mix(1.,clamp(.65+.43*deposits.x+.84*(bars-.5),.18,1.4),deposits.y);
+ }
+ float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)/bankWidth));
  float damp=0.;
  if(bank>0.){
   float patches=terrainBand(meters,pixel,2.,264u);
   float grain=terrainBand(meters,pixel,.03125,562u);
   float grit=terrainBand(meters,pixel,.125,567u);
   vec3 sand=mix(vec3(.095,.064,.043),vec3(.39,.297,.20),.46*patches+.27*grit+.27*grain);
+  float silt=deposits.y*max(0.,deposits.x);
+  sand*=mix(vec3(1.),vec3(1.13,.97,.78),silt);
+  sand=mix(sand,vec3(.063,.057,.046)*(.63+.8*grit),cut*.85);
   float resolve=1.-smoothstep(.012,.065,pixel);
   if(resolve>0.){
    vec3 slope;
@@ -453,9 +466,8 @@ void main(){
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float edge=clamp(.65*fwidth(waterline),.0025,1.5);
  float ocean=1.-smoothstep(-edge,edge,waterline);
- vec3 sea=waterAlbedo(waterline);
+ vec3 sea=waterAlbedo(waterline,network,deposits,wNormal);
  float freshwater=freshwaterWeight(network);
- sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
  // The camera-relative term is interpolated at mesh precision; the
  // planet-scale origin phase was reduced on the CPU before upload.
  vec3 phase=wavePhase+relativeWorld*waveVectors;
@@ -467,6 +479,13 @@ void main(){
  vec3 warp=vec3(terrainBand(meters,pixel,8.,735u),terrainBand(meters,pixel,2.,314u),
                 terrainBand(meters,pixel,1.,173u))-.5;
  phase+=warp*vec3(5.,4.,3.);
+ // Retain broad variation between wave groups after the finer warp
+ // filters out. Otherwise a single periodic glint dominates river views.
+ if(ocean>0.&&pixel>.25&&gain.x>0.){
+  float group=terrainBand(meters,pixel,32.,946u)-.5;
+  float drift=terrainBand(meters,pixel,128.,629u)-.5;
+  phase.x+=smoothstep(.25,1.4,pixel)*(11.*group+18.*drift);
+ }
  vec3 worldSlope=waveVectors*(vec3(.17,.055,.022)*cos(phase)*gain);
  worldSlope+=vec3(warp.z,warp.x,warp.y)*.12;
  if(ocean>0.&&pixel<.2&&freshwater<1.){
@@ -491,11 +510,15 @@ void main(){
   foam=river*smoothstep(.615,.81,streak)*(.30+.55*riffles)*min(waveScale,1.);
  }
  vec3 localSlope=worldSlope*tangentToWorld;
- vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale,0.));
+ // The last graded reach meets a horizontal sea. Fade the geometric
+ // slope into the radial normal before it reaches that last triangle.
+ float outlet=deposits.y*(1.-smoothstep(1.,16.,network.y));
+ vec3 meanWaterN=normalize(mix(n,smoothNormal,outlet));
+ vec3 waterN=normalize(meanWaterN-vec3(localSlope.xy*waveScale,0.));
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
  vec3 skyReflection=vec3(0.);
  if(ocean>0.&&detail>0.){
-  vec3 reflected=reflect(-eye,normalize(mix(n,waterN,.42)));
+  vec3 reflected=reflect(-eye,normalize(mix(meanWaterN,waterN,.42)));
   float azimuth=dot(reflected.xy,reflected.xy)>1e-10?atan(reflected.y,reflected.x):0.;
   vec2 uv=vec2(azimuth/6.283185307,asin(clamp(reflected.z,0.,1.))/1.570796327);
   // Four bilinear taps span the jitter pattern of the cloud march.

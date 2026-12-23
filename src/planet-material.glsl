@@ -52,9 +52,12 @@ float glacierCover(Basin b,float x,float s){
  float edge=length(vec2(across,max(0.,1.-(s-toe)/810.)))+.085*sin(5.2*across+s/220.)+.28*lobes;
  return b.glacier.x*(1.-smoothstep(.64,1.,edge))*smoothstep(0.,200.,s-toe)*(1.-smoothstep(5400.,7500.,s));
 }
-vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
+// Deposits describe bend side (+ inner, - outer), channel influence and
+// the mixing plume. These material weights never change the shoreline.
+vec3 drainage(vec3 d,out vec4 current,out vec4 ice,out vec3 deposits){
  current=vec4(0.);
  ice=vec4(0.);
+ deposits=vec3(0.);
  for(int i=0;i<2;i++){
   Basin b=basins[i];
   if(b.lake.x<=0.||dot(d,b.center)<.99988)continue;
@@ -79,12 +82,35 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
    // Follow the derivative of the same centerline toward decreasing y.
    float slope=y<0.?1650./5200.*cos(y/5200.)+740./2100.*cos(y/2100.):
     1550./2700.*cos((y-len*.55)/2700.)+660./1450.*cos(y/1450.);
+   float axis=cx;
+   float curvature=y<0.?-1650./27040000.*sin(y/5200.)-740./4410000.*sin(y/2100.):
+    -1550./7290000.*sin((y-len*.55)/2700.)-660./2102500.*sin(y/1450.);
    if(y>=-42000.&&y< -22000.){
     float dist=y+42000.;
     float fork=cx+.78*dist+460.*sin(dist/1800.);
     float branch=length(vec2(p.x-fork,max(0.,y+24000.)))/b.widths.y-1.;
-    slope+=smoothstep(0.,850.,dist)*smoothstep(-.15,.15,river-branch)*(.78+460./1800.*cos(dist/1800.));
+    float forkWeight=smoothstep(0.,850.,dist)*smoothstep(-.15,.15,river-branch);
+    slope+=forkWeight*(.78+460./1800.*cos(dist/1800.));
+    curvature-=forkWeight*460./3240000.*sin(dist/1800.);
+    axis=mix(cx,fork,forkWeight);
     river=min(river,branch);
+   }
+   if(river<.45){
+    // Signed curvature of x(y) times lateral distance. Retire this
+    // approximation as the inlet axis merges into the glacier.
+    float metric=1.+slope*slope;
+    deposits.x=clamp(6.*(p.x-axis)*curvature/(metric*metric),-1.,1.)*(1.-smoothstep(-3200.,-2350.,s));
+    deposits.y=smoothstep(-.22,.02,shape)*(1.-smoothstep(.20,.45,river))*smoothstep(-1800.,100.,y-mouth);
+   }
+   if(abs(y-mouth)<8000.){
+    // Continue the mouth tangent a short way offshore. Spread and
+    // dilute sediment as the jet loses confinement.
+    float outflow=max(0.,mouth-y);
+    float exitX=1650.*sin(mouth/5200.)+740.*sin(mouth/2100.);
+    float exitSlope=1650./5200.*cos(mouth/5200.)+740./2100.*cos(mouth/2100.);
+    float plumeX=outflow>0.?exitX-exitSlope*outflow/(1.+outflow/3200.):cx;
+    float lateral=abs(p.x-plumeX)/(width+.36*outflow);
+    deposits.z=(1.-smoothstep(.4,1.08,lateral))*(1.-smoothstep(0.,8000.,abs(y-mouth)));
    }
    if(river<.12){
     if(s> -2350.)slope=(inletAxis(b,y+2.,s+2.,beyond+2.)-inletAxis(b,y-2.,s-2.,beyond-2.))*.25;
@@ -109,10 +135,10 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
 }
 // Match orbitalPick on both sides of a raised shoreline. Start at the
 // mean-radius hit, then converge on the channel or lake elevation.
-vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier){
+vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier,out vec3 deposits){
  q=normalize(eye+rayT*ray);
  vec4 unused;
- vec3 network=drainage(q,unused,glacier);
+ vec3 network=drainage(q,unused,glacier,deposits);
  float level=0.;
  for(int i=0;i<12;i++){
   float next=network.y*(1.-smoothstep(0.,60.,network.x));
@@ -121,7 +147,7 @@ vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier){
   float t=hit(eye,ray,1.+level/6371000.).x;
   if(t<=0.)break;
   q=normalize(eye+t*ray);
-  network=drainage(q,unused,glacier);
+  network=drainage(q,unused,glacier,deposits);
  }
  return network;
 }
@@ -214,9 +240,6 @@ vec3 canopyAlbedo(vec3 base,float cover,float heat){
  vec3 crowns=mix(vec3(.010,.044,.023),vec3(.023,.081,.017),smoothstep(.33,.75,heat));
  return mix(base,crowns,cover);
 }
-vec3 waterAlbedo(float h){
- return mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-max(0.,-h)/570.));
-}
 // Direct glint fades as the solar disc crosses the horizon. Diffuse
 // skylight persists well after the disc is no longer visible.
 vec3 waterSun(float elevation){
@@ -225,6 +248,25 @@ vec3 waterSun(float elevation){
 // Ease into ocean water over the last reach, confined to the wet channel.
 float freshwaterWeight(vec3 network){
  return smoothstep(0.,24.,network.y)*(1.-smoothstep(0.,5.,network.x));
+}
+vec3 waterAlbedo(float line,vec3 network,vec3 deposits,vec3 radial){
+ float depth=max(0.,-line);
+ vec3 sea=mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-depth/570.));
+ float fresh=freshwaterWeight(network);
+ // In lake water the bed stops contributing within the first few metres.
+ vec3 lake=mix(vec3(.010,.068,.106),vec3(.043,.205,.192),exp(-depth*.23));
+ sea=mix(sea,lake,fresh);
+ if(deposits.y+deposits.z>0.){
+  float shoal=noise(radial*15900.,seed^2981u)-.5;
+  float bar=smoothstep(-.65,.90,deposits.x+.58*shoal);
+  vec3 deep=vec3(.010,.084,.093);
+  vec3 shallow=mix(vec3(.038,.121,.113),vec3(.214,.196,.111),bar);
+  float shelf=exp(-depth/mix(1.2,6.1,bar));
+  sea=mix(sea,mix(deep,shallow,shelf),deposits.y);
+  float silt=deposits.z*(.62+.23*shoal);
+  sea=mix(sea,vec3(.124,.141,.073),silt);
+ }
+ return sea;
 }
 float worldDay(vec3 q,vec3 sun){
  return smoothstep(-.13,.14,dot(q,sun));

@@ -38,6 +38,8 @@ The wind direction projects onto the local tangent plane. A nominal 244 m cycle 
 
 ### Water rendering
 
+For centreline `x(y)`, the signed curvature times the approximate cross-stream distance is `(east − x) x″ / (1 + x′²)²`. It is positive on the inside of a bend. The shader blends the fork into the main stem and fades this estimate out before the glacial head. Positive values broaden the exposed gravel and lighten the shallow shelf. On the opposite side the strip narrows and darkens. At the mouth a sediment plume follows the exit tangent, widens offshore and fades over 8 km. These are colour and roughness approximations. The material does not displace terrain or transport sediment between frames.
+
 The CPU and [shader](../src/planet-material.glsl) use the same basin frames, widths, mouth and nine water heights. The globe, picker and pin share an approximate orbital surface. It follows the water height and eases back to mean radius over the first 60 m of signed bed height on dry banks. Ray intersections refine up to 12 times. The marker projects in drawing-buffer coordinates before conversion to CSS pixels. The dry-bank adjustment affects projection only. The mesh clips the bed to the water level and interpolates a signed shoreline.
 
 The globe samples the lowland relief bands where they can change the sign of coastal elevation. The local shader resamples the same field near sea level on coarse triangles. Its weight increases smoothly from 1 to 4 km camera height and tapers away from the waterline. Near the ground, collision, roots and the visible shore still use the interpolated mesh. This corrects water coverage without changing mesh topology or moving the support surface.
