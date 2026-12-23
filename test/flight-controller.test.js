@@ -3,7 +3,27 @@ import assert from 'node:assert/strict';
 import {controller} from '../tooling/controller-fixture.mjs';
 import {routeDirection,descentTime} from '../src/flight.js';
 import {landingFrame} from '../src/landing.js';
-import {dot,flightAltitude,ORBIT_ALTITUDE,RADIUS,unit} from '../src/world.js';
+import {add,dot,flightAltitude,ORBIT_ALTITUDE,RADIUS,unit} from '../src/world.js';
+
+test('boosted diagonal flight preserves the great circle and heading through both poles',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ probe.galleryPose({site:[1,0,0],altitude:800000,yaw:-Math.PI/4,pitch:0});
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ press('p');press('shift');step(50);
+ assert.ok(probe.nav().global);
+ el('sky').wheel({deltaY:-1500,preventDefault(){}});
+ press('w');press('d');
+ let maxDrift=0,minY=1,maxY=-1;
+ for(let i=0;i<300;i++){
+  const {eye,forward,right}=step(50),[x,y,z]=unit(eye);
+  const [dx,dy,dz]=unit(add(forward,right));
+  maxDrift=Math.max(maxDrift,Math.abs(z),Math.hypot(dx+y,dy-x,dz));
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+ }
+ assert.ok(minY<-.999&&maxY>.999);
+ assert.ok(maxDrift<1e-10,'great circle deviation '+maxDrift);
+});
 
 test('both exact poles and an antipodal route have finite unit bases',()=>{
  for(const y of [1,-1]){

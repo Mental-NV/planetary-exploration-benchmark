@@ -21,6 +21,8 @@ Use this section with the [v2 specification](benchmark.md) and [scorecard](accep
 | Edge cases · C1, W1 | Cross ±180° longitude, both poles, all cube-face edge orientations and corners if used, and the local/global transition at 18–23 km or its successor. Reverse during pending terrain work. Test exact pole vectors separately. | Finite orthonormal basis, continuous heading, complete edges and no stalls at the site limit. Test pause/resume, boost, rapid descent, input blur and roll. Inspect fixed-pose pairs immediately before and after replacement. |
 | Tour and UI · E1 | Run the entire tour in real time. In separate runs interrupt during cloud entry, low flight and both regional transfers, including immediately before and after each transfer. Try all shortcuts and adjust each setting independently. | Verify control on the next input, camera and environment continuity, shot coverage and duration. Check startup, selection and hidden HUD at desktop size and 320 × 400. Keep an uncut capture separate from timing. |
 
+For global navigation run `node tooling/great-circle-smoke.mjs` with the local demo and `PLANET_CHROMIUM` set. Cross 23 km upward and 18 km downward at each site. Subtract the commanded change in height before comparing eye positions across a tick. At 800 km hold W, D and Shift at speed scale 6 for 306 virtual ticks of 50 ms. Define the great-circle plane using the initial radial and the intended diagonal travel direction. Check signed progress, perpendicular distance scaled to the planet radius and the camera axes against rotation in the original plane.
+
 For the default round trip use a running demo and set `PLANET_CHROMIUM` to an installed Chrome executable. Choose fresh output directories for each comparison.
 
 ```sh

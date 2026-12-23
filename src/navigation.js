@@ -139,11 +139,19 @@ export function coordinateTarget(text){
  return fromGeo(lat*Math.PI/180,lon*Math.PI/180);
 }
 
-// Transport tangent momentum as well as heading. The shortest rotation
-// from the old radial to the new radial is well-defined for adjacent sites.
+// Apply the same shortest rotation to motion and steering on adjacent
+// frames. Projecting the heading alone bends a diagonal great-circle path.
+function transportTangent(v,from,to){
+ return add(v,scale(add(from.d,to.d),-dot(v,to.d)/(1+dot(from.d,to.d))));
+}
+export function transportHeading(from,to,yaw){
+ const v=add(scale(from.east,Math.sin(yaw)),scale(from.north,Math.cos(yaw)));
+ const rotated=transportTangent(v,from,to);
+ return Math.atan2(dot(rotated,to.east),dot(rotated,to.north));
+}
 export function transportVelocity(nav,from,to){
  const v=add(scale(from.east,nav.vx),scale(from.north,nav.vy));
- const rotated=add(v,scale(add(from.d,to.d),-dot(v,to.d)/(1+dot(from.d,to.d))));
+ const rotated=transportTangent(v,from,to);
  nav.vx=dot(rotated,to.east);nav.vy=dot(rotated,to.north);
 }
 

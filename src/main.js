@@ -11,7 +11,7 @@ import {PRESETS,resolution,percentile,adaptiveResolution} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
-import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarget,makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,rebaseHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
+import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarget,makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,transportHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
@@ -536,7 +536,7 @@ try {
    stop();restore=null;lastDirection=null;paused=true;seconds=35;globe=null;
    const start=fromGeo(.31,.53),noon=sunAtHour(12);
    const orbital=site==='space';
-   const anchor=site==='mountain'?findMountainVista(start,noon,seed)?.direction:
+   const anchor=Array.isArray(site)?unit(site):site==='mountain'?findMountainVista(start,noon,seed)?.direction:
     site==='sea'||site==='land'?landingPoint(start,seed,site):orbital?start:findDestination(start,noon,seed,site)?.direction;
    if(!anchor)throw Error('Missing gallery site '+site);
    const choose=eastOffset||northOffset?localDirection(landingFrame(anchor),eastOffset,northOffset):anchor;
@@ -796,7 +796,7 @@ try {
   if(globe){
    const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
    transportVelocity(nav,globe,next);
-   nav.yaw=rebaseHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
+   nav.yaw=transportHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
    if(alt<GLOBAL_EXIT){
     const keep={...nav};[lat,lon]=toGeo(globe.d);setLanding(globe.d);nav=keep;settled=true;
    }

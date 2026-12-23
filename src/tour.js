@@ -4,7 +4,7 @@ import {localDirection,relief,landingFrame,landingPoint} from './landing.js';
 import {findDestination,findMountainVista} from './destinations.js';
 import {BIOMES} from './biomes.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
-import {rebaseHeading} from './navigation.js';
+import {transportHeading} from './navigation.js';
 
 const ease=t=>t*t*(3-2*t);
 export const TOUR_DURATION=104;
@@ -216,7 +216,7 @@ export function tourMomentum(plan,t,frame,local){
   dot(add(b.direction,scale(a.direction,-1)),axis)*(RADIUS+b.alt)/dt;
  // Manual flight already transports heading as the tangent frame turns.
  // Measure the extra yaw in the destination frame to avoid turning twice.
- const priorYaw=local?a.yaw:rebaseHeading(landingFrame(a.direction),frame,a.yaw);
+ const priorYaw=local?a.yaw:transportHeading(landingFrame(a.direction),frame,a.yaw);
  return {vx:velocity(frame.east,'x'),vy:velocity(frame.north,'y'),
   climb:(b.alt-a.alt)/dt,spin:angleDelta(priorYaw,b.yaw)/dt,
   pitchRate:(b.pitch-a.pitch)/dt,rollRate:angleDelta(a.roll,b.roll)/dt};
