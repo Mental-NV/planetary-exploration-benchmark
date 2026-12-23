@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.11`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.12`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -33,7 +33,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms, exposed slopes and distant clearings. Check forest edges through swaps. |
 
 ### Replacement survey
 
@@ -93,6 +93,12 @@ Against `7a84eb5`, Chrome 159 on Apple M5 returned identical RGBA bytes at all [
 | Canopy | 282 → 9 | 1,223,885 → 224,641 | 26,012 | 15.8 → 14.4 |
 
 These are upper medians of twelve headless redraws with a one-pixel readback. Timing varied under concurrent test load. The Low ridge and orbital controls each increased by 0.1 ms. The coastal view remained expensive after culling. Display performance needs a separate foreground run.
+
+### Wind-shaped trees
+
+The [exposed slope test](../tooling/wind-pine-smoke.mjs) compared five High 1080p views against `53f8b9d` in Chrome 159 on Apple M5. All five camera poses, selected root coordinates and random variation values matched. Within 120 m of the two Voyager Reed sites, 42 of 46 and 38 of 47 mature conifers showed the wind-shaped form. The other stands had nine of 21 at Night Reed and four of 22 at Aster Vale. The first Voyager pine shortened from 14.99 to 9.45 m. The paired 96-frame walks retained 2 m clearance. Changing wind time moved the foliage and rewinding reproduced each still exactly.
+
+The new form added one or two color draws per view. At the first Voyager site the visible props went from 434,190 to 428,498 triangles. Median draw plus synchronized readback changed from 23.60 to 24.55 ms over eight draws on a shared device. The [worker test](../tooling/ground-worker-smoke.mjs) matched all seven terrain and instance sets, including the exposed stand. [Root checks](../test/surface-props.test.js) recovered the same trees after translating the frame by 311 m east and 127 m south. Wind exposure is a local terrain approximation. The test does not rate whole-forest motion or the long-range canopy transition.
 
 ### Distant canopy
 

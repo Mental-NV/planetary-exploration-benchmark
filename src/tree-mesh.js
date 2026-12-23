@@ -1,8 +1,10 @@
 import {add,cross,hash,scale,unit} from './world.js';
 
-export const canopy=['conifer','pine','broadleaf','palm'];
+const mature=['conifer','pine','broadleaf','palm'];
+export const canopy=[...mature,'windPine'];
 export const saplings=['youngFir','youngBroadleaf'];
-export const trees=[...canopy,...saplings];
+// Preserve existing mesh seeds when adding new canopy forms.
+export const trees=[...mature,...saplings,'windPine'];
 const radial=(a,r,z)=>[Math.cos(a)*r,Math.sin(a)*r,z];
 const wood=[.31,.203,.127];
 const goldenAngle=2.39996323;
@@ -26,10 +28,17 @@ export function treeMesh(kind,tri,detail){
    tri(a,b,c,color);tri(b,d,c,color);
   }
  };
+ const swept=kind==='windPine';
+ // Positive X points downwind. Retain the upright root collar and
+ // progressively bend the leader. Both meshes follow the same bole.
+ const axis=z=>[swept?.17*Math.max(0,z-.115)+.36*Math.max(0,z-.52):0,0,z];
  if(!detail){
   const palm=kind==='palm',tip=palm?.79:kind==='broadleaf'?.64:.97;
   branch([0,0,-.045],[0,0,.115],palm?.022:.032,palm?.015:.022,8);
-  branch([0,0,.115],[0,0,tip],palm?.015:.022,palm?.011:.0035,8);
+  if(swept){
+   branch(axis(.115),axis(.52),.022,.013,8);
+   branch(axis(.52),axis(tip),.013,.0035,8);
+  }else branch([0,0,.115],[0,0,tip],palm?.015:.022,palm?.011:.0035,8);
  }else{
   for(let i=0;i<6;i++){
    const a=goldenAngle*i;
@@ -88,20 +97,27 @@ export function treeMesh(kind,tri,detail){
  }
  // Spruce has a low skirt of hanging boughs. Pine leaves a longer
  // exposed bole and carries its needles in rising sprays.
- const pine=kind==='pine',count=pine?24:33;
+ const pine=kind==='pine'||swept,count=pine?24:33;
  for(let i=0;i<count;i++){
   const t=i/count,a=i*goldenAngle+.37*rnd(i,2);
   const z=(pine?.37:.16)+(pine?.56:.78)*t;
-  const r=(.74+.45*rnd(i,8))*(pine?.23-.13*t:.248-.205*t);
-  const rise=pine?.074+.084*rnd(i,5):-.065+.108*t;
-  const start=[0,0,z],end=radial(a,r,z+rise);
+  const start=axis(z);
+  if(swept&&Math.cos(a)<-.54){
+   // Exposed dead stubs persist beyond the near twig pass.
+   if(!detail)branch(start,add(start,radial(a,.045+.066*rnd(i,3),.038)),.008,.003);
+   continue;
+  }
+  const r=(.74+.45*rnd(i,8))*(pine?.23-.13*t:.248-.205*t)*(swept?.96+.51*Math.cos(a):1);
+  const rise=swept?.016+.091*rnd(i,5):pine?.074+.084*rnd(i,5):-.065+.108*t;
+  const point=(angle,d,h)=>add(start,radial(angle,d,h));
+  const end=point(a,r,rise);
   const green=scale(pine?[.23,.37,.18]:[.14,.33,.193],.68+.46*rnd(i,6)+.19*t);
   if(!detail){
    // Each bough has a distinct ridge and two irregular hanging sides.
-   const ridge=radial(a,.51*r,z+.046+.64*rise);
+   const ridge=point(a,.51*r,.046+.64*rise);
    const tip=add(end,[0,0,.023]);
    for(const side of [-1,1]){
-    const flap=radial(a+side*.49,r*.73,z+rise*.66-.024);
+    const flap=point(a+side*.49,r*.73,rise*.66-.024);
     tri(start,flap,ridge,scale(green,.8));tri(ridge,flap,tip,green);
     tri(start,tip,flap,scale(green,.64));
    }
@@ -109,7 +125,7 @@ export function treeMesh(kind,tri,detail){
    branch(start,end,.008,.0018);
    for(let j=0;j<8;j++){
     const f=.24+j*.092,side=j%2?1:-1;
-    const root=radial(a,f*r,z+rise*f);
+    const root=point(a,f*r,rise*f);
     const angle=a+side*(.56+.61*rnd(i,j+7));
     const shoot=add(root,radial(angle,.042+r*(1.-f)*.42,pine?.054:-.036));
     const leaf=scale(green,.87+.4*rnd(i,j+9));

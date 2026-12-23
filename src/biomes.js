@@ -4,12 +4,15 @@ export const BIOMES=Object.freeze({
  sea:'Ocean',coast:'Coastal',desert:'Desert',tropical:'Tropical forest',temperate:'Temperate forest',
  grass:'Grassland',alpine:'Alpine',tundra:'Tundra',ice:'Snow & ice'
 });
+// The cloud shader offsets its sampling coordinates in the opposite
+// direction. Project this flow onto the local tangent plane for trees.
+export const PREVAILING_WIND=[-.21,0,.29];
 // Sample the same ridge field as continental elevation on either side
 // of a site along the prevailing wind. Rising air moistens the windward
 // slope while descending air dries the lee.
 export function ridgeMoisture(normal,h,seed){
  if(h<=1200)return 0;
- const p=scale(normal,36),offset=[.063,0,-.087];
+ const p=scale(normal,36),offset=scale(PREVAILING_WIND,-.3);
  const ridge=v=>(1-Math.abs(2*noise(v,seed^77)-1))**4;
  return .22*clamp((h-1200)/1000,0,1)*(ridge(add(p,scale(offset,-1)))-ridge(add(p,offset)));
 }

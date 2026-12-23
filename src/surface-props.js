@@ -3,7 +3,7 @@ import {localDirection,relief,landingFrame} from './landing.js';
 import {rebaseHeading} from './navigation.js';
 import {basinForSeed,localWaterLevel,riverRockDepth,waterlineFor} from './inland-water.js';
 import {planetCells} from './planet-cells.js';
-import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
+import {BIOMES,biomeClimate,classifyBiome,PREVAILING_WIND} from './biomes.js';
 import {treeMesh,trees,canopy,saplings} from './tree-mesh.js';
 import {groundCover,coverMesh} from './ground-cover.js';
 
@@ -100,6 +100,22 @@ function plantForCell(dir,rnd,seed,level,band,basin){
  const dy=relief(localDirection(cellFrame,0,1.5),seed,basin)-level;
  const slope=Math.hypot(dx,dy)/1.5;
  if(slope>(trees.includes(kind)?.55:kind==='deadfall'?.2:1.5))return null;
+ // A cool, windward hillside can support stunted trees with branches
+ // concentrated on the lee side. Sample the broader relief so a small
+ // hummock at the trunk cannot turn a sheltered stand into a flagged one.
+ if((kind==='pine'||kind==='conifer')&&level>900&&temperature<.6){
+  const u=dot(cellFrame.east,PREVAILING_WIND),v=dot(cellFrame.north,PREVAILING_WIND);
+  const speed=Math.hypot(u,v);
+  if(speed>.12){
+   const upwind=localDirection(cellFrame,-160*u/speed,-160*v/speed);
+   const rise=level-relief(upwind,seed,basin);
+   const exposure=clamp((rise-18)/33,0,1)*clamp((.6-temperature)/.13,0,1)*clamp((level-900)/320,0,1);
+   if(rnd(10)<.86*exposure){
+    const heading=Math.atan2(v,u)+.48*(rnd(5)-.5);
+    return {kind:'windPine',size:size*(.91-.28*exposure),cellFrame,heading,variation:rnd(6)};
+   }
+  }
+ }
  // Fallen wood lies along the local contour. Instance yaw rotates +X
  // counterclockwise in the tangent plane.
  const heading=kind==='deadfall'?Math.atan2(dx,-dy):rnd(5)*6.28318;

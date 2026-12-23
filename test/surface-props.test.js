@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromGeo,RADIUS,seedFromText} from '../src/world.js';
+import {dot,fromGeo,RADIUS,seedFromText} from '../src/world.js';
 import {landingFrame,landingPoint,localDirection,relief} from '../src/landing.js';
 import {scatterSurface,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
 import {trees} from '../src/tree-mesh.js';
-import {BIOMES} from '../src/biomes.js';
+import {BIOMES,PREVAILING_WIND} from '../src/biomes.js';
 import {findDestination} from '../src/destinations.js';
 import {sunAtHour} from '../src/tour.js';
 import {basinForSeed,localWaterLevel,watershedDirection,riverCenter,riverHalfWidth,waterlineFor} from '../src/inland-water.js';
@@ -25,6 +25,52 @@ test('each tree adds deterministic root and twig geometry to a persistent trunk 
   meshes.add(Buffer.from(base.buffer).toString('base64'));
  }
  assert.equal(meshes.size,trees.length);
+});
+
+test('flagged pine crowns and shoots grow downwind while the collar stays at the root',()=>{
+ for(const detail of [false,true]){
+  const mesh=makePropMesh('windPine',detail),leaves=[];
+  for(let i=0;i<mesh.length;i+=9){
+   if(mesh[i+2]<0)assert.ok(Math.hypot(mesh[i],mesh[i+1])<.12);
+   if(mesh[i+7]>mesh[i+6]&&mesh[i+2]>.7)leaves.push(mesh[i]);
+  }
+  assert.ok(leaves.length>50);
+  assert.ok(leaves.reduce((a,b)=>a+b)/leaves.length>.20);
+ }
+});
+
+test('wind-shaped conifers follow the exposed slope across independent terrain frames',()=>{
+ const seed=seedFromText('Voyager'),basin=basinForSeed(seed);
+ const frame=landingFrame(watershedDirection(basin,3430,35277));
+ const next=landingFrame(localDirection(frame,311,-127));
+ const wind=site=>{
+  const cache=makePropCellCache();
+  const trees=scatterSurface(site,seed,()=>0,[0,0],['forest'],cache).windPine;
+  const roots=cache.get(seed,'forest').roots.filter(c=>c.plant.kind==='windPine');
+  assert.equal(roots.length,trees.length/6);
+  const cells=new Map();
+  for(const [i,{level,plant:{cellFrame:f}}] of roots.entries()){
+   const [x,y,z,size,yaw,variation]=trees.slice(6*i,6*i+6);
+   const u=dot(f.east,PREVAILING_WIND),v=dot(f.north,PREVAILING_WIND),length=Math.hypot(u,v);
+   const upwind=localDirection(f,-160*u/length,-160*v/length);
+   assert.ok(level>900&&level-relief(upwind,seed,basin)>18);
+   assert.ok(Math.cos(yaw-Math.atan2(v,u))>.97);
+   assert.ok(Math.abs(z+.03)<1e-6);
+   assert.ok(Math.abs(x-dot(f.d,site.east)*(RADIUS+level))<.001);
+   assert.ok(Math.abs(y-dot(f.d,site.north)*(RADIUS+level))<.001);
+   cells.set(f.d.join(),{size,variation,x,y});
+  }
+  return cells;
+ };
+ const before=wind(frame),after=wind(next);
+ let count=0;
+ for(const [key,{size,variation,x,y}] of before){
+  if(Math.hypot(x,y)>120)continue;
+  count++;
+  assert.equal(after.get(key).size,size);
+  assert.equal(after.get(key).variation,variation);
+ }
+ assert.ok(count>=30);
 });
 
 test('procedural detail meshes contain finite interleaved vertices and outward unit normals',()=>{
