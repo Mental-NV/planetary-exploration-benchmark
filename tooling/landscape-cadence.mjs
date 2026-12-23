@@ -35,8 +35,10 @@ const sites=waypoints(),dir=process.env.PLANET_EVIDENCE??'evidence/landscape-cad
 const executablePath=process.env.PLANET_CHROMIUM;
 assert.ok(executablePath,'Set PLANET_CHROMIUM to a desktop Chrome executable');
 const screen=process.env.PLANET_SCREEN==='1';
+const uploads=process.env.PLANET_UPLOADS==='1';
+assert.ok(!screen||!uploads,'Run static and moving diagnostics separately');
 const port=Number(process.env.PLANET_PORT??4173);
-const browser=await chromium.launch({executablePath,headless:screen});
+const browser=await chromium.launch({executablePath,headless:screen||uploads});
 await mkdir(dir,{recursive:true});
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
@@ -111,6 +113,57 @@ try{
    const images=r=>r.map(({name,weather,initial,hash})=>[name,weather,initial.view,initial.env,hash]);
    assert.equal(prior.browser,browser.version());
    assert.deepEqual(images(rows),images(prior.rows));
+  }
+ }else if(uploads){
+  // This replay includes JS wrappers around the GL upload calls. Never
+  // install them for the separate foreground cadence measurement.
+  const rows=[];
+  for(const name of ['canopy','breakers'])for(const weather of ['0','1']){
+   await load(port);
+   const initial=await start(name,process.env.PLANET_QUALITY??'high',weather);
+   await page.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2');
+    const buffer=gl.bufferData,idle=window.requestIdleCallback;
+    const log=window.loadTrace={uploads:[],slices:[],pending:0,peak:0,frames:[]};
+    gl.bufferData=function(target,data,usage){
+     const t=performance.now();
+     buffer.call(this,target,data,usage);
+     log.uploads.push({t,ms:performance.now()-t,bytes:data.byteLength??data,stream:usage===gl.STREAM_DRAW});
+    };
+    window.requestIdleCallback=(fn,options)=>{
+     log.peak=Math.max(log.peak,++log.pending);
+     return idle.call(window,deadline=>{
+      log.pending--;
+      const t=performance.now();
+      fn(deadline);
+      log.slices.push({t,ms:performance.now()-t});
+     },options);
+    };
+   });
+   await page.keyboard.press('p');
+   await page.keyboard.down('w');
+   const run=await page.evaluate(()=>new Promise(resolve=>{
+    const log=window.loadTrace,begin=performance.now();
+    const observe=()=>{
+     const {x,y}=planetProbe.nav();
+     const {terrain,ground,props,propShadows}=planetProbe.stats();
+     const distance=Math.hypot(x,y);
+     log.frames.push({distance,terrain,ground,props,propShadows});
+     if(distance>=112||performance.now()-begin>12000)resolve(log);
+     else requestAnimationFrame(observe);
+    };
+    requestAnimationFrame(observe);
+   }));
+   await page.keyboard.up('w');
+   await page.keyboard.press('p');
+   const error=await page.evaluate(()=>document.querySelector('canvas').getContext('webgl2').getError());
+   rows.push({name,weather,initial,run,error});
+   await writeFile(dir+'/uploads.json',JSON.stringify({browser:browser.version(),rows,errors}));
+   assert.equal(error,0);
+   assert.ok(run.frames.at(-1).distance>=112&&run.uploads.length);
+   assert.ok(run.frames.every(f=>!f.terrain.workerBusy&&!f.terrain.pending));
+   assert.ok(run.peak<=4,'More queued idle callbacks than placement bands');
+   console.log(name,weather,run.frames.length,run.uploads.length,run.slices.length,run.peak);
   }
  }else{
   const baseline=Number(process.env.PLANET_BASE_PORT??4175);
