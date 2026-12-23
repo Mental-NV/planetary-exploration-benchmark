@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aster · Field review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:2100px;padding:24px 3vw;color:#e5efee;background:#101718;font:16px/1.5 system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+header{padding-bottom:18px;border-bottom:1px solid #3c4949}
+b{color:#86e5cd;letter-spacing:.15em;font-size:13px;margin-right:auto}
+input,select,button,textarea{font:inherit;padding:8px 11px;background:#1a2526;border:1px solid #526567;color:inherit;border-radius:6px;max-width:100%}
+button{cursor:pointer;padding:9px 18px;font-weight:600}
+button:disabled{opacity:.42;cursor:default}
+.primary{color:#0a2722;background:#99ead5;border-color:#99ead5}
+:focus-visible{outline:2px solid #ffcd7c;outline-offset:3px}
+h1{font-size:clamp(20px,2vw,30px);margin:18px 0 0;font-weight:560}
+p{margin:3px 0 16px;color:#b2c5c6}
+#media{display:flex;gap:10px;justify-content:center;align-items:center}
+figure{margin:0;min-width:0}
+figcaption{font-size:14px;color:#b2c5c6;margin-top:3px}
+img,video{display:block;width:100%;max-height:53vh;object-fit:contain}
+video{background:#060a0a;max-width:1100px}
+.row{margin:18px 0}
+#cues{flex:1;min-width:min(360px,100%);resize:vertical}
+#progress{margin-right:auto;font-variant-numeric:tabular-nums}
+#notice{color:#ffd58c}
+@media(max-width:750px){#media{flex-direction:column}img,video{max-height:39vh}body{padding:14px}header b{width:100%}}
+</style>
+<header>
+ <b>ASTER &nbsp; / &nbsp; FIELD REVIEW</b>
+ <input id="reviewer" placeholder="Reviewer name" aria-label="Reviewer name" required>
+ <select id="role" aria-label="Reviewer role" required>
+  <option value="">Reviewer role</option><option value="independent">Independent review</option><option value="self">Self-review</option>
+ </select>
+</header>
+<h1 id="question"></h1>
+<p id="guide"></p>
+<div id="media"></div>
+<div class="row">
+ <select id="choice" aria-label="Your choice" required></select>
+ <textarea id="cues" placeholder="Describe the visible cues and where you saw them." aria-label="Visible evidence" rows="2" required></textarea>
+</div>
+<footer>
+ <span id="progress" aria-live="polite"></span>
+ <button id="back">Back</button>
+ <button id="next" class="primary">Next</button>
+</footer>
+<p id="notice" role="status"></p>
+<script>
+const kit=/* questionnaire */;
+const el=id=>document.getElementById(id);
+const prompts={
+ water:['Which kind of water is moving here?','Play at normal speed first. Include a time range and the motion that helped you decide.'],
+ land:['Which landscape do you recognize?','Describe the shape of the terrain, ground cover or silhouettes.'],
+ pair:['Which view is more convincing?','Choose the better image, or mark the pair unchanged or inconclusive. Open either image to inspect it at full size.']
+};
+const answers=kit.types.map(()=>({choice:'',cues:''}));
+let i=0;
+function show(){
+ const type=kit.types[i];
+ el('question').textContent=prompts[type][0];
+ el('guide').textContent=prompts[type][1];
+ el('media').replaceChildren();
+ if(type==='water'){
+  const video=document.createElement('video');video.src=i+'.mp4';video.controls=true;video.loop=true;video.muted=true;
+  el('media').append(video);
+ }else{
+  const labels=type==='pair'?['Left','Right']:['Landscape'];
+  labels.forEach((label,j)=>{
+   const fig=document.createElement('figure'),a=document.createElement('a'),img=document.createElement('img');
+   img.src=i+(type==='pair'?'-'+j:'')+'.png';img.alt=label;
+   a.href=img.src;a.target='_blank';a.rel='noopener';a.append(img);fig.append(a);
+   if(type==='pair'){const caption=document.createElement('figcaption');caption.textContent=label;fig.append(caption);}
+   el('media').append(fig);
+  });
+ }
+ el('choice').replaceChildren(new Option('Choose…',''),...kit.choices[type].map(s=>new Option(s,s)));
+ el('choice').value=answers[i].choice;el('cues').value=answers[i].cues;
+ el('progress').textContent='Observation '+(i+1)+' of '+answers.length;
+ el('back').disabled=i===0;
+ el('next').textContent=i===answers.length-1?'Download observations':'Next';
+ el('notice').textContent='';
+}
+function save(){answers[i]={choice:el('choice').value,cues:el('cues').value.trim()};}
+el('back').onclick=()=>{save();i--;show();};
+el('next').onclick=()=>{
+ save();
+ for(const id of ['reviewer','role','choice','cues']){
+  const field=el(id);
+  field.setCustomValidity(field.value.trim()?'':'Please fill in this field.');
+  if(!field.reportValidity())return;
+ }
+ if(i<answers.length-1){i++;show();return;}
+ const data={id:kit.id,reviewer:el('reviewer').value.trim(),role:el('role').value,answers};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='aster-review.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),2000);
+ el('notice').textContent='Your observations are saved locally. Nothing was sent.';
+};
+show();
+</script>
+</html>

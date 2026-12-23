@@ -30,10 +30,16 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. Check horizon grain and peak edges in motion. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Compare lake margins under grazing light. |
-| V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
-| V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
+| V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
+| V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. Review forest edges through swaps. |
+
+### Blind review
+
+The [gallery](../tooling/scenic-gallery.mjs) matched 38 Aster poses between `f4896bf` and `6977b27` in Chrome 159 on Apple M5, High 1920 × 1080 at DPR 1. Each build supplied 14 named views and eight biomes at 2, 100 and 1,000 m, all at 35 s and exposure 1. The HUD startup images were captured separately. The [motion study](../tooling/water-review.mjs) on `6977b27` recorded 96 frames per water type at 24 Hz, 12 m above water in Clear at local noon. Each view changed after one second and returned exactly on rewind.
+
+The [offline form check](../tooling/review-smoke.mjs) played all three four-second clips, decoded 36 images and round-tripped 25 synthetic observations through local download and scoring. No independent ratings have been collected. See the [blind review procedure](test-method.md#visual-comparison) to generate a new randomized kit.
 
 ### Replacement survey
 
