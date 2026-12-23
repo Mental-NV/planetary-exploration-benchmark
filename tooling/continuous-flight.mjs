@@ -5,7 +5,8 @@ import {observeGL} from './gl-observer.mjs';
 import {blendCoverage} from './blend-coverage.mjs';
 import {flightCadence} from './flight-cadence.mjs';
 import {RADIUS,unit,dot,cross} from '../src/world.js';
-import {mkdir,open,writeFile} from 'node:fs/promises';
+import {saveChromeTrace} from './evidence/files.mjs';
+import {mkdir,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
 const traceMode=process.env.PLANET_TRACE==='1';
 const warmup=process.env.PLANET_WARMUP===undefined?traceMode:process.env.PLANET_WARMUP==='1';
@@ -291,14 +292,7 @@ try {
   await cdp.send('Tracing.end');
   const {stream,dataLossOccurred}=await done;
   assert.ok(stream,'Tracing did not return an output stream');
-  const file=await open(dir+'/chrome-flight-trace.json','w');
-  try{
-   while(true){
-    const {data,base64Encoded,eof}=await cdp.send('IO.read',{handle:stream,size:1_048_576});
-    await file.write(Buffer.from(data,base64Encoded?'base64':'utf8'));
-    if(eof)break;
-   }
-  }finally{await file.close();await cdp.send('IO.close',{handle:stream});}
+  await saveChromeTrace(cdp,stream,dir+'/chrome-flight-trace.json');
   assert.equal(!!dataLossOccurred,false,'tracing buffer overflow');
   assert.equal(marks.filter(x=>!x.name.startsWith('aster:launch:')).length,8,'trace needs the four blend boundaries and both flight phases');
   assert.equal(await page.evaluate(()=>window.contextLosses),0);

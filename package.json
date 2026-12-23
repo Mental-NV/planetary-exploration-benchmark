@@ -8,6 +8,10 @@
     "docs": "node tooling/docs.mjs",
     "docs:check": "node tooling/docs.mjs --check",
     "tools": "node tooling/catalog.mjs",
-    "cadence": "node tooling/landscape-cadence.mjs"
+    "cadence": "node tooling/landscape-cadence.mjs",
+    "evidence:stats": "node tooling/evidence.mjs stats",
+    "evidence:cleanup": "node tooling/evidence.mjs cleanup",
+    "evidence:archive": "node tooling/evidence.mjs archive",
+    "evidence:restore": "node tooling/evidence.mjs restore"
   }
 }

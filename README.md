@@ -47,3 +47,4 @@ The [v2 specification](docs/benchmark.md) asks whether you can pick a landmark f
 - [Architecture](docs/architecture/index.md) explains the renderer, terrain and controls.
 - [Test method](docs/testing/index.md) covers reproducible measurements, browser checks and native performance. Run `npm test` for the dependency-free logic tests.
 - [Tool catalog](tooling/README.md) groups verification scripts by topic. Search with `npm run tools -- water`. See [contributor instructions](AGENTS.md) for recording results.
+- [Evidence storage](docs/testing/evidence.md) covers the 15 GiB budget, lossless cleanup and archival. Check usage with `npm run evidence:stats`.

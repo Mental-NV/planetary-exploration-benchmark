@@ -14,6 +14,7 @@ Use this section with the [v2 specification](../benchmark.md) and [scorecard](..
 ## Topics
 
 - [Browser setup and regression checks](browser.md)
+- [Evidence storage and recovery](evidence.md)
 - [C1 · Continuous control](continuity.md)
 - [C2 · Destinations and landmarks](destinations.md)
 - [W1 · Terrain, ridges and shorelines](terrain.md)

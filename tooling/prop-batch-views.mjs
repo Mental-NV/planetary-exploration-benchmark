@@ -1,5 +1,6 @@
 import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
+import {captureCompressed,readEvidence} from './evidence/files.mjs';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-prop-batch-views';await mkdir(dir,{recursive:true});
 const b=await launchBrowser();
@@ -56,7 +57,7 @@ try {
   const {raw,...meta}=row;
   assert.deepEqual(row.stats.resolution,[1920,1080]);
   console.log(name,row.stats.props,row.ms.toSorted((a,b)=>a-b)[6]);
-  await writeFile(dir+'/'+name+'.rgba',Buffer.from(raw,'base64'));
+  await captureCompressed(dir+'/'+name+'.rgba',[Buffer.from(raw,'base64')]);
   rows.push(meta);
  }
  assert.deepEqual(errors,[]);assert.ok(rows.every(x=>x.glError===0));
@@ -73,7 +74,7 @@ try {
    assert.deepEqual(row.stats.resolution,old.stats.resolution);
    assert.ok(row.stats.props.triangles<=old.stats.props.triangles);
    const file='/'+row.name+'.rgba';
-   assert.ok((await readFile(dir+file)).equals(await readFile(base+file)),row.name+' changed');
+   assert.ok((await readEvidence(dir+file)).equals(await readEvidence(base+file)),row.name+' changed');
   }
  }
 }finally{await b.close()}

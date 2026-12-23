@@ -176,6 +176,14 @@ Search with `npm run tools -- water`, `npm run tools -- C1` or part of a filenam
 - [flight-input-smoke.mjs](flight-input-smoke.mjs)
 - [route-distance.mjs](route-distance.mjs)
 
+## [Evidence storage and recovery](../docs/testing/evidence.md)
+
+- [evidence.mjs](evidence.mjs)
+- [evidence/archive.mjs](evidence/archive.mjs)
+- [evidence/cleanup.mjs](evidence/cleanup.mjs)
+- [evidence/files.mjs](evidence/files.mjs)
+- [evidence/inventory.mjs](evidence/inventory.mjs)
+
 ## [Shared helpers and documentation](../AGENTS.md)
 
 - [canvas-clip.mjs](canvas-clip.mjs)

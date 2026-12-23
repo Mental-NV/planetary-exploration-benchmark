@@ -8,7 +8,7 @@ Start with the [priority queue](docs/roadmap.md) and [scorecard](docs/acceptance
 - Keep `npm start` offline and dependency-free. The browser generates the world. Keep optional test dependencies out of the runtime.
 - Preserve seeded determinism, camera continuity and normal quality settings. Follow the [comparison protocol](docs/testing/index.md#freeze-inputs-before-comparing) when measuring a change. Several browser probes instrument exact shader or controller text. Check affected hooks with `rg` before moving it.
 - Run a focused test such as `node --test test/navigation.test.js`, then `npm test`. For rendering or controls, follow the relevant [browser checks](docs/testing/browser.md) on a running demo. Record which checks ran.
-- Store raw traces, recordings and screenshots under ignored `evidence/` in separate directories. Preserve existing trials. Read the [checkpoint procedure](docs/testing/performance.md#resuming-forest-and-surf-trials) before resuming a native measurement.
+- Store raw traces, recordings and screenshots under ignored `evidence/` in separate directories. Preserve existing trials. Check `npm run evidence:stats` after large batches and follow the [storage guide](docs/testing/evidence.md) for the 15 GiB budget. Read the [checkpoint procedure](docs/testing/performance.md#resuming-forest-and-surf-trials) before resuming a native measurement.
 
 ## Record the outcome
 

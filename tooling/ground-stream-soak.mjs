@@ -1,7 +1,8 @@
 const chromium=process.env.PLANET_CHROMIUM?null:(await import('@sparticuz/chromium')).default;
 import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
-import {mkdir,open,writeFile} from 'node:fs/promises';
+import {saveChromeTrace} from './evidence/files.mjs';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {swapGapOverlap} from './stream-gap.mjs';
 import {flightCadence} from './flight-cadence.mjs';
 import {observeGL} from './gl-observer.mjs';
@@ -117,12 +118,7 @@ try {
   assert.ok(stream);
   assert.equal(!!dataLossOccurred,false,'Chrome trace buffer overflow');
   await mkdir(out,{recursive:true});
-  const file=await open(out+'/chrome-walk-trace.json','w');
-  try{while(true){
-   const {data,base64Encoded,eof}=await cdp.send('IO.read',{handle:stream,size:1_048_576});
-   await file.write(Buffer.from(data,base64Encoded?'base64':'utf8'));
-   if(eof)break;
-  }}finally{await file.close();await cdp.send('IO.close',{handle:stream});}
+  await saveChromeTrace(cdp,stream,out+'/chrome-walk-trace.json');
  }
  const trace=measuredWalk?.trace??await page.evaluate(()=>window.planetProbe.streamTrace());
  const stopped=await page.evaluate(()=>{

@@ -4,6 +4,8 @@
 
 ## Performance and endurance
 
+Use a fresh output directory for each capture. Flight and walk traces use `.json.gz` and full pixel buffers use `.rgba.gz`. The feedback reader and buffer comparisons also accept older uncompressed files. See [evidence storage](evidence.md) for cleanup and recovery.
+
 Use `PLANET_DEPTH=1 node tooling/prop-batch-views.mjs` to test the background pass with full-buffer comparisons. Set `PLANET_PORT` and `PLANET_EVIDENCE` separately for each build. Set `PLANET_BASELINE` to the earlier directory on the comparison run. These 14 views include maximum swell in Clear and Storm, trees and coast in Storm, night, sky, a downward view and the terrain blend, including 4,199, 4,200 and 4,201 m. Repeat `PLANET_CLIPS=1 node tooling/ridge-motion.mjs` and compare the two `flight` directories for motion.
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.
@@ -67,7 +69,7 @@ run="$(mktemp -d)"
 PLANET_TRACE=1 PLANET_WARMUP=1 PLANET_EVIDENCE="$run/flight" node tooling/continuous-flight.mjs
 PLANET_TRACE=1 PLANET_WALK_PACE=normal PLANET_WALK_SWAPS=3 \
   PLANET_EVIDENCE="$run/walk" node tooling/ground-stream-soak.mjs
-node tooling/presentation-feedback-cli.mjs "$run/flight/chrome-flight-trace.json"
+node tooling/presentation-feedback-cli.mjs "$run/flight/chrome-flight-trace.json.gz"
 ```
 
 Repeat flight with `PLANET_WEATHER=1` for Storm, `PLANET_FIXED_1080=0` for preset scaling or `PLANET_WARMUP=0` for first-flight latency. Use a new output path per run. Repeat the walk with `PLANET_WEATHER=1` for Storm. Both commands accept `PLANET_PORT` to select a pinned local build. The walk records callback cadence separately from render entry, swap overlap and draw submission intervals. Inspect the actual drawing buffer and the flight and walk traces in DevTools.

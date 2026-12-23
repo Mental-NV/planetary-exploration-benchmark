@@ -8,6 +8,7 @@ const topics={
  watersheds:'W2 · Geography',lighting:'V1 and V2a · Lighting and clouds',water:'V2 · Water',
  landscape:'V3 · Landscape routes',surfaces:'V3 · Vegetation and surfaces',visual:'V1–V3 · Visual review',
  tour:'E1 · Console and tour',performance:'P1 · Performance',stability:'P2 · Stability',browser:'Browser checks',
+ evidence:'Evidence storage and recovery',
 };
 const extras={
  continuity:'clocked-handoff rebase-view-smoke global-flight-smoke flight-smoke journey-smoke',
