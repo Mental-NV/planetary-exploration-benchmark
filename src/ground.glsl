@@ -70,6 +70,16 @@ float terrainBand(vec3 meters,float pixel,float cell,uint salt){
  if(gain<=0.)return .5;
  return mix(.5,terrainNoise(meters,cell,salt),gain);
 }
+// The columns have length three and are perpendicular. Rotate both
+// the small offsets and the exact integer origin. A power-of-two
+// lattice spacing keeps adjacent coordinate blocks on the same phase.
+float rockBand(vec3 p,float pixel,float cell,uint salt){
+ float gain=1.-smoothstep(.2,.8,3.*pixel/cell);
+ if(gain<=0.)return .5;
+ const mat3 turn=mat3(2.,-2.,1.,1.,2.,2.,-2.,-1.,2.);
+ ivec3 origin=ivec3(turn*vec3(detailBlock))*int(8192./cell);
+ return mix(.5,latticeNoise(turn*p/cell,origin,salt),gain);
+}
 // Trace a few seconds upstream. Fade between overlapping tracks before
 // restarting either one so bends cannot stretch the foam indefinitely.
 vec3 driftMaterial(vec3 p,float pixel){
@@ -341,12 +351,25 @@ void main(){
  float floorWeight=(zones.x+grass)*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
  float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
  float desert=zones.w*textures*smoothstep(80.,290.,waterline);
- float microHeight=0.,roughness=.9,moisture=0.,talus=0.;
+ float microHeight=0.,roughness=.9,moisture=0.,talus=0.,cliff=0.;
  if(textures>0.&&waterline> -1.5){
   float patches=terrainBand(meters,pixel,512.,66u);
   float ribs=terrainBand(meters,pixel,32.,147u);
   float grains=terrainBand(meters,pixel,4.,315u);
   float speck=terrainBand(meters,pixel,.25,256u);
+  float mountain=highland*(1.-max(zones.w,max(zones.y,zones.z)));
+  float fold=.5,fabric=.5;
+  if(mountain>0.){
+   // Compress the grain along the radial axis, following the height
+   // of the bed. The broad folds warp the finer joint pattern.
+   fold=rockBand(meters,pixel,512.,1481u);
+   vec3 layered=meters+wNormal*(1.35*reliefM+88.*(fold-.5)+51.*(patches-.5));
+   float joints=rockBand(layered,pixel*1.65,128.,1487u);
+   vec3 cracks=layered+vec3(19.,-8.,12.)*(joints-.5);
+   fabric=rockBand(cracks,pixel*1.8,32.,1489u);
+   ribs=mix(ribs,.52*joints+.48*fabric,mountain);
+   grains=mix(grains,fabric,mountain*.45);
+  }
   float mineral=.31*patches+.27*ribs+.26*grains+.16*speck;
   float lush=smoothstep(.86,1.24,base.g/max(.001,base.r));
   // Hollowed soil in low bands and sparse warm stone in the fine bands.
@@ -358,15 +381,33 @@ void main(){
    // Rock breaks through steeper faces; gentler benches retain soil and scree.
    // Warp the exposed layers using the existing world-space noise bands.
    float exposed=highland*smoothstep(.022,.23,incline+(patches-.5)*.07);
-   float bed=(reliefM+95.*(patches-.5)+27.*(ribs-.5))/76.;
+   float bed=(reliefM+95.*(patches-.5)+53.*mountain*(fold-.5)+27.*(ribs-.5))/76.;
    float bedGain=(1.-smoothstep(.20,.78,max(reliefPixel,pixel*.55)/76.))
     *(1.-smoothstep(700.,6500.,height));
    float seam=(1.-smoothstep(.07,.26,abs(fract(bed)-.5)))*bedGain;
    vec3 rock=mix(vec3(.122,.105,.095),vec3(.302,.264,.228),smoothstep(.27,.75,mineral));
    float broken=smoothstep(.34,.65,.64*patches+.36*ribs);
    rock=mix(rock,rock*vec3(.59,.64,.68),seam*broken*.41);
+   cliff=exposed*mountain*textures*bedGain;
+   if(cliff>0.){
+    float bands=noise(vec3(bed*2.7,2.,4.),seed^1493u);
+    // Fractures cut across the bedding. Project the larger joints onto
+    // the mean sphere so they extend down the steepest slopes.
+    vec3 split=floorMeters+vec3(18.,-11.,26.)*(fold-.5)+vec3(6.,4.,-7.)*(ribs-.5);
+    float joint=rockBand(split,pixel,256.,1499u);
+    float block=rockBand(split,pixel,64.,1501u);
+    float fissure=.78*joint+.22*block;
+    float cut=(1.-smoothstep(.014,.092+.002*pixel,abs(fissure-.48)))*(1.-smoothstep(3.,16.,pixel));
+    float ledge=smoothstep(.22,.78,bands+.24*(ribs-.5));
+    vec3 body=mix(vec3(.64,.69,.74),vec3(1.43,1.23,1.03),.66*block+.34*fold);
+    body*=.88+.24*ledge+.44*(joint-.5)-.38*cut;
+    rock*=mix(vec3(1.),body,mountain*bedGain);
+    float fracture=4.4*(joint-.5)+2.8*(block-.5)+1.2*(fabric-.5)+1.8*ledge-.95*seam-1.6*cut;
+    microHeight=fracture*smoothstep(0.,.26,cliff);
+    roughness=mix(roughness,.87-.19*ledge,cliff);
+   }
    surface=mix(surface,rock,exposed*.85);
-   talus=highland*textures*(1.-max(zones.w,max(zones.y,zones.z)))
+   talus=mountain*textures
     *smoothstep(2300.,2850.,reliefM)*(1.-smoothstep(.165,.35,incline))
     *smoothstep(5.,10.,waterline);
   }
@@ -537,7 +578,7 @@ void main(){
  // evaluated outside the material branches to retain complete pixel quads.
  vec3 dx=dFdx(cameraRelative),dy=dFdy(cameraRelative);
  vec3 u=cross(dy,n),v=cross(n,dx);
- float reliefWeight=max(max(desert,talus),max(floorWeight,frost));
+ float reliefWeight=max(cliff,max(max(desert,talus),max(floorWeight,frost)));
  vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
  float normalWeight=max(reliefWeight,crownGain);
  if(normalWeight>0.)groundN=normalize(n-normalWeight*gradient/max(1.,1.4*length(gradient)));
