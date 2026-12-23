@@ -15,6 +15,8 @@ export const propBands={
  grass:{key:20,spacing:3,extent:168,range:128,step:32,kinds:groundCover},
  stone:{key:30,spacing:11,extent:640,range:400,step:180,kinds:['stone','riverRock']}
 };
+// Leave time for a cold placement scan during descent.
+export const preloadAltitude=band=>band.range*1.5+160;
 const visibleAt=Object.fromEntries(Object.values(propBands).flatMap(b=>b.kinds.map(k=>[k,b.range])));
 export {shapes,visibleAt};
 // The grass band has the tightest margin: 168 m extent versus 128 m
@@ -168,7 +170,7 @@ export function* scatterSteps(frame,seed,meshHeight,anchor=[0,0],only=Object.key
 // when the mesh arrives. Keep each complete moving window that still covers
 // the eye. Always project from the original planet cells, never rounded GPU
 // attributes or a previous terrain height.
-export function rebaseSurface(frame,seed,meshHeight,anchor,cache,staged=null){
+export function rebaseSurface(frame,seed,meshHeight,anchor,cache,staged=null,alt=0){
  const aim=localDirection(frame,...anchor),offset=Math.hypot(...anchor);
  const values={},anchors={},sources={};
  for(const [band,{step,kinds}] of Object.entries(propBands)){
@@ -188,6 +190,11 @@ export function rebaseSurface(frame,seed,meshHeight,anchor,cache,staged=null){
     appendInstance(out,frame,meshHeight,plant,dot(d,frame.east)*(RADIUS+level),dot(d,frame.north)*(RADIUS+level));
    }
    for(const k of kinds)values[k]=new Float32Array(out[k]);
+  }else if(alt>preloadAltitude(propBands[band])){
+   // A footprint in the previous tangent frame cannot be drawn here.
+   // Clear its buffers and let refresh schedule a scan on descent.
+   anchors[band]=null;sources[band]='deferred';
+   for(const k of kinds)values[k]=EMPTY();
   }else{
    anchors[band]=[...anchor];sources[band]='scatter';
    const fresh=scatterSurface(frame,seed,meshHeight,anchor,[band],cache);

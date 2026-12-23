@@ -3,7 +3,7 @@ import {makeVisibleStream} from './prop-visibility.js';
 import {ridgeUniforms,ridgeReceiver} from './terrain-shadow.js';
 import {cloudReceiver} from './cloud-shadow.js';
 import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowAxes,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
-import {shapes,visibleAt,propBands,scatterSteps,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
+import {shapes,visibleAt,propBands,preloadAltitude,scatterSteps,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
 import {groundCover} from './ground-cover.js';
 const rock=k=>k==='stone'||k==='riverRock';
@@ -391,11 +391,11 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   }
   gl.bindBuffer(gl.ARRAY_BUFFER,null);
  }
- function setSite(frame,seed,meshHeight,anchor=[0,0],staged=null){
+ function setSite(frame,seed,meshHeight,anchor=[0,0],staged=null,alt=0){
   if(prepared===frame)return;
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
   pending.clear();
-  const site=rebaseSurface(frame,seed,meshHeight,anchor,cells,staged);
+  const site=rebaseSurface(frame,seed,meshHeight,anchor,cells,staged,alt);
   Object.assign(anchors,site.anchors);
   upload(site.values,shapes);
   return site.sources;
@@ -405,7 +405,8 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    const queued=pending.get(key);
    // Start cold windows above the visible range. Fast descents can
    // otherwise reach the old edge while the first scan is still running.
-   if(alt>def.range*1.5+160||Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step){
+   const current=anchors[key];
+   if(alt>preloadAltitude(def)||(current&&Math.hypot(local[0]-current[0],local[1]-current[1])<def.step)){
     // A reversal can retire a partial scan. Keep the one scheduled
     // callback so repeated reversals cannot grow the work queue.
     if(queued){queued.anchor=null;queued.scan=null;}
@@ -581,5 +582,5 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   }finally{gl.bindBuffer(gl.ARRAY_BUFFER,previous);}
   return instances;
  }
- return {initializePasses,setSite,releaseSite,shadow,wakes,draw,readInstances,counts:()=>rendered,shadowCounts:()=>({draws:shadowDraws,triangles:shadowTriangles}),anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ return {initializePasses,setSite,releaseSite,shadow,wakes,draw,readInstances,counts:()=>rendered,shadowCounts:()=>({draws:shadowDraws,triangles:shadowTriangles}),anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,v&&[...v]]))};
 }

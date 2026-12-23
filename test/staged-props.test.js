@@ -3,7 +3,7 @@ import test from 'node:test';
 import {fromGeo,seedFromText} from '../src/world.js';
 import {landingFrame,landingPoint,makeRingSource,localDirection} from '../src/landing.js';
 import {meshHeight} from '../src/ground.js';
-import {scatterSurface,rebaseSurface,makePropCellCache,STAGED_PROPS_MAX_OFFSET} from '../src/surface-props.js';
+import {scatterSurface,rebaseSurface,makePropCellCache,propBands,preloadAltitude,STAGED_PROPS_MAX_OFFSET} from '../src/surface-props.js';
 const sites=[['Aster',.31,.53],['Voyager',.21,1.52],['Atlas',1.41,Math.PI-.000002],['Aster',-.66,-2.35]];
 const m=STAGED_PROPS_MAX_OFFSET,d=m/Math.SQRT2;
 const offsets=[[0,0],[m,0],[-m,0],[0,m],[0,-m],[d,d],[-d,-d]];
@@ -63,5 +63,27 @@ test('a different seed, opposite hemisphere or released site cannot supply cache
   const {sources}=rebaseSurface(frame,seed,()=>0,[0,0],cache);
   assert.ok(Object.values(sources).every(x=>x==='scatter'));
   if(seed===2)cache.clear();
+ }
+});
+
+test('only cold bands above the descent preload threshold can defer a swap',()=>{
+ const frame=landingFrame(fromGeo(.31,.53)),seed=seedFromText('Aster'),height=()=>0;
+ const cache=makePropCellCache(),staged=scatterSurface(frame,seed,height,[0,0],undefined,cache);
+ const swap=(alt,worker=null,cells=makePropCellCache())=>rebaseSurface(frame,seed,height,[0,0],cells,worker,alt);
+ const cold=swap(1000);
+ assert.deepEqual(cold.sources,{forest:'scatter',grove:'deferred',grass:'deferred',stone:'deferred'});
+ const warm=swap(1000,null,cache),prepared=swap(1000,staged);
+ for(const [key,def] of Object.entries(propBands)){
+  assert.equal(warm.sources[key],'cache');
+  assert.equal(prepared.sources[key],'worker');
+  const edge=swap(preloadAltitude(def));
+  assert.equal(edge.sources[key],'scatter');
+  assert.deepEqual(edge.anchors[key],[0,0]);
+  for(const kind of def.kinds){
+   assert.deepEqual(edge.values[kind],staged[kind]);
+   if(key==='forest')continue;
+   assert.equal(cold.anchors[key],null);
+   assert.deepEqual(cold.values[kind],new Float32Array());
+  }
  }
 });

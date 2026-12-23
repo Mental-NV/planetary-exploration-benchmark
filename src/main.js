@@ -826,8 +826,8 @@ try {
    Object.assign(nav,rebaseView(before,target,nav));
    heightBias=walking?0:projected-alt;biasFullAt=Math.min(alt,REBASE_MIN_ALTITUDE);
    preserveFirstEye=true;
-   // Each band needs a complete footprint before the first draw.
-   const propSources=props.setSite(landing,seed,ground.finalHeight,[x,y],preparedProps);
+   // Prepare visible and approaching bands before the first draw.
+   const propSources=props.setSite(landing,seed,ground.finalHeight,[x,y],preparedProps,alt);
    const useStaged=Object.values(propSources).every(source=>source==='worker');
    const propsDone=streamTrace?performance.now():0;
    if(swapMark)performance.mark(swapMark+(useStaged?':staged':':fallback'));
