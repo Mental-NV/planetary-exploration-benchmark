@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Verify the complete walking and flight routes in motion. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick, [raised banks](#raised-banks) and a [bank replay](#destination-replay). More sites and persistent object identities still need browser checks. |
+| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks) and all five [destination replays](#destination-replay), including nearby object identities. The continuous landmark journey and blind picks remain open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -225,6 +225,18 @@ On `9692eb5`, holding **W** for one simulated second after pressing **P** moved 
 On 23 December 2026 the [Chrome check](../tooling/global-flight-smoke.mjs) held the view, navigation state and environment steady under forward input and a drag in all three modes. Motion and the 900× solar clock resumed. The run used headless Chrome 159 on Apple M5, Aster, Low and an 800 × 500 CSS viewport.
 
 ### Destination replay
+
+The [five-site check](../tooling/destination-replay-smoke.mjs) used Aster, High 1920 × 1080, Clear, Chrome 159 on Apple M5. It used a virtual clock for the flights and waited for terrain preparation. The initial ocean click and four off-center clicks after rotating, zooming and resizing all placed the marker at the requested pixel. A sky miss cleared the target. Each return preserved the coordinates. Regenerating Night and then Aster cleared the target before each coordinate replay from high orbit. The night-side grassland stayed in darkness. The ocean hover and all grounded visits kept 2 m clearance within 1 mm.
+
+| Site | Replay distance from click | Matching objects within 100 m | Largest profile change |
+|---|---:|---:|---:|
+| Ocean | 4.18 cm | 0 | 0.10 mm |
+| Temperate forest | 4.22 cm | 2,898 | 1.45 mm |
+| Alpine ledge | 3.51 cm | 2,633 | 1.19 mm |
+| Reed bank | 2.83 cm | 2,565 | 0.17 mm |
+| Night grassland | 0.75 cm | 2,667 | 0.32 mm |
+
+All 10,763 object cells in the GPU buffers retained kind, size, variation and orientation within the test tolerance. Horizontal root positions shifted by less than 0.01 mm. These counts include instances outside the field of view. Bisection found the same Reed shoreline within 0.2 mm. These are endpoint comparisons. They do not measure display cadence or establish continuity along a walking route.
 
 On 23 December 2026, the [real-time browser check](../tooling/target-smoke.mjs) reproduced a lost destination confirmation after returning to orbit on `815497c`. The point remained selected, but the button read **Descend** and the site summary was blank. The revised controller restored **Descend to selected site**, the marker and the original bank summary.
 

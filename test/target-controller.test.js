@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {controller} from '../tooling/controller-fixture.mjs';
-import {RADIUS,fromGeo,unit,dot} from '../src/world.js';
+import {RADIUS,fromGeo,unit,dot,seedFromText} from '../src/world.js';
+import {landingPoint} from '../src/landing.js';
 import {solarViewHours,sunAtHour} from '../src/tour.js';
 
 test('local light distinguishes polar conditions from short days at the selected site',async()=>{
@@ -75,6 +76,32 @@ test('off-center picks survive zoom, odd-sized buffers, reseeding and return',as
   assert.equal(el('status').textContent,summary);
   assert.equal(el('flight').textContent,'Descend to selected site');
  }
+});
+
+test('invalid coordinates and an unavailable coast clear the previous destination before launch',async()=>{
+ const {step,el,probe}=await controller();
+ el('quality').value='low';
+ el('seed').value='Survey 42';el('regenerate').click();
+ const choose=value=>{el('destination').value=value;el('destination').change();};
+ for(const invalid of ['coordinates','Coastal']){
+  choose('Reed river mouth');
+  const prior=probe.target();
+  assert.ok(prior);
+  if(invalid==='coordinates'){
+   el('coordinates').value='91, 23';el('locate').click();
+   assert.match(el('status').textContent,/Enter latitude/);
+  }else{
+   choose(invalid);
+   assert.match(el('status').textContent,/No coastal landing site/);
+  }
+  assert.equal(probe.target(),null);
+  assert.equal(el('marker').hidden,true);
+  assert.equal(el('destination').value,'');
+  assert.equal(el('flight').textContent,'Descend');
+ }
+ const automatic=landingPoint(fromGeo(.31,.53),seedFromText('Survey 42'));
+ el('flight').click();step(1);step(26999);
+ assert.ok(Math.hypot(...unit(probe.view().eye).map((v,i)=>v-automatic[i]))*RADIUS<.01);
 });
 
 test('returning to orbit restores the confirmed bank until the pilot clears it',async()=>{

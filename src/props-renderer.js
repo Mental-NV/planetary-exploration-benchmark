@@ -360,5 +360,22 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
   if(shadow){gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);}
  }
- return {setSite,releaseSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
+ // Explicit QA readback only. Observe the instance buffers after packing,
+ // including placements supplied by the terrain worker.
+ function readInstances(radius){
+  const previous=gl.getParameter(gl.ARRAY_BUFFER_BINDING),instances=[];
+  try{
+   for(const {k,count,instances:buffer} of items){
+    if(!count)continue;
+    const data=new Float32Array(count*7);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.getBufferSubData(gl.ARRAY_BUFFER,0,data);
+    for(let i=0;i<data.length;i+=7){
+     if(data[i]**2+data[i+1]**2<=radius**2)instances.push([k,...data.subarray(i,i+6)]);
+    }
+   }
+  }finally{gl.bindBuffer(gl.ARRAY_BUFFER,previous);}
+  return instances;
+ }
+ return {setSite,releaseSite,shadow,draw,readInstances,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

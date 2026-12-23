@@ -672,6 +672,15 @@ try {
   }, cloudCenter(){return clouds.centerPixel();
   }, camera(){return [...previousCamera];
   }, propsAnchors(){return props.anchors();
+  }, propInstances(radius=100){return props.readInstances(radius);
+  }, terrainAt(points){
+   const datum=relief(landing.d,seed);
+   return points.map(d=>{
+    const [x,y]=worldToSite(landing,datum,scale(d,RADIUS+surfaceAt(d)));
+    const height=ground.heightAt(x,y);
+    return {metres:Math.hypot(...relativeToWorld(landing,datum,x,y,height))-RADIUS,
+     waterline:ground.waterlineAt(x,y)};
+   });
   }, shadows(on){shadowEnabled=on;render();return shadowCasters;
   }, gpu(){return gpu.stats();
   }, stats(){
