@@ -10,7 +10,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Verify the complete walking and flight routes in motion. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks) and all five [destination replays](#destination-replay), including nearby object identities. The continuous landmark journey and blind picks remain open. |
-| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
+| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion) and [ocean crests](#ocean-crests) have measured motion. Cloud transitions and blind comparisons remain open. |
@@ -122,6 +122,12 @@ The exposed lake patch changed by 10.01 RGB levels RMS against 1.30 at the shelt
 The [bank probe](../tooling/bank-smoke.mjs) captured six High 1920 × 1080 views on Aster, 6.5 km upstream of the Reed mouth. Self-review against `025cae2` found a clearer sand and pebble boundary in Clear. The old 3 m vertical blend tinted a broad strip of gently sloping dry ground. The new edge follows the pixel footprint. The submerged view resolves stones through shallow water. Pebbles affect shading only, so they have no silhouette or parallax.
 
 Switching terrain detail from zero to one preserved the eye and basis exactly in each pair and kept clearance within 1 cm of 2 m. RGB RMS changes in the foreground were 25.0 on gravel, 14.5 on damp ground, 13.4 by the edge, 10.4 there in Overcast, 11.9 at grazing incidence and 31.2 over the bed on a 0–255 scale. This measures how much the pixels changed. The nine shoreline comparisons still measured at most 2 px. The terrain detail, prop shadow and ripple checks also passed. Motion and independent review remain open.
+
+### Eight outlets
+
+The [shoreline comparison](../tooling/shoreline-smoke.mjs) covered both rivers on all four reference seeds, straight down and toward the sea at 4.5, 10 and 15.5 km. On `a98e4b8`, 3 of 24 overhead pairs and 19 of 24 oblique pairs exceeded 2 px. The maximum orbital-to-local distance was 26.42 px on Night Vale. Local-to-orbital reached 52.09 px on Voyager Vale.
+
+With the same ray and water-level projection in both passes, the 67,813 overhead and 138,873 oblique shoreline pixels matched exactly in both directions. The original Aster descent and ascent check had zero shift at resolved shores and at most 1 px on the sea horizon. All 56 bank picks still reprojected exactly. The runs used Chrome 159 on Apple M5, High, Clear, 1920 × 1080 with waves off. Agreement between passes alone cannot establish that a shore follows the generated bed. The `123` Vale composite shows an abrupt rectangular bank near the outlet.
 
 ### Shoreline alignment
 

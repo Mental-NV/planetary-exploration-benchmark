@@ -14,6 +14,8 @@ The mesh fades in from 16 km to 4.2 km. A depth prepass during the blend restric
 
 ### Watersheds
 
+The [shared shoreline lookup](../src/planet-material.glsl) reconstructs the pixel ray from the drawing buffer and the camera basis. Both passes intersect the mean-radius sphere and iterate toward the channel or lake surface. The local pass applies this lookup within 12 m of signed waterline, tapering to the mesh field by 30 m. It fades in between 1 and 4 km of altitude. At walking height the triangles remain authoritative for water contact.
+
 [Generator aster-3](../src/inland-water.js) looks for two disjoint coastal sites among 4,096 spherical samples. It tests eight orientations for an inland site with sea beyond the valley. A bounded cache retains eight seeds. Each available catchment has a fixed graph with a headwater, elevated lake, spillway, lateral tributary, confluence and ocean mouth. Edges accumulate relative runoff in downstream order. Channel widths below the lake scale with the square root of accumulated flow. The graph and profile are designed approximations. They do not simulate erosion or derive every stream on the planet.
 
 Positions in each basin are orthographic projections onto fixed east and north axes in metres. The outlet starts inside the lake. Its surface stays level until 1.3 lake lengths downstream. The second branch joins at 42 km. From that junction, `aster-3.2` samples the uncut bed and both bank edges every 100 m along the winding channel. The first section reaching sea level sets the mouth. The carve fades out between 4 and 12 km seaward.

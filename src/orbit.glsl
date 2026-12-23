@@ -3,14 +3,14 @@ precision highp float;
 precision highp int;
 out vec4 outColor;
 #include <scene-output>
-uniform vec2 viewport;
-uniform vec3 camera, rightDir, upDir, forwardDir;
+uniform vec3 camera;
 uniform uint seed;
 uniform bool hideSolid;
 uniform int cloudSteps, airSteps;
-uniform float lens, groundMix,seconds,weather,waveScale,windScale;
+uniform float groundMix,seconds,weather,waveScale,windScale;
 uniform vec3 sun;
 #include <planet-noise>
+#include <cloud-volume>
 #include <planet-material>
 vec3 sky(vec3 d){
  float dust=exp(-abs(dot(d,normalize(vec3(.24,.74,.57))))*10.);
@@ -47,11 +47,9 @@ vec3 moon(vec3 q){
  vec3 albedo=mix(vec3(.12,.137,.16),vec3(.52,.51,.47),smoothstep(.32,.68,m));
  return albedo*max(.18,1.+crater)*(.01+1.4*max(0.,dot(q,sun)));
 }
-#include <cloud-volume>
 #include <atmosphere>
 void main(){
- vec2 uv=(gl_FragCoord.xy-.5*viewport)/viewport.y;
- vec3 d=normalize(forwardDir + (uv.x*rightDir+uv.y*upDir)*lens);
+ vec3 d=pixelRay();
  vec3 c=sky(d)+vec3(21.,15.,9.)*smoothstep(.999984,.999991,dot(d,sun));
  const vec3 moonCenter=vec3(-45.,-8.,-39.);
  vec3 fromMoon=camera-moonCenter;
@@ -62,20 +60,9 @@ void main(){
  if(p.x<=0.){outColor=vec4(0.,0.,0.,1.);return;}
 #endif
  if(p.x>0.){
-   vec3 q=normalize(camera+p.x*d);
-   // Match orbitalPick on both sides of the raised shoreline.
-   vec4 unused,glacier;
-   vec3 network=drainage(q,unused,glacier);
-   float level=0.;
-   for(int i=0;i<12;i++){
-    float next=network.y*(1.-smoothstep(0.,60.,network.x));
-    if(abs(next-level)<.1)break;
-    level=next;
-    float t=hit(camera,d,1.+level/6371000.).x;
-    if(t<=0.)break;
-    q=normalize(camera+t*d);
-    network=drainage(q,unused,glacier);
-   }
+   vec3 q;
+   vec4 glacier;
+   vec3 network=projectedWater(camera,d,p.x,q,glacier);
    float h=headwaterRelief(q,elevation(q),glacier.w),sunlit=worldDay(q,sun);
    float grain=noise(q*650.,seed^11u);
    float wet=shoreline(q,h,network);

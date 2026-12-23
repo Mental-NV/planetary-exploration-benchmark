@@ -1,3 +1,12 @@
+// Build the same world ray in both passes. Interpolated triangle positions
+// can differ by metres along an oblique ray through the coastal mesh.
+uniform vec2 viewport;
+uniform vec3 rightDir,upDir,forwardDir;
+uniform float lens;
+vec3 pixelRay(){
+ vec2 uv=(gl_FragCoord.xy-.5*viewport)/viewport.y;
+ return normalize(forwardDir+(uv.x*rightDir+uv.y*upDir)*lens);
+}
 float elevation(vec3 d){
  vec3 w=d+.26*(vec3(noise(d*2.1,seed^123u),noise(d*2.1,seed^456u),noise(d*2.1,seed^789u))-.5);
  float c=(fbm(w,2.75,5,seed)-.467)*18000.;
@@ -82,6 +91,24 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
   return vec3(min(shape*b.lake.z,river*24.),level,wet);
  }
  return vec3(10000.,0.,0.);
+}
+// Match orbitalPick on both sides of a raised shoreline. Start at the
+// mean-radius hit, then converge on the channel or lake elevation.
+vec3 projectedWater(vec3 eye,vec3 ray,float rayT,out vec3 q,out vec4 glacier){
+ q=normalize(eye+rayT*ray);
+ vec4 unused;
+ vec3 network=drainage(q,unused,glacier);
+ float level=0.;
+ for(int i=0;i<12;i++){
+  float next=network.y*(1.-smoothstep(0.,60.,network.x));
+  if(abs(next-level)<.1)break;
+  level=next;
+  float t=hit(eye,ray,1.+level/6371000.).x;
+  if(t<=0.)break;
+  q=normalize(eye+t*ray);
+  network=drainage(q,unused,glacier);
+ }
+ return network;
 }
 float surfaceHeat(vec3 normal,float altitude){
  return clamp(1.05-abs(normal.y)*.92-max(0.,altitude)*.000105,0.,1.);

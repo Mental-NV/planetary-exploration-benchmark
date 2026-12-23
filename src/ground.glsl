@@ -232,9 +232,17 @@ void main(){
  // Resample narrow coastal features that can fit between distant vertices.
  // At walking distances keep the triangle field used for contact and roots.
  float waterline=meshLine;
- float refine=smoothstep(1000.,4000.,height)*(1.-smoothstep(12.,30.,abs(meshLine)))
-              *(1.-smoothstep(30.,45.,abs(reliefM)));
- if(refine>0.)waterline=mix(meshLine,shoreline(wNormal,elevation(wNormal),network),refine);
+ float refine=smoothstep(1000.,4000.,height)*(1.-smoothstep(12.,30.,abs(meshLine)));
+ if(refine>0.){
+  vec3 ray=pixelRay();
+  float t=hit(worldCamera,ray,1.).x;
+  if(t>0.){
+   vec3 q;
+   vec4 ice;
+   vec3 shore=projectedWater(worldCamera,ray,t,q,ice);
+   waterline=mix(meshLine,shoreline(q,elevation(q),shore),refine);
+  }
+ }
 #ifdef EDGE_MASK
  outColor=surfaceMask(waterline);return;
 #endif

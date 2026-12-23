@@ -108,6 +108,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ for(const name of ['viewport','lens','rightDir','upDir','forwardDir'])u[name]=gl.getUniformLocation(program,name);
  gl.useProgram(program);
  for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
  gl.uniformMatrix3fv(u.swellVectors,false,SWELL_VECTORS);
@@ -263,6 +264,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   bindWater(seed);
   gl.uniform1f(u.previousWeight,previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
+  gl.uniform2f(u.viewport,w,h);gl.uniform1f(u.lens,lens);
+  gl.uniform3fv(u.rightDir,right);gl.uniform3fv(u.upDir,up);gl.uniform3fv(u.forwardDir,forward);
   for(const [key,val] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[key],local(val));
   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
   gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
