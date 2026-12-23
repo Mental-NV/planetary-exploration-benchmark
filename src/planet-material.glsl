@@ -26,7 +26,8 @@ float coastalElevation(vec3 d,float base){
  return lowlandElevation(d,base);
 }
 float shoreline(vec3 d,float base,vec3 network){
- if(network.y>0.&&network.z>.13)return network.x;
+ // A channel can cut through land, but its damp shoulder cannot fill
+ // an ocean inlet. Match waterlineFor on both sides of the outlet.
  return min(coastalElevation(d,base),network.x);
 }
 // Same orthographic stations, branching channel and spill elevations as

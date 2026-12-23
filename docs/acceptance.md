@@ -24,7 +24,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
-| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. Check valley walls and the cold coastal route. |
+| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. Check valley walls and the cold coastal route. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
@@ -138,11 +138,17 @@ The [bank probe](../tooling/bank-smoke.mjs) captured six High 1920 × 1080 views
 
 Switching terrain detail from zero to one preserved the eye and basis exactly in each pair and kept clearance within 1 cm of 2 m. RGB RMS changes in the foreground were 25.0 on gravel, 14.5 on damp ground, 13.4 by the edge, 10.4 there in Overcast, 11.9 at grazing incidence and 31.2 over the bed on a 0–255 scale. This measures how much the pixels changed. The nine shoreline comparisons still measured at most 2 px. The terrain detail, prop shadow and ripple checks also passed. Motion and independent review remain open.
 
+### Estuary banks
+
+The [estuary comparison](../tooling/estuary-smoke.mjs) traced the rectangular bank on `123` Vale to a moisture threshold overriding sea level at damp channel margins. On `0015298`, both passes classified the same 776 submerged samples as land, including a bed 14.82 m below sea level. The shader now checks coastal relief even along a raised river.
+
+At 4.5 km in Chrome 159 on Apple M5, High 1920 × 1080, the revised masks each agreed with all 1,290 wet and 6,797 dry samples. Another 233 ambiguous points were excluded. The rectangular extension disappeared from the `123` Vale composite. The 48 [outlet comparisons](#eight-outlets) still matched in both directions with 208,715 shoreline pixels per pass. These checks cover fixed poses and exclude animated surf.
+
 ### Eight outlets
 
 The [shoreline comparison](../tooling/shoreline-smoke.mjs) covered both rivers on all four reference seeds, straight down and toward the sea at 4.5, 10 and 15.5 km. On `a98e4b8`, 3 of 24 overhead pairs and 19 of 24 oblique pairs exceeded 2 px. The maximum orbital-to-local distance was 26.42 px on Night Vale. Local-to-orbital reached 52.09 px on Voyager Vale.
 
-With the same ray and water-level projection in both passes, the 67,813 overhead and 138,873 oblique shoreline pixels matched exactly in both directions. The original Aster descent and ascent check had zero shift at resolved shores and at most 1 px on the sea horizon. All 56 bank picks still reprojected exactly. The runs used Chrome 159 on Apple M5, High, Clear, 1920 × 1080 with waves off. Agreement between passes alone cannot establish that a shore follows the generated bed. The `123` Vale composite shows an abrupt rectangular bank near the outlet.
+With the same ray and water-level projection in both passes, the 67,813 overhead and 138,873 oblique shoreline pixels matched exactly in both directions. The original Aster descent and ascent check had zero shift at resolved shores and at most 1 px on the sea horizon. All 56 bank picks still reprojected exactly. The runs used Chrome 159 on Apple M5, High, Clear, 1920 × 1080 with waves off. The subsequent [estuary comparison](#estuary-banks) checks for shore errors shared by both passes.
 
 ### Shoreline alignment
 
