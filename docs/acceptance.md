@@ -32,7 +32,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Compare lake margins under grazing light. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
-| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
+| V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. Review forest edges through swaps. |
 
 ### Night forest
@@ -381,6 +381,14 @@ The [floor check](../tooling/floor-smoke.mjs) used High 1920 × 1080, Aster, Cle
 The first implementation let a height change under a fixed eye shift the litter. After a 32 m change of terrain origin, luminance error at 1,681 fixed directions fell from 8.94 to 1.55 levels RMS on a 0–255 scale with radial projection. The nearest tested 2 px offset gave 6.51. Eight small walking steps scored 1.44–2.21 versus 19.43–25.20 at the original screen pixels. Mesh differences, lighting and filtering all affect this comparison.
 
 The median of nine draw and one-pixel readback times rose from 6.9 to 8.4 ms looking down without plants and from 11.6 to 13.7 ms in the stand. These diagnostic samples include synchronization. The forest return, seven terrain detail controls and six Reed views passed separately. Large-scale motion and display performance remain unverified.
+
+### Grassland floor
+
+The [floor check](../tooling/floor-smoke.mjs) now includes the Aster automatic landing and the Grassland destination at 2 m. On `bf3c849` the grass clumps sat on a nearly uniform surface. In both downward views without plants the fixed-eye rebuild failed to distinguish the original points from the best adjacent 2 px shift by the required factor of two. At the automatic landing the errors were 1.12 and 1.12 luma levels. At Grassland they were 0.54 and 0.80.
+
+With grass patches, exposed earth and thatch, the same comparisons gave 2.58 versus 6.20 and 1.54 versus 4.97. All eight lateral steps per site passed as well. The horizontal RMS difference between adjacent pixels in the central 512 × 512 patches rose from 0.10 to 4.88 and from 0.57 to 3.56 RGB levels. All ten views restored the original patch exactly after a material toggle. The desert image stayed identical across builds and each of the five forest controls retained over 102 dB RGB PSNR.
+
+In Chrome 159 on Apple M5, High 1920 × 1080 Clear, both 96-frame walks kept the eye within 1 cm of 2 m. In self-review the foreground shows varying green and straw patches among the clumps. The upright blades still look angular. Median draw and readback time for the two downward views went from 7.1 to 7.2 ms and 8.6 to 6.8 ms with concurrent tests. These timings do not establish a speedup.
 
 ### Raised banks
 

@@ -1,13 +1,13 @@
-// V3b fixed forest floor and dry control, with and without vegetation.
+// V3b forest floor, grassland and dry control, with and without vegetation.
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import {launchBrowser} from './headless-browser.mjs';
+import {launchBrowser,demoURL} from './headless-browser.mjs';
 import {BIOMES} from '../src/biomes.js';
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/floor';
 // Compare the same ground points in each image. A material that sticks
 // to the camera would give a better match at the original pixel instead.
-async function trackFloor(){
+async function trackFloor(site){
  const {RADIUS,scale,fromGeo,unit,seedFromText}=await import('/src/world.js');
  const {localDirection,landingFrame,relief}=await import('/src/landing.js');
  const {projectMarker,worldToSite,rebaseView}=await import('/src/navigation.js');
@@ -45,7 +45,7 @@ async function trackFloor(){
  };
  const moves=[];
  for(let i=1;i<=8;i++){p.walkTo(i*.024,i*.005);moves.push(compare());}
- const pose=p.galleryPose({site:'Temperate forest',altitude:2,...look,light:'morning',eastOffset:32});
+ const pose=p.galleryPose({site,altitude:2,...look,light:'morning',eastOffset:32});
  const frame=landingFrame(fromGeo(pose.lat,pose.lon));
  const [x,y,z]=worldToSite(frame,relief(frame.d,seedFromText('Aster')),scale(first.eye,RADIUS));
  p.shiftTo(x,y,2,rebaseView(origin,frame,look));
@@ -59,13 +59,14 @@ try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
- await page.goto('http://127.0.0.1:4173/?qa&fixed1080=1');
+ await page.goto(demoURL+'?qa&fixed1080=1');
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('h');
  for(const [name,site,pitch,plants,light='morning'] of [
   ['stand','temperate',.32,true],['moss','temperate',.84,true],['floor','temperate',1.42,false],
-  ['tropical','tropical',.62,true],['tropical-floor','tropical',1.42,false,'noon'],['desert','desert',1.42,false]
+  ['tropical','tropical',.62,true],['tropical-floor','tropical',1.42,false,'noon'],['desert','desert',1.42,false],
+  ['meadow','land',.21,true],['turf','land',1.42,false],['grassland','grass',.6,true],['soil','grass',1.42,false]
  ]){
   const row=await page.evaluate(({site,pitch,plants,light})=>{
    const p=planetProbe,canvas=document.querySelector('#sky'),gl=canvas.getContext('webgl2');
@@ -97,7 +98,7 @@ try{
    }
    return {meta,stats:p.stats(),view:p.view(),env:p.environment(),clearance:p.eyeClearance(),
     error:gl.getError(),times,changed,signal:Math.sqrt(signal/(512*512*3)),gradient:Math.sqrt(gradient/(511*512*3))};
-  },{site:BIOMES[site],pitch,plants,light});
+  },{site:BIOMES[site]??site,pitch,plants,light});
   const median=[...row.times].sort((a,b)=>a-b)[4];
   const sample={name,median,...row};
   samples.push(sample);
@@ -106,17 +107,13 @@ try{
   assert.deepEqual(row.stats.resolution,[1920,1080]);
   assert.equal(row.stats.quality,'high');
   await page.screenshot({path:dir+'/'+name+'.png'});
-  if(name==='floor'){
-   const track=sample.track=await page.evaluate(trackFloor);
-   console.log('tracked',track);
-   assert.equal(track.error,0);assert.ok(track.eyeShift<.001);
-   for(const step of track.moves){
-    assert.ok(step.tracked<step.screen/2&&step.tracked<step.shift/2);
-   }
-   assert.ok(track.reframe.tracked<track.reframe.shift/2);
+  if(['floor','turf','soil'].includes(name)){
+   sample.track=await page.evaluate(trackFloor,BIOMES[site]??site);
+   console.log('reframe',sample.track.reframe);
   }
-  if(name==='moss'&&process.env.PLANET_CLIPS==='1'){
-   await mkdir(dir+'/walk',{recursive:true});
+  if(['moss','meadow'].includes(name)&&process.env.PLANET_CLIPS==='1'){
+   const path=dir+(name==='moss'?'/walk':'/meadow-walk');
+   await mkdir(path,{recursive:true});
    for(let i=0;i<96;i++){
     const {data,clearance,error}=await page.evaluate(i=>{
      const p=planetProbe,canvas=document.querySelector('#sky');
@@ -127,11 +124,19 @@ try{
       error:canvas.getContext('webgl2').getError()};
     },i);
     assert.ok(Math.abs(clearance-2)<.01);assert.equal(error,0);
-    await writeFile(dir+'/walk/'+i+'.png',Buffer.from(data,'base64'));
+    await writeFile(path+'/'+i+'.png',Buffer.from(data,'base64'));
    }
   }
  }
  assert.deepEqual(errors,[]);
+ for(const {name,track} of samples){
+  if(!track)continue;
+  assert.equal(track.error,0);assert.ok(track.eyeShift<.001);
+  for(const step of track.moves){
+   assert.ok(step.tracked<step.screen/2&&step.tracked<step.shift/2,name+' motion');
+  }
+  assert.ok(track.reframe.tracked<track.reframe.shift/2,name+' reframe');
+ }
 }finally{
  await writeFile(dir+'/views.json',JSON.stringify({browser:browser.version(),samples,errors},null,2));
  await browser.close();

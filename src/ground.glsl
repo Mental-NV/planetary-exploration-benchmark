@@ -43,10 +43,12 @@ float terrainCloud(vec3 p,vec3 relativeWorld){
 }
 // The integer block survives a landing-frame rebase. Only bounded floats
 // are used for interpolation, keeping sub-meter detail away from planet-scale
-// rounding. All layer cell sizes divide the 8192 m block exactly.
+// rounding. Carry the remainder for cells such as 24 m grass patches
+// that do not divide the 8192 m block exactly.
 float terrainNoise(vec3 meters,float cell,uint salt){
- vec3 p=meters/cell;
- ivec3 i=ivec3(floor(p))+detailBlock*int(8192./cell);
+ int cells=int(8192./cell);
+ vec3 p=(meters+vec3(detailBlock)*(8192.-cell*float(cells)))/cell;
+ ivec3 i=ivec3(floor(p))+detailBlock*cells;
  vec3 t=fract(p);t=t*t*(3.-2.*t);
  uint s=seed^salt;
  return mix(mix(mix(hash(i,s),hash(i+ivec3(1,0,0),s),t.x),
@@ -134,10 +136,10 @@ vec4 bankStones(vec3 meters,vec3 radial,float cell,float pixel,out vec3 slope){
  }
  return material;
 }
-// Each 12.5 cm cell can shed a single curled leaf. Only the four
+// Each 12.5 cm cell can shed a curled leaf or a blade of thatch. Only the four
 // surrounding centers can overlap this fragment, including their rims.
 // Return coverage, pigmentation, curl height and contact shade.
-vec4 litter(vec2 meters,ivec2 block,float pixel,float density){
+vec4 litter(vec2 meters,ivec2 block,float pixel,float density,float meadow){
  vec2 p=meters*8.-.5,f=fract(p);
  ivec2 id=ivec2(floor(p))+block*65536;
  vec4 leaf=vec4(0.);
@@ -156,7 +158,7 @@ vec4 litter(vec2 meters,ivec2 block,float pixel,float density){
   float s=dot(d,axis)/radius,t=dot(d,vec2(-axis.y,axis.x))/radius;
   t+=.24*(fract(v*89.)-.5)*s*s;
   float aa=clamp(pixel*8./radius,.012,.22);
-  float width=(.15+.37*fract(tint*43.))*max(0.,1.-s*s);
+  float width=mix(.15+.37*fract(tint*43.),.052+.072*fract(tint*43.),meadow)*max(0.,1.-s*s);
   float rim=min(width-abs(t),1.-abs(s));
   float mask=present*smoothstep(-aa,aa,rim);
   float vein=1.-smoothstep(.015,.035+aa,abs(t));
@@ -167,13 +169,13 @@ vec4 litter(vec2 meters,ivec2 block,float pixel,float density){
  }
  return leaf;
 }
-vec4 leafLayer(vec3 meters,vec3 radial,float pixel,float density){
+vec4 leafLayer(vec3 meters,vec3 radial,float pixel,float density,float meadow){
  vec3 w=pow(abs(radial),vec3(12.));
  w/=dot(w,vec3(1.));
  vec4 layer=vec4(0.);
- if(w.x>.001)layer+=w.x*litter(meters.yz,detailBlock.yz,pixel,density);
- if(w.y>.001)layer+=w.y*litter(meters.xz,detailBlock.xz,pixel,density);
- if(w.z>.001)layer+=w.z*litter(meters.xy,detailBlock.xy,pixel,density);
+ if(w.x>.001)layer+=w.x*litter(meters.yz,detailBlock.yz,pixel,density,meadow);
+ if(w.y>.001)layer+=w.y*litter(meters.xz,detailBlock.xz,pixel,density,meadow);
+ if(w.z>.001)layer+=w.z*litter(meters.xy,detailBlock.xy,pixel,density,meadow);
  return layer;
 }
 // Tapered fissures in the plane facing the glacier. Each cell has
@@ -270,7 +272,12 @@ void main(){
  float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
  vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
  vec3 ground=base;
- float floorWeight=zones.x*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
+ // Let grassland grade into the woodland floor, leaving cliffs, shores,
+ // dry basins and snow to their respective materials.
+ float grass=(1.-zones.x)*(1.-max(zones.w,max(zones.y,zones.z)))
+  *smoothstep(.22,.31,surfaceHeat(wNormal,reliefM))*smoothstep(55.,94.,reliefM)
+  *(1.-smoothstep(2100.,2700.,reliefM))*smoothstep(.73,.94,dot(tangentToWorld*normalize(smoothNormal),wNormal));
+ float floorWeight=(zones.x+grass)*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
  float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
  float desert=zones.w*textures*smoothstep(80.,290.,waterline);
  float microHeight=0.,roughness=.9,moisture=0.;
@@ -338,7 +345,10 @@ void main(){
   if(floorWeight>0.){
    // Follow the same 152 m stand density as plantForCell. Humus is
    // exposed in openings between cushions of moss.
+   float meadow=grass/(zones.x+grass);
    float stand=noise(wNormal*(6371000./152.),seed^0xb731u);
+   // Match the 24 m patches that control the grass clumps above the soil.
+   if(meadow>0.)stand=mix(stand,terrainNoise(floorMeters,24.,0x8891u),meadow);
    float fleck=terrainBand(floorMeters,pixel,.25,256u);
    float tufts=terrainBand(floorMeters,pixel,.0625,783u);
    float grit=terrainBand(floorMeters,pixel,.015625,447u);
@@ -348,22 +358,30 @@ void main(){
    float moss=smoothstep(.375,.58,pores+moistureBias);
    vec3 earth=mix(vec3(.029,.015,.008),vec3(.183,.092,.044),smoothstep(.26,.75,pores));
    vec3 turf=mix(vec3(.035,.058,.013),vec3(.13,.21,.046),smoothstep(.24,.73,pores));
+   if(meadow>0.){
+    float green=smoothstep(.33,.63,.54*stand+.25*grains+.21*fleck);
+    vec3 field=mix(vec3(.23,.144,.045),vec3(.068,.166,.022),green);
+    turf=mix(turf,field*(.41+.76*tufts+.52*grit),meadow);
+    moss=mix(moss,smoothstep(.296,.46,pores+moistureBias),meadow);
+   }
    vec3 bed=mix(earth,turf,moss)*(.45+.56*grit+.54*fuzz);
    float gain=1.-smoothstep(.004,.024,pixel);
    float cover=0.;
    if(gain>0.){
-    float density=clamp(.09+.65*stand+1.35*(fleck-.5),0.,1.);
-    vec4 leaf=leafLayer(floorMeters,wNormal,pixel,density)*gain;
+    float density=clamp(.09+.65*stand+1.35*(fleck-.5)+.37*meadow,0.,1.);
+    vec4 leaf=leafLayer(floorMeters,wNormal,pixel,density,meadow)*gain;
     cover=leaf.x;
-    vec3 dry=mix(vec3(.091,.027,.009),vec3(.45,.218,.048),leaf.y/max(.001,cover));
+    float tint=leaf.y/max(.001,cover);
+    vec3 dry=mix(mix(vec3(.091,.027,.009),vec3(.45,.218,.048),tint),
+                 mix(vec3(.125,.098,.021),vec3(.45,.342,.085),tint),meadow);
     bed=mix(bed*(1.-.52*leaf.w),dry*(.65+.70*grit),cover);
     microHeight=leaf.z;
    }
    moisture=.68*(1.-moss)*(1.-cover);
    roughness=mix(mix(.64,.94,moss),.46,cover);
-   floorWeight*=.61+.39*smoothstep(.12,.49,stand);
+   floorWeight*=mix(.61+.39*smoothstep(.12,.49,stand),.94,meadow);
    float cushion=smoothstep(.31,.67,.55*fleck+.45*tufts+moistureBias);
-   microHeight+=.023*cushion+.010*tufts+(.005*grit+.002*fuzz)*(1.-cover);
+   microHeight+=.023*cushion+(.010+.009*meadow)*tufts+(.005*grit+.002*fuzz)*(1.-cover);
    ground=mix(ground,bed,floorWeight);
   }
   if(frost>0.){
