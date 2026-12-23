@@ -237,6 +237,9 @@ try {
    enabled:shadowEnabled&&vegetation.checked,density:treeDensity,preset:quality.value});
   shadowCasters=shadow?.casters??0;
   const ridge=shadowEnabled?ground.shadow(sun,localCamera,alt):null;
+  const reflection=landing&&alt<13000?clouds.reflectSky({frame:landing,
+   camera:scale(unit(worldCamera),Math.max(1,Math.hypot(...worldCamera)-alt/RADIUS)),
+   sun,seed,weather:weatherAmount,seconds,cloudSteps:preset.cloud,wind}):null;
   const [cw,ch]=clouds.begin(w,h,preset.volume);
   ground.initializePasses();
   gl.viewport(0,0,w,h);gl.useProgram(p);gl.uniform2f(u.viewport,w,h);gl.uniform1ui(u.seed,seed);
@@ -248,7 +251,7 @@ try {
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
-  ground.draw({ridge,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
+  ground.draw({ridge,reflection,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
   clouds.end({alt,w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});

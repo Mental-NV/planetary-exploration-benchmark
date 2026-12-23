@@ -21,6 +21,7 @@ uniform bool swellPatch;
 uniform vec3 swellInfo,swellPhase;
 uniform mat3 swellVectors;
 uniform sampler2D shadowDepth;
+uniform sampler2D reflectedSky;
 uniform vec3 shadowOrigin;
 uniform float shadowSpan;
 float foliageShadow(vec3 p){
@@ -456,14 +457,23 @@ void main(){
  vec3 localSlope=worldSlope*tangentToWorld;
  vec3 waterN=normalize(n-vec3(localSlope.xy*waveScale,0.));
  float fres=.025+.975*pow(1.-clamp(dot(waterN,eye),0.,1.),5.);
- vec3 skyReflection=mix(vec3(.18,.42,.71),vec3(.075,.24,.63),abs(reflect(-eye,waterN).z));
+ vec3 skyReflection=vec3(0.);
  if(ocean>0.&&detail>0.){
-  vec3 reflected=tangentToWorld*reflect(-eye,normalize(mix(n,waterN,.42)));
-  reflected=normalize(reflected+wNormal*max(0.,.045-dot(wNormal,reflected)));
-  float clouds=cloudOcclusion(worldFragment,reflected);
-  skyReflection=mix(skyReflection,vec3(.66,.69,.72),clouds*.84);
+  vec3 reflected=reflect(-eye,normalize(mix(n,waterN,.42)));
+  float azimuth=dot(reflected.xy,reflected.xy)>1e-10?atan(reflected.y,reflected.x):0.;
+  vec2 uv=vec2(azimuth/6.283185307,asin(clamp(reflected.z,0.,1.))/1.570796327);
+  // Four bilinear taps span the jitter pattern of the cloud march.
+  vec2 texel=vec2(.72)/vec2(textureSize(reflectedSky,0));
+  vec3 encoded=.25*(texture(reflectedSky,uv+texel).rgb+texture(reflectedSky,uv-texel).rgb+
+   texture(reflectedSky,uv+vec2(texel.x,-texel.y)).rgb+texture(reflectedSky,uv+vec2(-texel.x,texel.y)).rgb);
+  skyReflection=4.*encoded*encoded;
  }
- float spec=shadowLight*pow(max(0.,dot(waterN,normalize(sunLocal+eye))),86.)*daylight;
+ float spec=0.;
+ if(ocean>0.&&detail>0.){
+  float calm=pow(clamp(dot(reflect(-eye,waterN),sunLocal),0.,1.),32000.);
+  float rough=pow(clamp(dot(waterN,normalize(sunLocal+eye)),0.,1.),86.);
+  spec=shadowLight*mix(calm,rough,smoothstep(0.,.5,waveScale));
+ }
  // Match the long crests in the vertex pass. Breakers are confined to
  // shallow beds. Shorter streaks persist on the back of a passing wave.
  float salt=(1.-max(freshwater,current.w))*(1.-smoothstep(1.,6.,pixel));
@@ -484,8 +494,10 @@ void main(){
  float path=max(0.,-waterline)/max(.18,dot(eye,waterN));
  vec3 transmission=exp(-path*vec3(1.45,.87,.68));
  sea=mix(sea,ground*lit,bank*transmission);
- sea=mix(sea,skyReflection,fres*.78*detail)+spec*vec3(3.1,2.1,1.23)*detail;
- sea=mix(sea,vec3(.71,.81,.82),foam)*(.027+.973*daylight);
+ float ambient=.027+.973*daylight;
+ sea=mix(sea*ambient,skyReflection,fres*detail);
+ sea+=spec*vec3(3.1,2.1,1.23)*detail*waterSun(dot(wNormal,sun));
+ sea=mix(sea,vec3(.71,.81,.82)*ambient,foam);
  vec3 dry=ground*lit;
  if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,shadowLight);
  if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,shadowLight);

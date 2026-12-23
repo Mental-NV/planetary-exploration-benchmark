@@ -28,12 +28,20 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
-| V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. Check horizon grain, peak edges and reflection alignment. |
-| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. Compare glint, shoals and the sediment transition at a fixed mouth. |
+| V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
+| V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections) and local glint have measured controls. Compare distant glint, shoals and the sediment transition at a fixed mouth. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+
+### Sky reflections
+
+The [calm sea check](../tooling/reflection-smoke.mjs) matched eight High 1920 × 1080 poses against `aa2977d` on the M5 in Chrome. The correlation of reflected motion with the sky at grazing angles changed from −0.181, 0.058 and −0.234 to 0.974, 0.907 and 0.937 facing south, east and west. The fitted gain ranged from 0.758 to 0.835 at grazing angles and 0.495 to 0.576 in the steeper band. Clear stayed unchanged and every image repeated on rewind.
+
+At −2.1° the narrow glint in the [twilight check](#twilight) fell from 73 to 2 red bytes of local contrast. At +2.6° it remained visible at 33. The 96-frame sunset with waves also returned to the starting image. Some softness remains in the reflected clouds. Each view added one triangle in one draw and the renderer retains a 409,600-byte texture. Median draw and readback time for the Clear morning rose from 6.8 to 7.0 ms. The south-facing Partly cloudy view measured 15.4 and 14.8 ms respectively over seven draws per build. The frozen Low reframe difference stayed below 1.6% of the wave signal and the dry control stayed zero.
+
+One [stability cycle](../tooling/stability-soak.mjs) with the new texture returned to the original live GL counts and byte totals after landing, walking, weather and quality changes, ascent and reseeding. The peak tracked texture allocation was 9,034,360 bytes. All 11 framebuffer checks passed.
 
 ### Cloud motion
 

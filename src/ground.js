@@ -108,7 +108,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
- for(const name of ['viewport','lens','rightDir','upDir','forwardDir'])u[name]=gl.getUniformLocation(program,name);
+ for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky'])u[name]=gl.getUniformLocation(program,name);
  gl.useProgram(program);
  for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
  gl.uniformMatrix3fv(u.swellVectors,false,SWELL_VECTORS);
@@ -256,7 +256,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   if(!frame||alt>=6500||quality()==='low')return null;
   return shadowMap(rings,[frame.east,frame.north,frame.d].map(axis=>dot(axis,sun)),camera,previousWeight());
  }
- function draw({ridge,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
+ function draw({ridge,reflection,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};
   if(!frame||opacity<=0)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
@@ -274,6 +274,9 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.uniform1f(u.treeDensity,treeDensity);
   gl.uniform1f(u.terrainDetail,terrainDetail);
   gl.uniform1f(u.windScale,wind);
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);
+  gl.uniform1i(u.reflectedSky,4);
+  if(reflection){lastCounts.draws++;lastCounts.triangles++;}
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ridge?.texture??null);
   gl.uniform1i(u.ridgeDepth,3);gl.uniform1i(u.ridgeEnabled,!!ridge);
   if(ridge){
@@ -333,6 +336,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   };
   drawPasses(opacity,submit);
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
  return {initializePasses,shadow,prepare,queue,cancel,releaseSite,draw,advance(dt){elapsed+=dt;},previousWeight,finalHeight,offsetAt,heightAt,

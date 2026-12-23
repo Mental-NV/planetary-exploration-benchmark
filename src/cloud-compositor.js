@@ -15,10 +15,22 @@ uniform vec2 viewport;
 uniform float lens,seconds,weather,groundMix,windScale;
 uniform uint seed;
 uniform int cloudSteps,diagnostic;
+uniform bool hemisphere;
 uniform highp sampler2D sceneDepth;
 #include <planet-noise>
 #include <cloud-volume>
+#include <atmosphere>
 void main(){
+ if(hemisphere){
+  // Wrap the azimuth once around the local horizon. The specular
+  // solar disc is evaluated separately against the water normal.
+  vec2 angle=uv*vec2(6.283185307,1.570796327);
+  vec3 ray=cos(angle.y)*(cos(angle.x)*rightDir+sin(angle.x)*upDir)+sin(angle.y)*forwardDir;
+  vec3 sky=atmosphericLight(vec3(.0011,.0018,.0043),camera,ray,-1.,sun,8);
+  vec4 clouds=cloudLayer(camera,ray,-1.);
+  outColor=vec4(sqrt(clamp((clouds.rgb+(1.-clouds.a)*sky)*.25,0.,1.)),1.);
+  return;
+ }
  vec2 rel=(uv-.5)*vec2(viewport.x/viewport.y,1.);
  vec3 ray=normalize(forwardDir+(rel.x*rightDir+rel.y*upDir)*lens);
  float surface=hit(camera,ray,1.).x;
@@ -83,7 +95,7 @@ void main(){
 `;
 export function makeCloudCompositor(gl,program,expand,hdr){
  const cloud=program(vertex,expand(cloudBase)),final=program(vertex,combine);
- const c=Object.fromEntries(['cloudFootprint','sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
+ const c=Object.fromEntries(['hemisphere','cloudFootprint','sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
  const f=Object.fromEntries(['sceneColor','volume','sceneDepth','exposure','hdr','cloudy'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
@@ -93,6 +105,29 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,null);
   for(const name of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,name,filter);
   for(const name of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,name,gl.CLAMP_TO_EDGE);
+ }
+ // Fixed-size, linearly filtered radiance shared by every water pixel.
+ const sky=gl.createTexture(),skyFbo=gl.createFramebuffer(),skyWidth=640,skyHeight=160;
+ gl.activeTexture(gl.TEXTURE0);
+ texture(sky,skyWidth,skyHeight,gl.RGBA,gl.RGBA8,gl.UNSIGNED_BYTE,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+ gl.bindTexture(gl.TEXTURE_2D,null);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,sky,0);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Reflected sky framebuffer incomplete');
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ function reflectSky({frame,camera,sun,seed,weather,seconds,cloudSteps,wind}){
+  gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);gl.viewport(0,0,skyWidth,skyHeight);
+  gl.useProgram(cloud);gl.uniform1i(c.hemisphere,1);
+  gl.uniform3fv(c.rightDir,frame.east);gl.uniform3fv(c.upDir,frame.north);gl.uniform3fv(c.forwardDir,frame.d);
+  gl.uniform3fv(c.camera,camera);gl.uniform3fv(c.sun,sun);
+  gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);
+  gl.uniform1f(c.weather,weather);gl.uniform1f(c.seconds,seconds);gl.uniform1f(c.windScale,wind);
+  gl.uniform1f(c.cloudFootprint,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform1i(c.hemisphere,0);
+  return sky;
  }
  function setup(w,h,cw,ch){
   const key=[w,h,cw,ch].join('x');
@@ -144,5 +179,5 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,prior);
   return {size:[...size],rgba:hdr?Array.from(data,v=>Math.round(255*Math.min(1,v))):[...data]};
  }
- return {begin,end,centerPixel};
+ return {begin,end,centerPixel,reflectSky};
 }

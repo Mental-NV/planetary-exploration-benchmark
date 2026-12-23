@@ -190,6 +190,11 @@ vec3 canopyAlbedo(vec3 base,float cover,float heat){
 vec3 waterAlbedo(float h){
  return mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-max(0.,-h)/570.));
 }
+// Direct glint fades as the solar disc crosses the horizon. Diffuse
+// skylight persists well after the disc is no longer visible.
+vec3 waterSun(float elevation){
+ return smoothstep(-.00465,.00465,elevation)*mix(vec3(.82,.39,.16),vec3(1.),smoothstep(0.,.25,elevation));
+}
 // Ease into ocean water over the last reach, confined to the wet channel.
 float freshwaterWeight(vec3 network){
  return smoothstep(0.,24.,network.y)*(1.-smoothstep(0.,5.,network.x));

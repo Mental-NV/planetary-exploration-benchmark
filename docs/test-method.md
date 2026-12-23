@@ -169,6 +169,8 @@ Run `PLANET_CLIPS=1 node tooling/cloud-motion-smoke.mjs` to capture a descent an
 
 Run `PLANET_VIEWPORT_WIDTH=1920 PLANET_VIEWPORT_HEIGHT=1080 PLANET_CLIPS=1 node tooling/daylight-views.mjs` to capture 13 lighting views and a fixed-eye sunset at 2 m. Step the solar slider by 0.05 h through 48 intervals and reverse, holding exposure and wave phase fixed. Compare mean RGB in 64 × 32 patches at (50%, 84%), (35%, 47%) and (50%, 20%) from the lower left. Inspect the horizon separately from the sun disc. Require a warm horizon near +2°, blue twilight near −5° and exact rewind. For automatic exposure run `node tooling/exposure-smoke.mjs` on a separate global flight.
 
+For calm water run `node tooling/reflection-smoke.mjs`. With a level camera at 2 m compare 35 s and 395 s, then rewind. Compare mirrored changes in mean green over 8 × 8 blocks in rows 88–167 and 392–519 pixels from the middle. Subtract each row's mean change before computing Pearson correlation and the slope of water change against sky change. Check that the slope increases toward the horizon. Along the sunset bearing compare the peak red excess over the mean of pixels 64 px to either side. Require a visible glint at +2.6° and no narrow bright streak at −2.1° and −5.1°.
+
 ### Performance and endurance
 
 **P1.** Follow the [native procedure](#native-performance). For each available device and preset, separate the first launch without explicit warm-up, warmed flight, walking and low flight. Run three warmed trials each for Clear and Storm, alternating build order. Use the same route. Keep recording, pixel readback, allocation tracking and GPU queries out of the primary pacing run. Compare fixed 1080p and automatic scaling separately.
