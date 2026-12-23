@@ -8,7 +8,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and [boosted collision](#boosted-collision) pass. Verify velocity through every transition. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision) and [tour momentum](#tour-momentum) pass. Verify the complete walking and flight routes in motion. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
@@ -149,6 +149,12 @@ The 19 December development runs used an Apple M5 Mac on Darwin 27 arm64 with No
 - **Water.** The [drainage tests](../test/inland-water.test.js) check 100 m main-channel steps and 50 m tributary steps on Reed and Vale. High triangles built in reverse ring order reproduced Aster lake, junction, fork and lower channel heights to within 5 cm from two frames. The [ripple check](../tooling/water-rebase.mjs) measured a maximum RMS difference below 3.6% of the wave signal on Low with two reframings per light and zero signal on dry land.
 - **Visuals.** Matched High views at 1920 × 1080, DPR 1, include startup, ridge, forest, sea, cloud and terrain blend. The startup globe shows more distinct cloud masses after orbital filtering. Ocean reflections break up some straight bands. The ridge was hazy in both captures. A nearby trunk blocks the center of the forest view. Cloud and blend comparisons were inconclusive. The new Reed network, confluence and bank are separate world captures. An early candidate placed Reed in polar night on Aster, prompting a light term in outlet ranking. A forced 8-bit fallback also rendered a Low ocean view.
 - **Tour and UI.** The [tour check](../tooling/tour-smoke.mjs) sampled 12 shots and nine interruptions and ran the full 116-second tour on Low at 640 × 400 CSS pixels. The [console check](../tooling/console-smoke.mjs) passed at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
+
+### Tour momentum
+
+The [takeover probe](../tooling/momentum-smoke.mjs) interrupted 18 shots and transitions in Chrome 159 on Apple M5, Aster, High 1920 × 1080. On `6ed1869` the first manual tick lost pitch and roll rates and dropped too much horizontal speed. After accounting for intended braking over 16 ms, the largest velocity error relative to incoming speed fell from 8.69% to 1.57%. The largest absolute difference in a unit camera axis rate fell from 0.427 to 0.0043 per second. Terrain slope, curvature and differences between finite sampling intervals contribute to the residual.
+
+At the instant of takeover the maximum eye shift was below 0.000001 m. Basis vectors agreed within 0.000001 in Euclidean norm. Lens, weather, light, clock and exposure were unchanged. [Controller tests](../test/tour-velocity.test.js) check the basis rates at 1 ms and compare one 50 ms coast with ten 5 ms ticks.
 
 ### Boosted collision
 

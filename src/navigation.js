@@ -28,7 +28,7 @@ export function streamRadius(alt){
  const farRadius=1200+6400*cruise*cruise*(3-2*cruise);
  return 96+(farRadius-96)*t**2.5;
 }
-export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0,climb:0,spin:0,landing:false,level:false});
+export const makeNavigation=()=>({x:0,y:0,yaw:Math.PI,pitch:.07,roll:0,grounded:true,speedScale:1,vx:0,vy:0,climb:0,spin:0,pitchRate:0,rollRate:0,landing:false,level:false});
 export function move(nav,controls,dt,alt,wide=false){
  const walking=nav.grounded, speed=(walking?4.7:Math.max(7,Math.min(wide?220000:46000,alt*.28)))*nav.speedScale*(controls.has('shift')?2.3:1);
  const forward=(controls.has('w')||controls.has('arrowup')?1:0)-(controls.has('s')||controls.has('arrowdown')?1:0);
@@ -36,14 +36,18 @@ export function move(nav,controls,dt,alt,wide=false){
  const norm=Math.max(1,Math.hypot(forward,right));
  const x=(Math.sin(nav.yaw)*forward+Math.cos(nav.yaw)*right)*speed/norm;
  const y=(Math.cos(nav.yaw)*forward-Math.sin(nav.yaw)*right)*speed/norm;
- const blend=1-Math.exp(-dt*12);
+ // Integrate the exponential over the tick so a long first manual
+ // frame carries the same momentum as several smaller frames.
+ const blend=-Math.expm1(-dt*12),coast=blend/12;
+ nav.x=(wide?0:nav.x)+x*dt+(nav.vx-x)*coast;
+ nav.y=(wide?0:nav.y)+y*dt+(nav.vy-y)*coast;
  nav.vx+=(x-nav.vx)*blend;nav.vy+=(y-nav.vy)*blend;
- nav.x=wide?nav.vx*dt:nav.x+nav.vx*dt;
- nav.y=wide?nav.vy*dt:nav.y+nav.vy*dt;
  let vertical=(controls.has(' ')?1:0)-(controls.has('control')?1:0);
  // Takeover momentum decays on the same time scale as pilot thrust.
- nav.yaw+=nav.spin*blend/12;nav.spin*=1-blend;
- alt+=nav.climb*blend/12;nav.climb*=1-blend;
+ nav.yaw+=nav.spin*coast;nav.spin*=1-blend;
+ nav.pitch+=nav.pitchRate*coast;nav.pitchRate*=1-blend;
+ nav.roll+=nav.rollRate*coast;nav.rollRate*=1-blend;
+ alt+=nav.climb*coast;nav.climb*=1-blend;
  const bank=(controls.has('e')?1:0)-(controls.has('q')?1:0);
  if(!walking&&bank)nav.roll+=bank*dt;
  else if(nav.level||walking){
@@ -150,5 +154,5 @@ export function toggleContact(nav,alt){
 
 export function needsMotion(nav){
  return nav.landing||Math.hypot(nav.vx,nav.vy)>.04||Math.abs(nav.climb)>.001||
-  Math.abs(nav.spin)>.0001||((nav.grounded||nav.level)&&Math.abs(nav.roll)>.00001);
+  Math.hypot(nav.spin,nav.pitchRate,nav.rollRate)>.0001||((nav.grounded||nav.level)&&Math.abs(nav.roll)>.00001);
 }

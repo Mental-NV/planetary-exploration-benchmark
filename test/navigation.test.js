@@ -10,7 +10,8 @@ const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
 test('ground movement uses normalized speed and retains two-meter eye height',()=>{
  const nav=makeNavigation();
  assert.equal(move(nav,new Set(['w','d']),1,2),2);
- assert.ok(Math.abs(Math.hypot(nav.x,nav.y)-4.7*(1-Math.exp(-12)))<1e-8);
+ assert.ok(Math.abs(Math.hypot(nav.vx,nav.vy)-4.7*(1-Math.exp(-12)))<1e-8);
+ assert.ok(Math.abs(Math.hypot(nav.x,nav.y)-4.7*(1-(1-Math.exp(-12))/12))<1e-8);
  nav.x=12000;nav.y=12000;nav.yaw=0;
  move(nav,new Set(['w','d']),1,2);
  assert.ok(nav.x>12000&&nav.y>12000,'keep moving during delayed replacement');
