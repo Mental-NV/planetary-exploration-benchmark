@@ -86,7 +86,20 @@ void main(){
    water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
    float edge=clamp(.65*fwidth(wet),.0025,1.5);
    vec3 cover;
-   vec3 albedo=mix(water,landAlbedo(q,h,network.z,glacier.w,cover),smoothstep(-edge,edge,wet));
+   vec3 land=landAlbedo(q,h,network.z,glacier.w,cover);
+   float pixel=6371000.*max(length(dFdx(q)),length(dFdy(q)));
+   // A sea-level intersection projects inland stands too far from the
+   // view center. Lift just the canopy lookup toward the mesh surface.
+   vec3 radial=q;
+   if(treeDensity*cover.x>0.&&wet>1.&&pixel<120.){
+    float surface=lowlandElevation(q,h);
+    if(network.y>0.)surface=mix(surface,network.y+network.x,1.-smoothstep(5.,60.,network.x));
+    float t=hit(camera,d,1.+surface/6371000.).x;
+    if(t>0.)radial=normalize(camera+t*d);
+   }
+   float canopy=canopyCover(radial,cover.x,wet,p.x*6371000.,pixel);
+   land=canopyAlbedo(land,canopy,surfaceHeat(q,h));
+   vec3 albedo=mix(water,land,smoothstep(-edge,edge,wet));
    vec3 waterN=normalize(q+0.006*waveScale*vec3(sin(dot(q,vec3(141.,331.,198.))+seconds*.36),sin(dot(q,vec3(201.,103.,242.))-seconds*.27),sin(dot(q,vec3(307.,167.,-190.))+seconds*.49)));
    float glint=pow(max(0.,dot(reflect(-sun,waterN),-d)),115.)*(1.-smoothstep(-10.,10.,wet));
    float cloudLight=1.-.53*cloudOcclusion(q,sun);

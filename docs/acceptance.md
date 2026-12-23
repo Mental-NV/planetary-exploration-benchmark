@@ -33,7 +33,15 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. Dunes, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+
+### Distant canopy
+
+The [canopy check](../tooling/canopy-smoke.mjs) used High 1920 × 1080, Clear, on Aster in Chrome 159 on Apple M5. At 1,800 m on `b25faa8`, changing vegetation density had no effect on the sampled pixels. In the revised build the response correlated with packed tree counts at 0.934 in temperate forest and 0.778 in tropical forest across 225 squares each. Half density produced a smaller response than full density. Zero matched disabled in every sampled channel. The desert control remained byte-identical across builds.
+
+The first version projected distant stands at sea level, producing radial streaks in the 9.5 km blend. After correcting the sample radius, the canopy responses of the two passes correlated at 0.988 and 0.929 respectively over 518,400 pixels per site. Self-review of the approach found clearer forest openings. Groups of crowns still look flat at grazing angles. The 96-frame approach and reversal reproduced its first frame exactly.
+
+In separate runs the median of seven draws with one-pixel readback rose from 8.9 to 9.9 ms at the 1 km temperate approach and from 7.7 to 10.7 ms at 9.5 km. Computing the hidden orbital canopy at low altitude had cost 12.4 ms total at 1 km. Skipping it reduced that overhead. Poses and submitted instance counts matched across all six views. These measurements exclude display timing.
 
 ### Moving vegetation windows
 

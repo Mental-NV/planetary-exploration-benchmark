@@ -3,15 +3,18 @@ float elevation(vec3 d){
  float c=(fbm(w,2.75,5,seed)-.467)*18000.;
  return c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
 }
-// Match the lowland bands in naturalRelief where they can change wetness.
-// Outside this interval the bounded detail cannot cross sea level.
-float coastalElevation(vec3 d,float base){
- if(base< -30.||base>200.)return base;
+float lowlandElevation(vec3 d,float base){
  float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
  float valleys=fbm(d,720.,5,seed^468u)-.48;
  float foothills=fbm(d,3900.,5,seed^572u)-.47;
  return base+clamp(base/490.,0.,1.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.)
   +(fbm(d,8400.,5,seed^317u)-.48)*55.+(fbm(d,290000.,4,seed^201u)-.47)*1.3;
+}
+// Match the lowland bands in naturalRelief where they can change wetness.
+// Outside this interval the bounded detail cannot cross sea level.
+float coastalElevation(vec3 d,float base){
+ if(base< -30.||base>200.)return base;
+ return lowlandElevation(d,base);
 }
 float shoreline(vec3 d,float base,vec3 network){
  if(network.y>0.&&network.z>.13)return network.x;
@@ -139,6 +142,22 @@ vec3 landAlbedo(vec3 normal,float h,float bank,float ice,out vec3 cover){
  c=mix(c,vec3(.62,.73,.77),snow);
  c=mix(c,vec3(.18,.44,.55),ice);
  return mix(mix(c,vec3(.33,.264,.141),coast),vec3(.16,.106,.052),bank*2.);
+}
+uniform float treeDensity;
+// Follow the same stand and occupancy probabilities as plantForCell.
+// Each cohort fills in as its mesh fades. Average away subpixel stands.
+float canopyCover(vec3 radial,float woodland,float line,float distanceM,float pixel){
+ float mask=treeDensity*woodland*smoothstep(1.,3.,line);
+ if(mask<=0.||distanceM<220.)return 0.;
+ float gain=1.-smoothstep(25.,120.,pixel);
+ float cluster=gain>0.?mix(.5,noise(radial*(6371000./152.),seed^0xb731u),gain):.5;
+ float young=clamp((cluster-.22)*2.1,0.,.91)*smoothstep(220.,355.,distanceM);
+ float mature=(.22+.46*cluster)*smoothstep(890.,1410.,distanceM);
+ return mask*(.79*young+.25*mature);
+}
+vec3 canopyAlbedo(vec3 base,float cover,float heat){
+ vec3 crowns=mix(vec3(.010,.044,.023),vec3(.023,.081,.017),smoothstep(.33,.75,heat));
+ return mix(base,crowns,cover);
 }
 vec3 waterAlbedo(float h){
  return mix(vec3(.009,.031,.074),vec3(.021,.205,.251),exp(-max(0.,-h)/570.));

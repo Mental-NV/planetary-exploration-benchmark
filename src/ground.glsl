@@ -245,6 +245,12 @@ void main(){
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
  vec3 meters=detailOffset+relativeWorld;
+ // Anchor fine features to latitude and longitude even when a mesh
+ // replacement changes elevation. swellInfo.x holds eye height above
+ // mean radius in metres. Recover local height without subtracting radii.
+ float rise=dot(relativeWorld,normalize(worldCamera));
+ float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
+ vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
  vec3 ground=base;
  float floorWeight=zones.x*textures*smoothstep(3.,7.,waterline)*(1.-smoothstep(.18,.85,pixel));
  float frost=max(zones.y,zones.z)*textures*smoothstep(2.,6.,waterline);
@@ -275,12 +281,6 @@ void main(){
    surface=mix(surface,rock,exposed*.85);
   }
   ground=mix(base,surface,textures);
-  // Anchor fine features to latitude and longitude even when a mesh
-  // replacement changes elevation. swellInfo.x holds eye height above
-  // mean radius in metres. Recover local height without subtracting radii.
-  float rise=dot(relativeWorld,normalize(worldCamera));
-  float bend=(dot(relativeWorld,relativeWorld)-rise*rise)/12742000.;
-  vec3 floorMeters=meters-wNormal*(swellInfo.x+rise+bend);
   if(floorWeight>0.){
    // Follow the same 152 m stand density as plantForCell. Humus is
    // exposed in openings between cushions of moss.
@@ -354,6 +354,22 @@ void main(){
    ground=mix(ground,frozen,frost);
   }
  }
+ // Beyond the mesh ranges use the expected cover of the stand. Displace
+ // its shading normal at crown scale only where the pixel resolves it.
+ float canopy=canopyCover(wNormal,zones.x,waterline,length(cameraRelative),pixel);
+ float slope=dot(geometric,wNormal*tangentToWorld);
+ canopy*=mix(smoothstep(.82,.92,slope),1.,smoothstep(2600.,4200.,height));
+ float crownGain=canopy*(1.-smoothstep(1.,5.,pixel));
+ if(canopy>0.){
+  ground=canopyAlbedo(ground,canopy,surfaceHeat(wNormal,reliefM));
+  if(crownGain>0.){
+   float crowns=.52*terrainBand(floorMeters,pixel,4.,1813u)+.26*terrainBand(floorMeters,pixel,8.,1823u)
+               +.22*terrainBand(floorMeters,pixel,2.,1829u);
+   float tufts=smoothstep(.34,.67,crowns);
+   ground*=1.+crownGain*(tufts-.5)*1.1;
+   microHeight+=4.*crownGain*tufts;
+  }
+ }
  float daylight=worldDay(wNormal,sun);
  float shadowLight=(1.-.53*cloudOcclusion(worldFragment,sun))*(1.-.62*ridgeShade(localPos,n));
  vec3 eye=normalize(-cameraRelative);
@@ -364,7 +380,8 @@ void main(){
  vec3 u=cross(dy,n),v=cross(n,dx);
  float reliefWeight=max(floorWeight,frost);
  vec3 gradient=(dFdx(microHeight)*u+dFdy(microHeight)*v)/max(1.e-9,abs(dot(dx,u)));
- if(reliefWeight>0.)groundN=normalize(n-reliefWeight*gradient/max(1.,1.4*length(gradient)));
+ float normalWeight=max(reliefWeight,crownGain);
+ if(normalWeight>0.)groundN=normalize(n-normalWeight*gradient/max(1.,1.4*length(gradient)));
  float bank=textures*(1.-smoothstep(1.2,4.2,abs(waterline)));
  float damp=0.;
  if(bank>0.){
