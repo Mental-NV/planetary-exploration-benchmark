@@ -100,6 +100,31 @@ test('real button round trip preserves eye and all axes, including pause and res
  for(const pair of changes)samePose(...pair);
 });
 
+test('drawing both sides of an endpoint consumes one simulation step',async()=>{
+ let prior;
+ const switches=[];
+ const {el,probe,step}=await controller(p=>{
+  if(!p)return;
+  const phase=p.nav().phase;
+  if(phase==='idle'&&prior&&prior.phase!=='idle')switches.push([prior.environment,p.environment()]);
+  prior={phase,environment:p.environment()};
+ });
+ el('quality').value='low';
+ el('solar-rate').value='900';
+ el('weather').value='1';
+ el('adapt').checked=true;
+ // Let the wall clock advance while the first draw is being submitted.
+ const now=performance.now;
+ let offset=0;
+ performance.now=()=>now()+offset++;
+ for(const duration of [27000,23000]){
+  el('flight').click();step(16);step(duration+500);
+  assert.equal(probe.nav().phase,'idle');
+ }
+ assert.equal(switches.length,2);
+ for(const [a,b] of switches)assert.deepEqual(a,b);
+});
+
 test('global flight keeps its radial height across relief and through automatic return',async()=>{
  const {el,probe,step}=await controller();
  el('quality').value='low';

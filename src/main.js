@@ -149,9 +149,9 @@ try {
   if(deferred)return deferLanding();
   ground.prepare(landing,seed,terrainProjection(landing,pose));props.setSite(landing,seed,ground.finalHeight);
  };
- const render=({motionStart}={})=>{
+ const render=({motionStart,now=performance.now()}={})=>{
   if(contextLost||gl.isContextLost())return;
-  const now=performance.now(),gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
+  const gap=now-lastRender,dt=Math.min(.15,gap/1000);lastRender=now;
   if(nav.grounded)heightBias=0;
   if(!paused){
    seconds+=dt;
@@ -176,7 +176,7 @@ try {
   }
   const sun=currentSun();
   const preset=PRESETS[quality.value]??PRESETS.high;
-  if(!fixed1080&&adaptive.checked&&!paused)bufferScale=scaling.sample(gap);
+  if(!fixed1080&&adaptive.checked&&!paused&&gap>0)bufferScale=scaling.sample(gap);
   const size=resolution(canvas.clientWidth,canvas.clientHeight,window.devicePixelRatio,preset);
   const [w,h]=fixed1080?[1920,1080]:size.map(n=>Math.max(1,Math.floor(n*bufferScale)));
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
@@ -407,7 +407,9 @@ try {
      // Local assets are invisible in orbit and the next descent builds a new site.
      landing=null;ground.releaseSite();props.releaseSite();lastSwap=null;
     }
-    lastDirection=null;stop();render();
+    // Both draws belong to one callback. Hand off the same lighting,
+    // exposure and wave phase even if submitting the flight draw took time.
+    lastDirection=null;stop();render({now:lastRender});
    }
   }
   requestAnimationFrame(tick);
