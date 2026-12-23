@@ -454,7 +454,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  // Explicit QA readback only. Observe the instance buffers after packing,
  // including placements supplied by the terrain worker.
- function readInstances(radius){
+ function readInstances(radius,center=[0,0],includeOffset=false){
   const previous=gl.getParameter(gl.ARRAY_BUFFER_BINDING),instances=[];
   try{
    for(const {k,count,instances:buffer} of items){
@@ -463,7 +463,8 @@ export function makePropsRenderer(gl,makeProgram,terrain){
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
     gl.getBufferSubData(gl.ARRAY_BUFFER,0,data);
     for(let i=0;i<data.length;i+=7){
-     if(data[i]**2+data[i+1]**2<=radius**2)instances.push([k,...data.subarray(i,i+6)]);
+     if((data[i]-center[0])**2+(data[i+1]-center[1])**2<=radius**2)
+      instances.push([k,...data.subarray(i,i+(includeOffset?7:6))]);
     }
    }
   }finally{gl.bindBuffer(gl.ARRAY_BUFFER,previous);}

@@ -709,6 +709,14 @@ try {
   }, camera(){return [...previousCamera];
   }, propsAnchors(){return props.anchors();
   }, propInstances(radius=100){return props.readInstances(radius);
+  }, rootSamples(radius=70){
+   // Compare the uploaded placement and morph term with the current
+   // triangle beneath each root. Rocks deliberately sit below the bed.
+   const weight=ground.previousWeight();
+   return props.readInstances(radius,[nav.x,nav.y],true)
+    .filter(([kind])=>kind!=='riverRock'&&kind!=='stone')
+    .map(([kind,x,y,z,,,,offset])=>({kind,x,y,waterline:ground.waterlineAt(x,y),
+     error:z+.03+weight*offset-ground.heightAt(x,y)}));
   }, terrainAt(points){
    const datum=relief(landing.d,seed);
    return points.map(d=>{
