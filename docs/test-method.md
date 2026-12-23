@@ -27,6 +27,8 @@ Run `node tooling/environment-smoke.mjs` for isolated changes to the environment
 
 For global navigation run `node tooling/great-circle-smoke.mjs` with the local demo and `PLANET_CHROMIUM` set. Cross 23 km upward and 18 km downward at each site. Subtract the commanded change in height before comparing eye positions across a tick. At 800 km hold W, D and Shift at speed scale 6 for 306 virtual ticks of 50 ms. Define the great-circle plane using the initial radial and the intended diagonal travel direction. Check signed progress, perpendicular distance scaled to the planet radius and the camera axes against rotation in the original plane.
 
+For a terminator crossing run `PLANET_CLIPS=1 node tooling/terminator-smoke.mjs` at 1920 × 1080 with `PLANET_CHROMIUM` set. Use `PLANET_RECORD=1` to log a build without the radial height fix. Align with the sun at 36 km, select automatic exposure, allow 4.8 s of adaptation and fly forward and back at maximum boosted speed, with 336 simulated ticks of 50 ms each way. Check both the subsolar angle relative to the local horizontal and the disc crossing the geometric limb. Record mean luma and pixels at or above 250 in the central 720 × 720, verify equal camera paths across weather and require radial drift within 1 cm. The regression limits are 0.005 exposure change and three average luma levels per tick. The optional PNG sequences sample every fourth tick.
+
 For the default round trip use a running demo and set `PLANET_CHROMIUM` to an installed Chrome executable. Choose fresh output directories for each comparison.
 
 ```sh

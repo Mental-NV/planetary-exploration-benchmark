@@ -34,7 +34,7 @@ Version `aster-3.8` narrows feeder streams and extends meltwater to the ice marg
 
 **Material detail** changes fine surface shading. **Plant & rock density** changes how many trees, small plants and stones appear. **Show plants & rocks** hides or restores them without changing that slider. **Graphics quality** also controls terrain refinement and cloud sampling.
 
-Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn.
+Above 23 km of clearance, global flight holds altitude relative to the planet’s mean radius as you cross mountains. Press **O** for orbital controls. Descending within 18 km of the local surface switches the readout back to height above that surface. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn.
 
 After clicking the scene, **Tab** also works with the HUD hidden. Outside the tour, **Esc** reveals the console and returns focus to it. Moving focus to a console control or leaving the window releases held movement keys and ends any drag. Press a movement key again to resume steering.
 

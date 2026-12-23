@@ -195,7 +195,7 @@ try {
   let localCamera=[0,0,alt],coords=[lat,lon];
   // Orbit already measures the eye above mean radius. Blend in the destination
   // datum as the route converges, without following intervening mountain peaks.
-  const offset=flight?.launch?flight.shift*referenceHeight(landing.d,alt):landing?referenceHeight(position,alt):0;
+  const offset=flight?.launch?flight.shift*referenceHeight(landing.d,alt):landing&&!globe?referenceHeight(position,alt):0;
   let worldCamera=scale(position,1+(alt+offset)/RADIUS);
   if(landing&&!pendingLanding)localCamera[2]+=ground.heightAt(0,0);
   if(tour?.shot&&alt>=30000){
@@ -205,7 +205,7 @@ try {
   } else if(isLocal()&&globe){
    ({right:r,up,forward:f}=cameraLook(globe,nav.yaw,nav.pitch,nav.roll));
    coords=toGeo(globe.d);
-   worldCamera=scale(globe.d,1+(alt+referenceHeight(globe.d,alt))/RADIUS);
+   worldCamera=scale(globe.d,1+alt/RADIUS);
   } else if(isLocal()||takeoff||(tour&&alt<30000)){
    const keep=takeoff ? 1-ease(0,.55,flight.t) : tour ? 1-ease(MESH_END,30000,alt) : 1;
    const x=nav.x*keep,y=nav.y*keep;
@@ -214,7 +214,7 @@ try {
    ({right:r,up,forward:f}=look);
    localCamera=[x,y,ground.heightAt(x,y)+(isLocal()?clearance():alt)];
    const datum=relief(landing.d,seed);
-   if(takeoff&&flight.wide)localCamera[2]=alt+surfaceAt(landing.d)-datum;
+   if(takeoff&&flight.wide)localCamera[2]=alt-datum;
    const world=relativeToWorld(landing,datum,...localCamera);
    worldCamera=scale(world,1/RADIUS);coords=toGeo(world);
    if(takeoff){
@@ -294,7 +294,7 @@ try {
    sunrise.disabled=sunset.disabled=!!polar;
   }
   const speedLabel=speed>1000?(speed/1000).toFixed(1)+' km/s':Math.round(speed)+' m/s';
-  const aboveSurface=landing&&alt<=30000&&(!flight?.launch||flight.shift===1);
+  const aboveSurface=landing&&!globe&&!flight?.wide&&alt<=30000&&(!flight?.launch||flight.shift===1);
   flightData.textContent=(aboveSurface?'Above surface':'Mean radius datum')+' · '+speedLabel+' · '+solarTime+' solar time · '+rho.toFixed(1)+'% air density';
   const region=tour?'TOUR · '+tour.phase:isLocal()?(nav.grounded?'GROUND':globe?'GLOBAL FLIGHT':'FREE FLIGHT'):!landing||alt>=105000?'ORBIT':alt>=MESH_END?'DESCENT':alt>=30?'LOW FLIGHT':'SURFACE';
   let terrainType='';
@@ -432,6 +432,7 @@ try {
     // Transfer into free flight even between sites. The model under
     // the eye at this moment may be far from either prepared terrain.
     globe=landingFrame(shot.direction);
+    alt+=referenceHeight(shot.direction,alt);
     nav.x=nav.y=0;
    }
    settled=true;
@@ -853,15 +854,19 @@ try {
    const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
    transportVelocity(nav,globe,next);
    nav.yaw=transportHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
-   if(alt<GLOBAL_EXIT){
+   if(alt-surfaceAt(globe.d)<GLOBAL_EXIT){
+    // Convert back to clearance at the new origin before its first draw.
     const keep={...nav};[lat,lon]=toGeo(globe.d);setLanding(globe.d);nav=keep;settled=true;
+    alt-=relief(landing.d,seed)+ground.heightAt(0,0);
    }
   } else if(alt>GLOBAL_ENTER){
    const p=relativeToWorld(landing,relief(landing.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
    ground.cancel();heightBias=0;globe=landingFrame(unit(p));
    transportVelocity(nav,landing,globe);
    Object.assign(nav,rebaseView(landing,globe,nav));
-   alt=Math.hypot(...p)-RADIUS-surfaceAt(globe.d);
+   // Keep the eye on one sphere while coasting over different terrain.
+   // In global flight and orbit alt is height above the mean radius.
+   alt=Math.hypot(...p)-RADIUS;
    nav.x=0;nav.y=0;
   }
   render({motionStart:globe?null:motionStart});rebaseIfNeeded();
@@ -900,7 +905,6 @@ try {
   }
   if(key==='o'&&isLocal()&&globe){
    [lat,lon]=toGeo(globe.d);
-   alt+=referenceHeight(globe.d,alt);
    orbitAttitude={yaw:nav.yaw,pitch:nav.pitch,roll:nav.roll};
    ground.releaseSite();props.releaseSite();landing=globe=null;settled=false;lastDirection=null;stop();render();return;}
   if(key==='tab'&&!e.shiftKey&&canvasEngaged&&e.target===canvas&&(isLocal()||(!landing&&!flight&&!tour))){

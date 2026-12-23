@@ -45,9 +45,10 @@ try{
   const reentry=await capture();
   assert.ok(returning.nav.global&&!reentry.nav.global);
   const handoffs=[];
-  for(const [a,b] of [[local,global],[returning,reentry]]){
-   // Remove only the commanded radial displacement from the tick.
-   const predicted=add(a.view.eye,scale(unit(a.view.eye),(b.nav.alt-a.nav.alt)/RADIUS));
+  for(const [a,b,sign] of [[local,global,1],[returning,reentry,-1]]){
+   // The datum changes at the boundary. Predict just the commanded
+   // radial displacement for this 50 ms tick from its starting altitude.
+   const predicted=add(a.view.eye,scale(unit(a.view.eye),sign*.05*.28*a.nav.alt/RADIUS));
    handoffs.push({eye:distance(predicted,b.view.eye)*RADIUS,
     axis:Math.max(...axes.map(k=>distance(a.view[k],b.view[k])))});
    assert.equal(a.view.lens,b.view.lens);

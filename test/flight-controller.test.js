@@ -99,6 +99,50 @@ test('real button round trip preserves eye and all axes, including pause and res
  for(const pair of changes)samePose(...pair);
 });
 
+test('global flight keeps its radial height across relief and through automatic return',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ const origin=probe.galleryPose({site:'mountain',altitude:36000,pitch:.055,yaw:1.2});
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ assert.ok(origin.worldAltitude>37000);
+ press('p');press('shift');
+ const start=step(50);
+ assert.ok(probe.nav().global);
+ assert.ok(Math.abs(probe.nav().alt-origin.worldAltitude)<.01);
+ assert.match(el('flight-data').textContent,/^Mean radius datum/);
+ el('sky').wheel({deltaY:-1500,preventDefault(){}});
+ press('w');
+ for(let i=0;i<200;i++){
+  const {eye}=step(50);
+  assert.ok(Math.abs((Math.hypot(...eye)-1)*RADIUS-origin.worldAltitude)<.01);
+ }
+ const last=probe.view();
+ assert.ok(dot(unit(start.eye),unit(last.eye))<.99);
+ el('flight').click();
+ samePose(last,step(0));
+ assert.match(el('flight-data').textContent,/^Mean radius datum/);
+});
+
+test('descending from global flight converts the eye to clearance over the new mesh',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ probe.galleryPose({site:'mountain',altitude:24000,pitch:.17,yaw:1.3});
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ press('p');press('shift');step(50);
+ assert.ok(probe.nav().global);
+ press('control');
+ for(let i=0;i<30&&probe.nav().global;i++){
+  const before=probe.nav().alt;
+  const {eye}=step(50);
+  const expected=before*(1-.05*.28*2.3);
+  assert.ok(Math.abs((Math.hypot(...eye)-1)*RADIUS-expected)<.01);
+ }
+ assert.ok(!probe.nav().global);
+ assert.ok(probe.nav().alt<18000);
+ assert.ok(Math.abs(probe.eyeClearance()-probe.nav().alt)<.01);
+ assert.match(el('flight-data').textContent,/^Above surface/);
+});
+
 test('switching to orbit and descending again preserves the global flight pose',async()=>{
  for(const height of [23000,50000,110000,160000]){
   const {step,el,probe}=await controller();
