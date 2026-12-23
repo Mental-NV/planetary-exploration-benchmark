@@ -4,9 +4,26 @@ import {fromGeo,seedFromText,dot,RADIUS,scale,unit,cross} from '../src/world.js'
 import {localDirection,landingFrame,landingPoint,makeRing} from '../src/landing.js';
 import {basinForSeed,watershedDirection,riverCenter,forkCenter,riverHalfWidth,localWaterLevel,orbitalDatum} from '../src/inland-water.js';
 import {meshHeight} from '../src/ground.js';
-import {makeNavigation,move,cameraLook,projectMarker,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
+import {advanceGlobe,forecastEntry,GLOBAL_EXIT,makeNavigation,move,cameraLook,projectMarker,orbitalPick,sphericalStep,rebaseHeading,relativeToWorld,worldToSite,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from '../src/navigation.js';
 const seed=seedFromText('Aster');
 const frame=landingFrame(landingPoint(fromGeo(.31,.53),seed));
+test('descent forecasts account for coast, polar turns and raised terrain without moving the pilot',()=>{
+ for(const keys of [['control'],['control','arrowup'],['control','d','w','shift']]){
+  const controls=new Set(keys),start=landingFrame([0,1,0]);
+  const nav={...makeNavigation(),grounded:false,yaw:.7,vx:-1200,vy:130,spin:.4,speedScale:2};
+  const initial={...nav};
+  const forecast=forecastEntry(start,nav,controls,104000,()=>4500);
+  assert.deepEqual(nav,initial);
+  let actual=start,h=104000;
+  for(let i=0;i<500&&h>=GLOBAL_EXIT+4500;i++){
+   h=move(nav,controls,1/60,h,true);
+   actual=advanceGlobe(actual,nav,h);
+  }
+  assert.ok(h<GLOBAL_EXIT+4500);
+  const miss=RADIUS*Math.hypot(...actual.d.map((v,i)=>v-forecast.d[i]));
+  assert.ok(miss<streamRadius(GLOBAL_EXIT)/4,'miss '+miss);
+ }
+});
 test('a grazing ray can hit the raised tributary before the sea-level ray reaches dry land',()=>{
  const b=basinForSeed(seedFromText('Night'));
  const center=y=>watershedDirection(b,forkCenter(b,y),y);

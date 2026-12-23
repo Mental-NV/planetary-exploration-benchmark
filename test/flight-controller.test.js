@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {controller} from '../tooling/controller-fixture.mjs';
 import {routeDirection,descentTime} from '../src/flight.js';
 import {landingFrame} from '../src/landing.js';
-import {add,dot,flightAltitude,ORBIT_ALTITUDE,RADIUS,unit} from '../src/world.js';
+import {advanceGlobe,cameraLook,coordinateTarget,makeNavigation,move,orbitalPick,projectMarker} from '../src/navigation.js';
+import {add,dot,flightAltitude,ORBIT_ALTITUDE,RADIUS,scale,unit} from '../src/world.js';
 
 test('boosted diagonal flight preserves the great circle and heading through both poles',async()=>{
  const {el,probe,step}=await controller();
@@ -166,6 +167,36 @@ test('a vertical return prepares the new site early and respects a changed quali
  assert.ok(Math.abs(probe.eyeClearance()-probe.nav().alt)<.01);
 });
 
+test('a turn during boosted descent replaces the forecast and preserves the actual crossing pose',async()=>{
+ const {el,probe,step}=await controller();
+ el('quality').value='low';
+ const yaw=.42,pitch=.29;
+ probe.galleryPose({site:'sea',altitude:72000,yaw,pitch});
+ const press=key=>el('window').keydown({key,preventDefault(){}});
+ press('p');press('shift');step(50);
+ assert.ok(probe.nav().global);
+ let frame=landingFrame(unit(probe.view().eye)),alt=probe.nav().alt;
+ const nav={...makeNavigation(),grounded:false,yaw,pitch};
+ const keys=new Set(['shift','control','w']);
+ press('control');press('w');
+ const builds=new Set();
+ for(let i=0;i<180&&probe.nav().global;i++){
+  if(i===18){press('d');keys.add('d');}
+  alt=move(nav,keys,.016,alt,true);
+  frame=advanceGlobe(frame,nav,alt);
+  const view=step(16);
+  const expected={...cameraLook(frame,nav.yaw,nav.pitch),eye:scale(frame.d,1+alt/RADIUS),lens:.78};
+  samePose(view,expected);
+  builds.add(probe.stats().terrain.lastBuild);
+ }
+ assert.equal(builds.size,2);
+ assert.ok(!builds.has(null));
+ const {global,x,y}=probe.nav();
+ assert.ok(!global);
+ assert.ok(Math.hypot(x,y)>1,'entry uses the real eye offset from the forecast');
+ assert.ok(Math.abs(probe.eyeClearance()-probe.nav().alt)<.01);
+});
+
 test('switching to orbit and descending again preserves the global flight pose',async()=>{
  for(const height of [23000,50000,110000,160000]){
   const {step,el,probe}=await controller();
@@ -293,7 +324,6 @@ test('pause holds a pending terrain replacement and retries it on resume',async(
  samePose(view,probe.view());
 });
 
-import {coordinateTarget,projectMarker,orbitalPick} from '../src/navigation.js';
 test('marker and click are inverse across aspect ratios and hide the far hemisphere',()=>{
  const v={worldCamera:[9,0,0],f:[-1,0,0],r:[0,0,-1],up:[0,1,0],lens:.44};
  for(const [w,h] of [[1280,720],[320,400],[960,600]]){

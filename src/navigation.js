@@ -1,4 +1,5 @@
 import {localWaterLevel,orbitalDatum,regionalWaterLevel} from './inland-water.js';
+import {landingFrame} from './landing.js';
 import {fromGeo,clamp,scale,add,unit,cross,RADIUS,dot,ORBIT_ALTITUDE} from './world.js';
 export const EYE_HEIGHT=2;
 export const GLOBAL_ENTER=23000,GLOBAL_EXIT=18000;
@@ -173,6 +174,28 @@ export function transportVelocity(nav,from,to){
  const v=add(scale(from.east,nav.vx),scale(from.north,nav.vy));
  const rotated=transportTangent(v,from,to);
  nav.vx=dot(rotated,to.east);nav.vy=dot(rotated,to.north);
+}
+
+export function advanceGlobe(frame,nav,alt){
+ const next=landingFrame(sphericalStep(frame,nav.x,nav.y,alt));
+ transportVelocity(nav,frame,next);
+ nav.yaw=transportHeading(frame,next,nav.yaw);
+ nav.x=nav.y=0;
+ return next;
+}
+
+// Forecast only the terrain origin. The real camera never follows this
+// simulation. Include coasting, boost and the relief under the moving eye.
+export function forecastEntry(frame,nav,controls,alt,surfaceAt){
+ const trial={...nav};
+ // At normal descent speed 105 km to 18 km takes about 6.3 s.
+ for(let i=0;i<150;i++){
+  alt=move(trial,controls,.05,alt,true);
+  if(Math.hypot(trial.vx,trial.vy)<.04&&Math.hypot(trial.x,trial.y)<.01)return frame;
+  frame=advanceGlobe(frame,trial,alt);
+  if(alt<GLOBAL_EXIT+12000&&alt-surfaceAt(frame.d)<GLOBAL_EXIT)return frame;
+ }
+ return null;
 }
 
 export function toggleContact(nav,alt){

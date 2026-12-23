@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {demoURL,launchBrowser} from './headless-browser.mjs';
-import {RADIUS,unit} from '../src/world.js';
+import {RADIUS,unit,dot,cross} from '../src/world.js';
 const dir=process.env.PLANET_EVIDENCE??'evidence/reentry';
+const glide=process.env.PLANET_GLIDE==='1';
 await mkdir(dir,{recursive:true});
 const errors=[],results=[],interruptions=[],browser=await launchBrowser();
 try{
@@ -41,21 +42,29 @@ try{
    }
    window.done=false;requestAnimationFrame(observe);
   });
+  if(glide)await page.keyboard.down('ArrowUp');
   await page.keyboard.down('Control');
   await page.waitForFunction(()=>window.done,null,{timeout:16000});
   await page.keyboard.up('Control');
+  if(glide)await page.keyboard.up('ArrowUp');
   const {frames,stats,error}=await page.evaluate(()=>({frames:window.descent,stats:planetProbe.stats(),
    error:document.querySelector('#sky').getContext('webgl2').getError()}));
   const index=frames.findIndex(f=>!f.nav.global);
   assert.ok(index>1&&index<frames.length-2);
   const maxGap=Math.max(...frames.map(f=>f.dt)),nearGap=Math.max(...frames.slice(index-1,index+3).map(f=>f.dt));
   const direction=unit(frames[0].view.eye),heights=frames.map(f=>(Math.hypot(...f.view.eye)-1)*RADIUS);
-  const miss=Math.max(...frames.map(f=>RADIUS*Math.hypot(...unit(f.view.eye).map((v,i)=>v-direction[i]))));
+  const normal=unit(cross(direction,frames[0].view.forward));
+  const miss=glide?Math.max(...frames.slice(0,index+1).map(f=>RADIUS*Math.abs(dot(f.view.eye,normal)))):
+   Math.max(...frames.map(f=>RADIUS*Math.hypot(...unit(f.view.eye).map((v,i)=>v-direction[i]))));
   const entry=frames[index],build=entry.terrain.lastBuild;
-  console.log(quality,site,frames.length,index,maxGap,nearGap,miss,build);
-  results.push({quality,site,frames,index,maxGap,nearGap,miss,stats,error});
+  const offset=Math.hypot(entry.nav.x,entry.nav.y);
+  console.log(quality,site,frames.length,index,maxGap,nearGap,miss,offset,build);
+  results.push({quality,site,glide,frames,index,maxGap,nearGap,miss,offset,stats,error});
   assert.equal(error,0);assert.deepEqual(stats.resolution,[1920,1080]);assert.equal(stats.quality,quality);
-  assert.ok(miss<.01);assert.ok(heights.every((z,i)=>!i||z<=heights[i-1]+.01));
+  assert.ok(miss<.01);
+  const end=glide?index+1:frames.length;
+  assert.ok(heights.slice(0,end).every((z,i)=>!i||z<=heights[i-1]+.01));
+  if(glide)assert.ok(RADIUS*Math.hypot(...unit(entry.view.eye).map((v,i)=>v-direction[i]))>15000);
   assert.ok(entry.nav.alt<18000&&entry.nav.alt>16500);
   assert.ok(frames.at(-1).ground.rings>0);
   if(!process.env.PLANET_RECORD){
@@ -65,7 +74,7 @@ try{
    assert.ok(entry.terrain.bytes>0);
   }
  }
- if(!process.env.PLANET_RECORD){
+ if(!glide&&!process.env.PLANET_RECORD){
   // Hold worker requests so each input lands in the middle of generation.
   await page.clock.install();
   await page.addInitScript(()=>{
@@ -81,7 +90,7 @@ try{
   const capture=()=>page.evaluate(()=>({nav:planetProbe.nav(),terrain:planetProbe.stats().terrain,
    jobs:window.jobs,eye:planetProbe.view().eye,label:document.querySelector('#telemetry').textContent,
    error:document.querySelector('#sky').getContext('webgl2').getError()}));
-  for(const action of ['o','r','ArrowUp','late','quality']){
+  for(const action of ['o','r','ArrowUp','late','quality','redirect']){
    await page.keyboard.press('r');
    await page.evaluate(()=>{
     document.querySelector('#quality').value='low';
@@ -93,9 +102,11 @@ try{
    await page.keyboard.down('Control');await page.clock.fastForward(50);await page.keyboard.up('Control');
    const prior=await capture();
    assert.ok(prior.nav.global&&prior.terrain.pending&&prior.terrain.workerBusy);
-   if(action==='quality'){
-    await page.evaluate(()=>document.querySelector('#quality').value='medium');
-    await page.keyboard.down('Control');await page.clock.fastForward(50);await page.keyboard.up('Control');
+   if(action==='quality'||action==='redirect'){
+    if(action==='quality')await page.evaluate(()=>document.querySelector('#quality').value='medium');
+    else await page.keyboard.down('ArrowUp');
+    await page.keyboard.down('Control');await page.clock.fastForward(300);await page.keyboard.up('Control');
+    if(action==='redirect')await page.keyboard.up('ArrowUp');
     const changed=await capture();
     assert.ok(changed.terrain.pending&&changed.terrain.workerBusy);
     assert.equal(changed.jobs.posted,prior.jobs.posted+1);

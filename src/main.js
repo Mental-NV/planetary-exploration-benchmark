@@ -12,7 +12,7 @@ import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
 import {cloudLayers} from './cloud-shadow.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
-import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarget,makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,transportHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
+import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarget,makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,advanceGlobe,forecastEntry,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
 const seedInput=document.querySelector('#seed'), telemetry=document.querySelector('#telemetry');
 const panelToggle=document.querySelector('#panel-toggle'),panelBody=document.querySelector('#panel-body'),panelAction=document.querySelector('#panel-action');
@@ -842,26 +842,31 @@ try {
  function scheduleMotion(){
   if(!paused&&!navFrame){lastNav=performance.now();navFrame=requestAnimationFrame(navTick);}
  }
- function approachLocalSite(){
-  // While braking to a hover the last few millimetres of lateral travel
-  // need not invalidate a whole site. Preserve that offset on entry.
-  const near=RADIUS*Math.hypot(...globe.d.map((v,i)=>v-landing.d[i]))<1;
-  if(pendingLanding&&(!near||pendingLanding.tier!==quality.value)){
-   pendingLanding=null;ground.cancel();
-  }
-  const ready=near&&ground.readyFor(landing,seed);
+ let forecastTime=0;
+ function approachLocalSite(now){
+  // Keep most of the streaming radius available after the handoff.
+  const near=frame=>RADIUS*Math.hypot(...frame.d.map((v,i)=>v-landing.d[i]))<streamRadius(GLOBAL_EXIT)/4;
+  const ready=ground.readyFor(landing,seed);
   if(alt-surfaceAt(globe.d)>=GLOBAL_EXIT){
-   // Start the full site only when the descent has a stable destination.
-   if(!ready&&!pendingLanding&&alt<105000&&keys.has('control')&&!keys.has(' ')&&Math.hypot(nav.vx,nav.vy)<.04){
-    landing=globe;
-    deferLanding({...terrainProjection(landing),eye:GLOBAL_EXIT});
-    pendingLanding.begin();
+   if(alt>=105000||!keys.has('control')||keys.has(' ')){
+    if(pendingLanding&&Math.hypot(nav.vx,nav.vy)>.04){
+     pendingLanding=null;ground.cancel();
+    }
+    return;
    }
+   const usable=ready||pendingLanding?.tier===quality.value;
+   if(usable&&now<forecastTime)return;
+   forecastTime=now+250;
+   const target=forecastEntry(globe,nav,keys,alt,surfaceAt);
+   if(!target||usable&&near(target))return;
+   landing=target;
+   deferLanding({...terrainProjection(landing),eye:GLOBAL_EXIT});
+   pendingLanding.begin();
    return;
   }
   const from=globe,keep=nav;
   // A late worker or a course change requires the exact site immediately.
-  if(!ready)setLanding(from.d);
+  if(!ready||!near(from))setLanding(from.d);
   else globe=null;
   const [x,y,z]=worldToSite(landing,relief(landing.d,seed),scale(from.d,RADIUS+alt));
   [lat,lon]=toGeo(landing.d);nav=keep;settled=true;
@@ -879,13 +884,11 @@ try {
   const motionStart=globe?null:{x:nav.x,y:nav.y,z:ground.heightAt(nav.x,nav.y)+clearance(),weight:ground.previousWeight()};
   alt=move(nav,keys,dt,alt,!!globe);
   if(globe){
-   const next=landingFrame(sphericalStep(globe,nav.x,nav.y,alt));
-   transportVelocity(nav,globe,next);
-   nav.yaw=transportHeading(globe,next,nav.yaw);nav.x=0;nav.y=0;globe=next;
-   approachLocalSite();
+   globe=advanceGlobe(globe,nav,alt);
+   approachLocalSite(now);
   } else if(alt>GLOBAL_ENTER){
    const p=relativeToWorld(landing,relief(landing.d,seed),nav.x,nav.y,ground.heightAt(nav.x,nav.y)+clearance());
-   ground.cancel();heightBias=0;rejectedStream=null;globe=landingFrame(unit(p));
+   ground.cancel();heightBias=0;rejectedStream=null;forecastTime=0;globe=landingFrame(unit(p));
    transportVelocity(nav,landing,globe);
    Object.assign(nav,rebaseView(landing,globe,nav));
    // Keep the eye on one sphere while coasting over different terrain.

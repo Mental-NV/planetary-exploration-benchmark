@@ -211,7 +211,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  function prepare(target,s,view=projection(target)){
   cancel();
   if(readyFor(target,s))return;
-  dispose(rings);elapsed=1;frame=target;seed=s;rings=[];
+  dispose(rings);elapsed=1;frame=target;seed=s;rings=[];lastBuild=null;
   preparedTier=quality();
   const source=terrainSource(target,s,levels,preparedTier,view);
   for(let l=0;l<levels;l++)rings.push(upload(source,l));

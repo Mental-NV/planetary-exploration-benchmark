@@ -802,6 +802,8 @@ At a new site, crossing from global to local flight built every ring and the sur
 
 The largest gap anywhere on the four prepared descents was 18.9 ms. Radial height decreased monotonically, lateral drift stayed below one micrometre and all four sites were ready before entry. With the worker held, steering, switching to orbit, resetting and changing quality canceled the original job. A late handoff built the site synchronously and preserved the commanded eye within 1 cm. That fallback can still stall.
 
+With forward thrust held throughout, the worker now aims at the predicted crossing. The same setup on `b5a6bf8` saw handoff gaps of 396.0 and 242.1 ms on Low and 625.8 and 351.0 ms on High, mountain first in each pair. With prediction they measured **18.1, 17.1, 18.4 and 16.9 ms**. All four flights covered more than 15 km horizontally. The actual eye was 19.2–162.3 m from the prepared centre and stayed within a micrometre of the commanded great-circle plane through entry. A boosted [turn test](../test/flight-controller.test.js) deliberately changed the forecast and compared the full pose with uninterrupted global flight at the crossing. Fast or repeated turns can still invalidate a site too late for the replacement to finish.
+
 ### Terminator crossing
 
 The [global flight](../tooling/terminator-smoke.mjs) crossed the terminator towards the sun and reversed with the same heading. At 36 km on `e2532e5`, horizontal input alone moved the eye up to **6,900.28 m** vertically over mountain terrain. The largest change was 1,152.45 m in a 50 ms tick. Holding radial height in global flight brought the total variation below one micrometre. Both weather runs followed identical camera paths across 672 ticks each in Chrome 159 on Apple M5, High 1920 × 1080.
