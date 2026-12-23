@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps in a repeat flight. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Review shot framing and motion in playback. |
-| P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
+| P1 · Display performance | Unverified | [Visibility checks](#visible-instances) reduce submitted work. Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | Three [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
@@ -64,6 +64,19 @@ The [motion probe](../tooling/cloud-motion-smoke.mjs) used Chrome on the M5, Hig
 Values are RGB byte RMS differences. Compared with `c3f742a`, all 384 camera samples matched on the four 8,200–702 m return passages. Every Clear frame matched byte for byte. All four passages returned to their starting pixels. Self-review of sampled frames found more distinct cloud tops and shaded gaps above Storm. Some grazing views still show grain and the dense interior can be featureless.
 
 All 15 [structure views](../tooling/cloud-structure.mjs) matched poses. In the 10 km Storm view the horizontal and vertical luma differences at 16 px separation rose from 0.72 and 2.27 to 4.40 and 5.50 RMS in the central 720 × 360 patch. Noise also contributes. The median of seven draws with one-pixel readback increased from 16.6 to 18.6 ms there and from 19.7 to 23.2 ms in the 9.5 km Overcast view. Display pacing remains unmeasured.
+
+### Visible instances
+
+Against `7a84eb5`, Chrome 159 on Apple M5 returned identical RGBA bytes at all [13 fixed poses](../tooling/prop-batch-views.mjs) and identical PNGs through the [96-frame forest walk](../tooling/forest-smoke.mjs). Both runs used fixed 1920 × 1080. All four presets were sampled. Color submissions exclude the shadow passes.
+
+| High view | Prop draws before → after | Triangles before → after | Upload bytes | Draw and readback ms before → after |
+|---|---:|---:|---:|---:|
+| Mixed forest | 349 → 14 | 1,626,979 → 502,428 | 66,052 | 17.0 → 16.1 |
+| Tropical forest | 237 → 10 | 1,933,910 → 650,756 | 78,820 | 17.6 → 16.4 |
+| Coast | 144 → 8 | 451,230 → 142,324 | 30,744 | 25.9 → 25.4 |
+| Canopy | 282 → 9 | 1,223,885 → 224,641 | 26,012 | 15.8 → 14.4 |
+
+These are upper medians of twelve headless redraws with a one-pixel readback. Timing varied under concurrent test load. The Low ridge and orbital controls each increased by 0.1 ms. The coastal view remained expensive after culling. Display performance needs a separate foreground run.
 
 ### Distant canopy
 

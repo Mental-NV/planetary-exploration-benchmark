@@ -1,4 +1,5 @@
 import {dot,cross,unit} from './world.js';
+import {makeVisibleStream} from './prop-visibility.js';
 import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
 import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
@@ -233,6 +234,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  const shadowProgram=makeProgram(shadowVS,shadowFS);
  const shadowU=Object.fromEntries(['previousWeight','lightBasis','origin','span','density','organic','time','windScale'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
  const closeBuffer=gl.createBuffer();
+ const visibleBuffer=gl.createBuffer(),stream=makeVisibleStream();
  const depth=gl.createTexture(),shadowFbo=gl.createFramebuffer();
  gl.bindTexture(gl.TEXTURE_2D,depth);
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SHADOW_SIZE*2,SHADOW_SIZE);
@@ -257,7 +259,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   return sources;
  }
  const anchors={},pending=new Map(),cells=makePropCellCache();
- let rendered={draws:0,triangles:0,instances:0};
+ let rendered={draws:0,triangles:0,instances:0,uploadBytes:0};
  function upload(values,kinds){
   shadowCache.length=0;
   for(const item of items){
@@ -281,6 +283,8 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   if(!prepared)return;
   prepared=null;sampleHeight=null;pending.clear();cells.clear();shadowCache.length=0;
   rocks.ordered=null;
+  stream.clear();
+  gl.bindBuffer(gl.ARRAY_BUFFER,visibleBuffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.STREAM_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER,closeBuffer);gl.bufferData(gl.ARRAY_BUFFER,0,gl.DYNAMIC_DRAW);
   for(const key of Object.keys(anchors))delete anchors[key];
   for(const item of items){
@@ -372,7 +376,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   return {depth,basis,origin:far.origin,contact:close?.origin,casters:far.casters+(close?.casters??0)};
  }
  function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
-  rendered={draws:0,triangles:0,instances:0};
+  rendered={draws:0,triangles:0,instances:0,uploadBytes:0};
   if(!enabled||prepared!==frame||!frame||alt>1400)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   refresh(frame,cameraLocal,alt);
@@ -381,48 +385,35 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.uniform1f(u.previousWeight,terrain.previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [k,v] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[k],local(v));
-  const px=2*h/(w*lens),py=2/lens,nx=Math.hypot(1,px),ny=Math.hypot(1,py);
+  const px=2*h/(w*lens),py=2/lens;
   const forwardLocal=local(forward), rightLocal=local(right), upLocal=local(up);
   gl.uniform2f(u.projection,px,py);gl.uniform1f(u.time,seconds);
   gl.uniform1f(u.density,density);gl.uniform1f(u.windScale,wind);
+  const ranges=[];
   for(const item of items){
-   const range=visibleAt[item.k];
-   const count=qualityCount(item,preset);
+   const range=visibleAt[item.k],count=qualityCount(item,preset);
    if(!count||alt>range)continue;
+   const branchRange=(preset==='low'?54:preset==='medium'?94:145)*(saplings.includes(item.k)?.55:1);
+   ranges.push({item,count,range,branchRange});
+  }
+  const visible=stream.collect(ranges,cameraLocal,forwardLocal,rightLocal,upLocal,px,py,density,terrain.previousWeight());
+  rendered.uploadBytes=visible.data.byteLength;
+  gl.bindBuffer(gl.ARRAY_BUFFER,visibleBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,visible.data,gl.STREAM_DRAW);
+  for(const {item,range,branchRange,start,length,extra} of visible.batches){
    gl.bindVertexArray(item.vao);
    gl.uniform1i(u.organic,materialKind(item));gl.uniform1f(u.maxRange,range);
-   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
-   const branchRange=(preset==='low'?54:preset==='medium'?94:145)*(saplings.includes(item.k)?.55:1);
-   let start=-1,length=0,near=false;
-   const flush=()=>{
-    if(!length)return;
-    pointInstances(start);
-    gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,length);
-    rendered.draws++;rendered.triangles+=item.vertices*length/3;rendered.instances+=length;
-    if(near){
-     gl.uniform1f(u.maxRange,branchRange);
-     gl.drawArraysInstanced(gl.TRIANGLES,item.vertices,item.detail,length);
-     rendered.draws++;rendered.triangles+=item.detail*length/3;
-     gl.uniform1f(u.maxRange,range);
-    }
-    length=0;
-   };
-   for(const {center,radius,offset,count:batch} of item.groups){
-    if(offset>=count)break;
-    const x=center[0]-cameraLocal[0],y=center[1]-cameraLocal[1],z=center[2]-cameraLocal[2];
-    const d2=x*x+y*y+z*z;
-    if(d2>(range+radius)**2)continue;
-    const depth=x*forwardLocal[0]+y*forwardLocal[1]+z*forwardLocal[2];
-    const sideways=x*rightLocal[0]+y*rightLocal[1]+z*rightLocal[2];
-    const vertical=x*upLocal[0]+y*upLocal[1]+z*upLocal[2];
-    if(depth<=-radius||Math.abs(sideways*px)>depth+radius*nx||Math.abs(vertical*py)>depth+radius*ny)continue;
-    const showDetail=item.detail>0&&d2<=(branchRange+radius)**2;
-    if(length&&(offset!==start+length||near!==showDetail))flush();
-    near=showDetail;
-    if(!length)start=offset;
-    length+=batch;
+   gl.bindBuffer(gl.ARRAY_BUFFER,visibleBuffer);
+   pointInstances(start);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,length);
+   rendered.draws++;rendered.triangles+=item.vertices*length/3;rendered.instances+=length;
+   if(extra){
+    gl.uniform1f(u.maxRange,branchRange);
+    pointInstances(start+length);
+    gl.drawArraysInstanced(gl.TRIANGLES,item.vertices,item.detail,extra);
+    rendered.draws++;rendered.triangles+=item.detail*extra/3;
    }
-   flush();
+   gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
    pointInstances(0);
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
