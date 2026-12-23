@@ -183,6 +183,8 @@ For each route capture low orbit, 1 km, 100 m and 2 m above the local surface. S
 
 ### Visual comparison
 
+Run `node tooling/cloud-shadow-smoke.mjs` to compare the local shadow lookup with direct sampling of both cloud layers. Diagnostic shaders write the two attenuation values into separate channels before tone mapping and identify prop pixels. Read the centre 720 × 720 of eight downward views, rotate 90 degrees, advance 360 s and rewind. Compare objects to the exposed terrain underneath them at the same pixels. Allow for the different receiver heights. Repeat the ordinary color checks with `node tooling/cloud-motion-smoke.mjs` and `node tooling/reflection-smoke.mjs`.
+
 Repeat the [14 named views](../tooling/scenic-gallery.mjs) with the HUD hidden. Capture the actual startup view separately with the HUD on. Include motion through a ridge, a forest edge, a shoreline and a cloud bank. For each pair, hide the build labels, randomize left/right placement and keep framing and exposure settings identical. Review at playback speed first, then inspect individual frames. Record the reviewer and distinguish self-review from independent review.
 
 | Criterion | Required evidence |

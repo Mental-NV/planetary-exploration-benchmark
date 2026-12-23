@@ -10,6 +10,7 @@ import {CINEMATIC_DURATION,cinematicPlan,tourMomentum,cinematicElapsed,sunAtHour
 import {PRESETS,resolution,percentile,adaptiveResolution} from './quality.js';
 import {makeGpuTimer} from './gpu-timer.js';
 import {makeCloudCompositor} from './cloud-compositor.js';
+import {cloudLayers} from './cloud-shadow.js';
 import {localSolarTime,localClock,densityRatio,frameVelocity} from './telemetry.js';
 import {needsMotion,toggleContact,transportVelocity,projectMarker,coordinateTarget,makeNavigation,move,cameraLook,relativeToWorld,orbitalPick,sphericalStep,transportHeading,rebaseView,GLOBAL_ENTER,GLOBAL_EXIT,worldToSite,EYE_HEIGHT,REBASE_MIN_ALTITUDE,terrainClearance,streamRadius,settleTerrainBias,streamRetryClearance} from './navigation.js';
 const canvas=document.querySelector('#sky'),status=document.querySelector('#status');
@@ -53,7 +54,7 @@ try {
   return s;
  };
  const program=(vertex,fragment)=>{
-  fragment=fragment.replace('#include <scene-output>',outputSource);
+  fragment=fragment.replace('#include <scene-output>',outputSource).replace('#include <cloud-layers>',cloudLayers);
   if(qa&&query.has('edges'))fragment=fragment.replace('#version 300 es','#version 300 es\n#define EDGE_MASK');
   if(hdr)fragment=fragment.replace('#version 300 es','#version 300 es\n#define LINEAR_HDR');
   const p=gl.createProgram(),v=shader(gl.VERTEX_SHADER,vertex),f=shader(gl.FRAGMENT_SHADER,fragment);
@@ -237,7 +238,7 @@ try {
    enabled:shadowEnabled&&vegetation.checked,density:treeDensity,preset:quality.value});
   shadowCasters=shadow?.casters??0;
   const ridge=shadowEnabled?ground.shadow(sun,localCamera,alt):null;
-  const reflection=landing&&alt<13000?clouds.reflectSky({frame:landing,
+  const reflection=landing&&alt<13000?clouds.reflectSky({frame:landing,shadowEye:worldCamera,
    camera:scale(unit(worldCamera),Math.max(1,Math.hypot(...worldCamera)-alt/RADIUS)),
    sun,seed,weather:weatherAmount,seconds,cloudSteps:preset.cloud,wind}):null;
   const [cw,ch]=clouds.begin(w,h,preset.volume);
@@ -259,7 +260,7 @@ try {
    (!flight?.launch||flight.shift===1);
   const wakes=props.wakes(landing,localCamera,alt,treeDensity,quality.value);
   ground.draw({ridge,reflection,wakes,skyline,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
-  props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
+  props.draw({frame:landing,cameraLocal:localCamera,worldCamera,reflection:activeCloud?reflection:null,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
   if(terrainOpacity===1){
    gl.useProgram(p);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.EQUAL);

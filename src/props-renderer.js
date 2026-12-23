@@ -1,5 +1,6 @@
 import {dot,cross,unit} from './world.js';
 import {makeVisibleStream} from './prop-visibility.js';
+import {cloudReceiver} from './cloud-shadow.js';
 import {CONTACT_SPAN,SHADOW_SIZE,SHADOW_SPAN,shadowTile,intersectsTile,contactCasters,propShadow,shadowUniforms} from './prop-shadow.js';
 import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
@@ -134,6 +135,11 @@ precision highp float;
 in vec3 litColor,shadowPoint,directColor;
 in float receiveShadow;
 ${propShadow}
+#include <cloud-layers>
+${cloudReceiver}
+uniform bool cloudy;
+uniform vec3 worldCamera,sun;
+uniform mat3 tangentToWorld;
 in float distanceToEye;
 in vec3 localPoint;
 flat in float bark;
@@ -152,7 +158,12 @@ void main(){
  float blocked=0.;
  if(receiveShadow>0.)blocked=receiveShadow*foliageShadow(shadowPoint,.0024);
  // Preserve sky fill and reduce the direct beam under a canopy.
- vec3 c=litColor*mix(vec3(1.),vec3(.78,.84,.93),blocked)+directColor*(1.-.86*blocked);
+ float skyLight=1.;
+ if(cloudy){
+  vec3 rel=tangentToWorld*(shadowPoint-cameraLocal);
+  skyLight-=.53*cloudMap(shadowUV(worldCamera,sun,rel),worldCamera+rel/6371000.,sun);
+ }
+ vec3 c=litColor*mix(vec3(1.),vec3(.78,.84,.93),blocked)+directColor*(1.-.86*blocked)*skyLight;
  if(bark>1.5){
   if(distanceToEye<92.){
    vec2 xy=localPoint.xy+vec2(.43,-.67)*localPoint.z;
@@ -213,7 +224,7 @@ precision highp float;
 void main(){}
 `;
 export function makePropsRenderer(gl,makeProgram,terrain){
- const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
+ const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale','cloudy','reflectedSky','sun','tangentToWorld','worldCamera'].map(k=>[k,gl.getUniformLocation(p,k)]));
  const bindShadow=shadowUniforms(gl,p);
  function pointInstances(start){
   for(let i=3;i<=5;i++)gl.vertexAttribPointer(i,i===5?1:3,gl.FLOAT,false,28,28*start+12*(i-3));
@@ -375,13 +386,20 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   const far=tile(0,SHADOW_SPAN),close=alt<32?tile(1,CONTACT_SPAN):null;
   return {depth,basis,origin:far.origin,contact:close?.origin,casters:far.casters+(close?.casters??0)};
  }
- function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
+ function draw({frame,cameraLocal,worldCamera,reflection,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
   rendered={draws:0,triangles:0,instances:0,uploadBytes:0};
   if(!enabled||prepared!==frame||!frame||alt>1400)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   refresh(frame,cameraLocal,alt);
   gl.useProgram(p);gl.enable(gl.DEPTH_TEST);
   bindShadow(shadow);
+  gl.uniform1i(u.cloudy,!!reflection);
+  gl.uniform1i(u.reflectedSky,4);
+  if(reflection){
+   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);
+   gl.uniformMatrix3fv(u.tangentToWorld,false,[...frame.east,...frame.north,...frame.d]);
+   gl.uniform3fv(u.worldCamera,worldCamera);gl.uniform3fv(u.sun,sun);
+  }
   gl.uniform1f(u.previousWeight,terrain.previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [k,v] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[k],local(v));
@@ -417,7 +435,8 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    pointInstances(0);
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
-  gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
+  if(reflection){gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,null);}
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);
  }
  // Explicit QA readback only. Observe the instance buffers after packing,
  // including placements supplied by the terrain worker.

@@ -52,17 +52,19 @@ vec3 windPoint(vec3 p){
 }
 // Project a receiver or reflected ray through the same moving density
 // field. Two representative shells approximate integrated extinction.
+#include <cloud-layers>
 float cloudOcclusion(vec3 p,vec3 ray){
  if(weather<=.015||dot(p,ray)<=0.)return 0.;
- float optical=0.;
+ float trans=1.;
+ vec2 exits=cloudExit(p,ray),weight=layerWeight(exits);
  for(int i=0;i<2;i++){
-  float radius=1.+(i==0?2750.:4700.)/6371000.;
-  float t=hit(p,ray,radius).y;
+  float t=exits[i];
   if(t<=0.)continue;
   vec3 q=windPoint(p+ray*t);
-  optical+=cloudDensity(q,cloudCover(q),true,.00015);
+  float density=cloudDensity(q,cloudCover(q),true,.00015);
+  trans*=mix(1.,exp(-density*.86),weight[i]);
  }
- return 1.-exp(-optical*.86);
+ return 1.-trans;
 }
 // x/y: visible outer interval; z/w: transparent gap inside it.
 vec4 cloudIntervals(vec3 camera,vec3 ray,float surface){

@@ -1,4 +1,5 @@
 import {makeTerrainShadow} from './terrain-shadow.js';
+import {cloudReceiver} from './cloud-shadow.js';
 import {propShadow,shadowUniforms} from './prop-shadow.js';
 import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
@@ -123,7 +124,8 @@ export function visibleBatch({min,max},eye,planes,margin=.1){
  return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-margin);
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
- const program=makeProgram(vert,frag.replace('#include <prop-shadow>',propShadow)),bindWater=waterUniforms(gl,program);
+ const program=makeProgram(vert,frag.replace('#include <prop-shadow>',propShadow)
+  .replace('#include <cloud-shadow>',cloudReceiver)),bindWater=waterUniforms(gl,program);
  const bindShadow=shadowUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));

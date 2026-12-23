@@ -24,7 +24,6 @@ uniform vec3 wavePhase;
 uniform bool swellPatch;
 uniform vec3 swellInfo,swellPhase;
 uniform mat3 swellVectors;
-uniform sampler2D reflectedSky;
 #include <prop-shadow>
 uniform highp sampler2D ridgeDepth;
 uniform mat3 ridgeBasis;
@@ -47,8 +46,19 @@ float ridgeShade(vec3 p,vec3 n){
 }
 #include <planet-noise>
 #include <cloud-volume>
+#include <cloud-shadow>
 #include <planet-material>
 #include <atmosphere>
+float terrainCloud(vec3 p,vec3 relativeWorld){
+ if(weather<=.015||dot(p,sun)<=0.)return 0.;
+ if(height>=13000.)return cloudOcclusion(p,sun);
+ vec2 uv=shadowUV(worldCamera,sun,relativeWorld);
+ vec2 edge=abs(uv-.5);
+ float rim=smoothstep(.42,.49,max(edge.x,edge.y));
+ if(rim>=1.)return cloudOcclusion(p,sun);
+ float shade=cloudMap(uv,p,sun);
+ return rim>0.?mix(shade,cloudOcclusion(p,sun),rim):shade;
+}
 // The integer block survives a landing-frame rebase. Only bounded floats
 // are used for interpolation, keeping sub-meter detail away from planet-scale
 // rounding. All layer cell sizes divide the 8192 m block exactly.
@@ -433,7 +443,7 @@ void main(){
   }
  }
  float daylight=worldDay(wNormal,sun);
- float shadowLight=(1.-.53*cloudOcclusion(worldFragment,sun))*(1.-.62*ridgeShade(localPos,n));
+ float shadowLight=(1.-.53*terrainCloud(worldFragment,relativeWorld))*(1.-.62*ridgeShade(localPos,n));
  vec3 eye=normalize(-cameraRelative);
  vec3 groundN=n;
  // Recover a tangent gradient from the scalar relief, with derivatives

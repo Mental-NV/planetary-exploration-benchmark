@@ -28,7 +28,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings), [lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. Check picks and plant roots during those same crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) now include roots, grass and moving foliage. Trees receive shade. Review distant haze, thin shadows and changing sun angles. |
-| V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
+| V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. Check horizon grain and peak edges in motion. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Review glint across the horizon. |
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
@@ -66,6 +66,14 @@ The [calm sea check](../tooling/reflection-smoke.mjs) matched eight High 1920 ×
 At −2.1° the narrow glint in the [twilight check](#twilight) fell from 73 to 2 red bytes of local contrast. At +2.6° it remained visible at 33. The 96-frame sunset with waves also returned to the starting image. Some softness remains in the reflected clouds. Each view added one triangle in one draw and the renderer retains a 409,600-byte texture. Median draw and readback time for the Clear morning rose from 6.8 to 7.0 ms. The south-facing Partly cloudy view measured 15.4 and 14.8 ms respectively over seven draws per build. The frozen Low reframe difference stayed below 1.6% of the wave signal and the dry control stayed zero.
 
 One [stability cycle](../tooling/stability-soak.mjs) with the new texture returned to the original live GL counts and byte totals after landing, walking, weather and quality changes, ascent and reseeding. The peak tracked texture allocation was 9,034,360 bytes. All 11 framebuffer checks passed.
+
+### Cloud shadows
+
+The direct sun on vegetation and stones previously ignored cloud cover. The [receiver comparison](../tooling/cloud-shadow-smoke.mjs) used High 1920 × 1080 in Chrome 159 on Apple M5. At the mountain, the first lookup could differ from direct sampling by 25 levels out of 255 at the lower cloud boundary. Tapering each layer near the receiver reduced that maximum to one. Across eight views and 4,147,200 terrain pixels the largest error was three levels and the highest per-view RMS was 0.58. Rotation by 90 degrees preserved the shadow pattern. Rewinding reproduced the initial samples exactly.
+
+The 198,183 tropical prop pixels in Storm averaged 254 out of 255 cloud attenuation before applying the 53% limit on direct light. Clear and night controls stayed at zero. In overcast temperate forest the mean absolute difference between objects and the ground beneath them was 0.27 levels. In the full-color High tropical Storm view, 753,040 pixels darkened by more than two green levels relative to `f4896bf`. The [depth views](../tooling/prop-batch-views.mjs) retained the same Clear surf and night buffers.
+
+The maps share the existing reflection draw and texture. Median draw plus readback changed from 30.80 to 26.80 ms on the High Storm coast and 17.95 to 16.95 ms in tropical Storm. At 4,200 m over the mountain the median rose from 25.15 to 28.30 ms. The device was shared. These twelve-draw measurements do not establish presentation rate.
 
 ### Cloud motion
 

@@ -1,3 +1,5 @@
+import {cloudGrid,SKY_WIDTH,SKY_HEIGHT} from './cloud-shadow.js';
+
 const vertex=`#version 300 es
 out vec2 uv;
 void main(){
@@ -16,10 +18,12 @@ uniform float lens,seconds,weather,groundMix,windScale;
 uniform uint seed;
 uniform int cloudSteps,diagnostic;
 uniform bool hemisphere;
+uniform vec3 shadowEye;
 uniform highp sampler2D sceneDepth;
 #include <planet-noise>
 #include <cloud-volume>
 #include <atmosphere>
+${cloudGrid}
 void main(){
  if(hemisphere){
   // Wrap the azimuth once around the local horizon. The specular
@@ -28,7 +32,17 @@ void main(){
   vec3 ray=cos(angle.y)*(cos(angle.x)*rightDir+sin(angle.x)*upDir)+sin(angle.y)*forwardDir;
   vec3 sky=atmosphericLight(vec3(.0011,.0018,.0043),camera,ray,-1.,sun,8);
   vec4 clouds=cloudLayer(camera,ray,-1.);
-  outColor=vec4(sqrt(clamp((clouds.rgb+(1.-clouds.a)*sky)*.25,0.,1.)),1.);
+  float shade=0.;
+  if(weather>.015&&dot(shadowEye,sun)>-.003){
+   mat3 axes=sunPlane(sun);
+   vec2 cell=(vec2(fract(uv.x*2.),uv.y)-.5)*shadowCells-shadowOffset(shadowEye,axes);
+   vec3 p=shadowEye+axes*vec3(cell*(shadowStep/6371000.),0.);
+   vec2 exits=cloudExit(p,sun);
+   float t=uv.x<.5?exits.x:exits.y;
+   vec3 q=windPoint(p+sun*t);
+   shade=1.-exp(-.86*cloudDensity(q,cloudCover(q),true,.00015));
+  }
+  outColor=vec4(sqrt(clamp((clouds.rgb+(1.-clouds.a)*sky)*.25,0.,1.)),shade);
   return;
  }
  vec2 rel=(uv-.5)*vec2(viewport.x/viewport.y,1.);
@@ -95,7 +109,7 @@ void main(){
 `;
 export function makeCloudCompositor(gl,program,expand,hdr){
  const cloud=program(vertex,expand(cloudBase)),final=program(vertex,combine);
- const c=Object.fromEntries(['hemisphere','cloudFootprint','sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
+ const c=Object.fromEntries(['hemisphere','shadowEye','cloudFootprint','sceneDepth','viewport','camera','rightDir','upDir','forwardDir','sun','lens','seconds','weather','groundMix','seed','cloudSteps','windScale','diagnostic'].map(k=>[k,gl.getUniformLocation(cloud,k)]));
  const f=Object.fromEntries(['sceneColor','volume','sceneDepth','exposure','hdr','cloudy'].map(k=>[k,gl.getUniformLocation(final,k)]));
  const baseFbo=gl.createFramebuffer(),cloudFbo=gl.createFramebuffer();
  const color=gl.createTexture(),depth=gl.createTexture(),volume=gl.createTexture();
@@ -107,19 +121,20 @@ export function makeCloudCompositor(gl,program,expand,hdr){
   for(const name of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,name,gl.CLAMP_TO_EDGE);
  }
  // Fixed-size, linearly filtered radiance shared by every water pixel.
- const sky=gl.createTexture(),skyFbo=gl.createFramebuffer(),skyWidth=640,skyHeight=160;
+ const sky=gl.createTexture(),skyFbo=gl.createFramebuffer();
  gl.activeTexture(gl.TEXTURE0);
- texture(sky,skyWidth,skyHeight,gl.RGBA,gl.RGBA8,gl.UNSIGNED_BYTE,gl.LINEAR);
+ texture(sky,SKY_WIDTH,SKY_HEIGHT,gl.RGBA,gl.RGBA8,gl.UNSIGNED_BYTE,gl.LINEAR);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
  gl.bindTexture(gl.TEXTURE_2D,null);
  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);
  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,sky,0);
  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Reflected sky framebuffer incomplete');
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
- function reflectSky({frame,camera,sun,seed,weather,seconds,cloudSteps,wind}){
+ function reflectSky({frame,camera,shadowEye,sun,seed,weather,seconds,cloudSteps,wind}){
   gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);gl.viewport(0,0,skyWidth,skyHeight);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,skyFbo);gl.viewport(0,0,SKY_WIDTH,SKY_HEIGHT);
   gl.useProgram(cloud);gl.uniform1i(c.hemisphere,1);
+  gl.uniform3fv(c.shadowEye,shadowEye);
   gl.uniform3fv(c.rightDir,frame.east);gl.uniform3fv(c.upDir,frame.north);gl.uniform3fv(c.forwardDir,frame.d);
   gl.uniform3fv(c.camera,camera);gl.uniform3fv(c.sun,sun);
   gl.uniform1ui(c.seed,seed);gl.uniform1i(c.cloudSteps,cloudSteps);
