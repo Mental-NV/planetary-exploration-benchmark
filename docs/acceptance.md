@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback. |
-| C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. Compare actual visibility in Clear and Partly cloudy. |
+| C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. The Night ridge centre remained unconfirmed. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) now differ by at most 1 px in 54 sampled views. Check shimmer in uninterrupted flight and across presets. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -236,6 +236,23 @@ The [landmark journey](../tooling/landmark-journey.mjs) ran on both [survey seed
 | `45373f8` · c56a77f85c | 1,010 | 50,067 / 50,068 | 0.99 | 78 | 0.221 | 903 |
 
 Object comparisons used the same 60 m plot centred at each run's liftoff. Real-time key release changed the plot centre slightly between runs. Every sampled ID, kind, size and variation matched on return within its run. The same ground point stayed dry with at most 0.82 mm difference in height. No sampled ground penetration or loss of contact occurred. Maximum callback gaps were 290–429 ms with other jobs running. Continuous image tracking and independent review remain open.
+
+### Landmark visibility
+
+On `34bc614`, six High 1920 × 1080 flights repeated the bank selection, 1 km walk, 50 km flight each way and ascent in Chrome 159 on Apple M5. At 6,393 sampled poses, the [visibility probe](../tooling/landmark-visibility.mjs) compared the Clear and Partly cloudy centre pixels of 12,272 projected landmarks. The first surface depth agreed across weather for every pair. All 2,492 direct canvas spot checks matched the diagnostic RGB bytes exactly. The reported counts below require surface depth within tolerance **and** cloud opacity at most 25/255.
+
+| Seed | Projected samples | Open mouth | Open bend | Open ridge | Canvas checks |
+|---|---:|---:|---:|---:|---:|
+| Aster | 1,867 | 91 | 15 | 34 | 378 |
+| Voyager | 2,168 | 45 | 40 | 10 | 436 |
+| Night | 1,550 | 20 | 8 | 0 | 314 |
+| 123 | 2,414 | 25 | 33 | 12 | 496 |
+| Survey-f82229cb90 | 2,142 | 24 | 29 | 15 | 436 |
+| Survey-c56a77f85c | 2,131 | 39 | 21 | 77 | 432 |
+
+Depth agreed with the anchor for 552 samples, including 538 with open sky along the ray. Another 8,874 first hits were nearer, 2,011 farther and 835 had no local depth. Night's ridge had 153 nearer hits and 37 without local depth. A slope at a grazing angle can shift the sampled hit. These are measurements of individual rays. They cannot establish recognition of a whole landmark or continuous visibility between samples.
+
+Across 519 replacements, 657 paired projections shifted by less than 0.000065 px. Peak same-time eye correction was under 0.265 mm. All 5,533 sampled object identities matched on return. A shorter Aster repeat with the subsequent foreground clipping change matched all 142 direct RGB checks. These instrumented flights include extra renders and readback.
 
 ### Landmark projections
 
