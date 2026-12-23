@@ -5,9 +5,14 @@ import {landingFrame} from '../src/landing.js';
 import {terrainSource} from '../src/refinement.js';
 import {meshHeight,visibleBatch} from '../src/ground.js';
 
-for(const [quality,lat,lon,first] of [['high',.21,1.52,3],['low',.766736,.84918,3],['low',.21,1.52,4],['low',-1.2,1,11]])
-test(quality+' rings from level '+first+' have matching borders, positive areas and complete batches',()=>{
- const source=terrainSource(landingFrame(fromGeo(lat,lon)),seedFromText('Voyager'),21,quality);
+const crest={forward:[0,-1,0],eye:240,focal:1371,diagonal:1.28};
+for(const [quality,lat,lon,first,view] of [
+ ['high',.21,1.52,3],['low',.766736,.84918,3],['low',.21,1.52,4],['low',-1.2,1,11],
+ ['low',.21,1.52,4,crest],['high',.21,1.52,3,crest]
+])
+test(quality+(view?' ridge':'')+' rings from level '+first+' have matching borders, positive areas and complete batches',()=>{
+ const frame=landingFrame(fromGeo(lat,lon)),seed=seedFromText('Voyager');
+ const source=terrainSource(frame,seed,21,quality,view);
  let previous;
  const rings=[];
  for(let l=0;l<21;l++){
@@ -32,6 +37,12 @@ test(quality+' rings from level '+first+' have matching borders, positive areas 
  for(let y=-8192;y<8192;y+=13){
   assert.ok(Number.isFinite(meshHeight(rings,1024,y)));
   assert.notEqual(meshHeight(rings,1024,y),0);
+ }
+ if(view){
+  const overhead=terrainSource(frame,seed,21,quality,{...view,forward:[0,0,-1]});
+  const count=ring=>ring.indices.length;
+  assert.equal(count(rings[3]),count(overhead(3)));
+  assert.ok([9,10,11,12].some(l=>count(rings[l])>count(overhead(l))));
  }
 });
 test('conservative batch test culls fully hidden terrain only',()=>{

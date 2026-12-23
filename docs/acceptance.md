@@ -10,7 +10,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing), [local reentry](#local-reentry) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and two sets of four [default round trips](#default-round-trips) completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
 | C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. A [two-sided flight](#dry-ridge) confirmed a dry Night crest. Visual recognition remains open. |
-| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) differ by at most 1 px in 54 views per preset. [Preset comparisons](#ridge-presets) agree through the moving handoff. Check shimmer during free flight. |
+| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) differ by at most 1 px in 54 views per preset. [Preset comparisons](#ridge-presets) agree through the moving handoff. [Local ridge changes](#local-ridge-changes) include fixed-pose and lateral flight checks. Check reversals after turning away from the build direction. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
@@ -970,20 +970,39 @@ The [moving camera](../tooling/ridge-motion.mjs) followed the worst direction fr
 
 Median draw plus readback over the 96 steps rose from 12.9 to 13.3 ms. In the 16–18 km strip, culling unreachable rings cut submissions from 121,352 triangles in the initial fix to 45,740–67,350 without changing the sampled skyline. All twelve Low color checks passed on descent and ascent. These offscreen comparisons exclude display timing.
 
+## Local ridge changes
+
+The [worker probe](../tooling/ridge-swap-smoke.mjs) used Chrome 159 on Apple M5, Clear, 1920 × 1080 at DPR 1. It approached all six mountains from both sides at 240 m and 1 km clearance. On `6f814d8` the local skyline exceeded the 2 px limit in 22 of 24 High views and all 24 Low views. The largest nearest-edge distances were 11 and 127.91 px respectively. These shifts occurred even though the previous [orbital comparison](#ridge-transitions) passed.
+
+Broad subdivision around ridge lines raised one trial mesh to 2.64 million triangles. Limiting extra subdivisions to likely silhouettes reduced that cost. On Low, checking the cell centre alone still gave a 34 px shift. Matching boundary spacing and checking the corners left one 2.24 px shift at Survey-c56a77f85c. The Low check now also includes the closer adjacent angular sector.
+
+All 96 final pairs passed in both directions. The 48 starting views on Low and High matched the controls exactly. All 1,920 columns had a crest and no holes. At each replacement the eye moved less than 1 µm and each unit basis vector changed by less than 10⁻⁸ in Euclidean length. The cost is concentrated in mountainous views. On Low the maximum active terrain data grew from 3.46 MB to 24.34 MB and peak submitted triangles from 46,182 to 460,210. The table gives maxima over 24 pairs per preset. Terrain data includes CPU vertex, index and tree arrays. Preparation includes idle scheduling and the extra diagnostic draw and readback. The runs overlapped other checks.
+
+| Preset | Shift (px) | Active terrain (MB) | Preparation (ms) | Staged uploads (ms) |
+|---|---:|---:|---:|---:|
+| Low | 2.00 | 24.34 | 1,971.6 | 12.6 |
+| Medium | 1.42 | 27.01 | 2,290.7 | 13.7 |
+| High | 1.42 | 36.28 | 2,325.9 | 15.7 |
+| Ultra | 1.42 | 42.16 | 1,979.8 | 18.0 |
+
+The [lateral flights](../tooling/ridge-flight-smoke.mjs) used Voyager and Survey-f82229cb90 on High and Low. Each of the four 192-step flights moved about 1,055 m before returning within 22 m of the start. Each crossed one live worker exchange and eleven intermediate weights. On `6f814d8` the depth projections missed both adjoining crests by over 2 px in 12 of 1,448,765 cases. The revised flights had no such isolated miss among 1,448,031 samples. Misses on one or both sides fell from 10,044 to 4,048. Occlusion, mesh motion and parallax can all contribute. Worker completion times and camera paths differed slightly.
+
+Fixed columns still had 5,783 one-step reversals above 1 px, down from 6,608. The largest fell from 14 to 3 px. A change at one column can occur as different stones pass through the ray. In self-review of the two separate High color sequences, the skyline stayed connected and the survey valley opened gradually. Voyager showed a square pattern on the lit face. These routes test lateral movement with the original heading. They do not cover every turn, zoom or altitude.
+
 ## Current ridge measurements
 
 High, 1080p, level camera 240 m above each frozen mountain site, lens 1.17. The [ridge probe](../tooling/ridge-error.mjs) supplies the same camera to the builder and the independent dense reference projection. Counts include all rings before culling.
 
 | Seed | Height p95 / max (m) | Ridge p95 / max at 5 m (px) | Ridge p95 / max at 2.5 m (px) | Triangles |
 |---|---:|---:|---:|---:|
-| Aster | 3.13 / 32.93 | 0.74 / 2.50 | 0.74 / 2.50 | 271,808 |
-| Voyager | 2.47 / 122.65 | 0.68 / 1.03 | 1.32 / 1.97 | 687,420 |
-| Night | 3.17 / 75.46 | 0.87 / 1.55 | 0.85 / 1.61 | 452,242 |
-| 123 | 2.51 / 40.99 | 0.71 / 1.00 | 0.74 / 1.00 | 495,080 |
-| Survey-f82229cb90 | 3.23 / 30.21 | 1.02 / 2.11 | 1.03 / 1.86 | 530,946 |
-| Survey-c56a77f85c | 2.73 / 39.79 | 0.87 / 1.12 | 0.93 / 1.12 | 380,350 |
+| Aster | 2.54 / 20.07 | 0.47 / 0.74 | 0.42 / 0.74 | 334,440 |
+| Voyager | 2.45 / 122.65 | 0.62 / 0.73 | 1.08 / 1.97 | 712,436 |
+| Night | 2.13 / 22.52 | 0.43 / 0.61 | 0.55 / 0.61 | 546,858 |
+| 123 | 2.38 / 40.99 | 0.34 / 0.52 | 0.39 / 0.53 | 540,808 |
+| Survey-f82229cb90 | 2.95 / 22.28 | 1.00 / 1.15 | 1.01 / 1.41 | 626,968 |
+| Survey-c56a77f85c | 1.86 / 30.65 | 0.87 / 0.99 | 0.74 / 0.99 | 436,388 |
 
-Both spacings were repeated on all six sites with `aster-3.9`. The first survey site initially stopped the probe because a steep face filled the left side of the view. At 13 columns from −900 through −540 the mesh and dense reference both project above the top edge. The table retains all 61 projections, including those outside the frame. The visible 48 alone give 1.03 px at p95 for each spacing. All columns were visible at the other five sites. Each visible and full profile met the 2 px p95 target. This does not measure a change of representation at a fixed pose.
+Both spacings were repeated on all six sites with `aster-3.13`. The first survey site initially stopped the probe because a steep face filled the left side of the view. At 13 columns from −900 through −540 the mesh and dense reference both project above the top edge. The table retains all 61 projections, including those outside the frame. The visible 48 alone give 1.02 and 1.03 px at p95. All columns were visible at the other five sites. Each visible and full profile met the 2 px p95 target. This does not measure a change of representation at a fixed pose.
 
 ## Terrain baseline
 

@@ -3,6 +3,7 @@
 // independent of generation order. Interior leaves include every neighbor's
 // hanging vertex in their triangle fan.
 import {RADIUS,dot,dryTerrain,elevation} from './world.js';
+import {streamRadius} from './navigation.js';
 import {MESH_END} from './flight.js';
 import {makeRingSource,relief,ringSample} from './landing.js';
 import {basinForSeed,localWaterLevel} from './inland-water.js';
@@ -13,7 +14,53 @@ function nearWatershed(frame,basin){
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
 }
 
-export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
+// Coarse skyline envelopes from the planned centre and either side
+// of the flight corridor. Use the same signed elevation as the mesh.
+function crestWindow(frame,seed,view,quality){
+ if(!view||view.eye>2500)return null;
+ const [x,y]=view.forward,h=Math.hypot(x,y);
+ // Only the high-country relief includes the sharp spine and gully bands.
+ if(h<.45||elevation(frame.d,seed)<=1900)return null;
+ const fx=x/h,fy=y/h;
+ const basin=basinForSeed(seed),datum=relief(frame.d,seed,basin);
+ const sample=(side,depth)=>ringSample(frame,seed,basin,datum,fx*depth+fy*side,fy*depth-fx*side).z;
+ const reach=streamRadius(view.eye);
+ const offsets=[-reach,0,reach];
+ const profiles=offsets.map(offset=>{
+  const eye=sample(offset,0)+view.eye;
+  const slopes=new Float64Array(96).fill(-Infinity);
+  for(let i=0;i<slopes.length;i++){
+   const k=(2*i+1)/slopes.length-1;
+   for(let r=800;r<120000;r*=1.1){
+    slopes[i]=Math.max(slopes[i],(sample(offset+k*r,r)-eye)/r);
+   }
+  }
+  return {offset,eye,slopes};
+ });
+ return (x,y,z,w)=>{
+  const depth=fx*x+fy*y;
+  if(depth<400)return false;
+  const side=fy*x-fx*y;
+  for(const {offset,eye,slopes} of profiles){
+   const sector=.5*slopes.length*(1+(side-offset)/depth);
+   const k=Math.floor(sector);
+   if(k<0||k>=slopes.length)continue;
+   // Allow for an unsampled peak inside this cell, and for angular
+   // variation across the coarse sector. This is a refinement hint.
+   let lower=slopes[k];
+   // Low may stop at a much larger parent cell. Check the nearer
+   // adjacent direction before ruling out a crest across its edge.
+   if(quality==='low'){
+    const neighbor=sector<k+.5?k-1:k+1;
+    lower=Math.min(lower,slopes[neighbor]??Infinity);
+   }
+   if(z+.86*w+10+.0024*depth>eye+depth*lower)return true;
+  }
+  return false;
+ };
+}
+
+export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3,crest=null){
  const basin=basinForSeed(seed),s=2**level,outer=8*s,inner=outer/2;
  const datum=relief(frame.d,seed,basin);
  const index=new Map(),values=[],faces=[],nodes=[],leaves=[],batches=[];
@@ -37,7 +84,8 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
  const inland=low&&first===LOW_INLAND_RING;
  function edgeStep(r){
   if(level===first&&r===inner)return s;
-  if(!low||r>=32768)return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
+  // Both sides of a mountain ring must resolve the same narrow spurs.
+  if(!low||r>=32768||(crest&&r>=512))return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
   if((watershed||inland)&&r<=4096)return Math.max(8,r/128);
   if(r<=256)return 64;
   return Math.max(16,Math.min(r/32,feeder?32:Infinity));
@@ -46,6 +94,7 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
  const station=feeder&&dot(d,feeder.north)*RADIUS-2.4*feeder.length;
  const dx=feeder&&dot(east,feeder.north),dy=feeder&&dot(north,feeder.north);
  const factor=quality==='ultra'?.75:quality==='high'?1:quality==='medium'?2.5:5;
+ const ridges=crest&&level>=7&&level<=15;
  // Nodes are either four child offsets, or [-1, first index, end index, 0].
  function vertex(x,y){
   const k=key(x,y);
@@ -112,6 +161,18 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
    if(lo<0){
     refine=delta>.02||Math.max(line(a),line(b),line(c),line(e),line(m))>=0;
    }else if(distant)refine=lo<w*.03||arid&&delta>range*.002;
+  }
+  if(!refine&&ridges&&w>Math.max(floor,s/128)&&
+    crest(cx,cy,Math.max(z,height(a),height(b),height(c),height(e)),w)){
+   // A narrow spur may miss both diagonals. Sample the four
+   // half-edges too, reusing those vertices if the cell splits.
+   const width=Math.max(.78*range,range-800)/view.focal;
+   const error=.59*width;
+   refine=w>2.45*width&&(delta>error||w>16*width||
+     Math.abs(height(vertex(cx,y))-.5*(height(a)+height(b)))>error||
+     Math.abs(height(vertex(cx,y+w))-.5*(height(e)+height(c)))>error||
+     Math.abs(height(vertex(x,cy))-.5*(height(a)+height(e)))>error||
+     Math.abs(height(vertex(x+w,cy))-.5*(height(b)+height(c)))>error);
   }
   if(refine){
    for(let i=0;i<4;i++)nodes[off+i]=split(x+(i&1)*u,y+(i>>1)*u,u);
@@ -221,7 +282,8 @@ function firstAdaptiveRing(frame,seed,quality){
  return 11;
 }
 export function terrainSource(frame,seed,levels,quality='low',view=null){
+ const crest=crestWindow(frame,seed,view,quality);
  const base=makeRingSource(frame,seed,levels);
  const first=firstAdaptiveRing(frame,seed,quality);
- return l=>l>=first?adaptiveRing(frame,seed,l,quality,view,first):base(l);
+ return l=>l>=first?adaptiveRing(frame,seed,l,quality,view,first,crest):base(l);
 }
