@@ -133,8 +133,8 @@ test('a low orbit descent reaches the selected direction before the destination 
  assert.ok(distance()>1e6);
  el('flight').click();
  let elapsed=0;
- while(probe.nav().alt>=16000&&elapsed<27000){step(50);elapsed+=50;}
- assert.ok(probe.nav().alt>15000&&probe.nav().alt<16000);
+ while(probe.nav().alt>=18000&&elapsed<27000){step(50);elapsed+=50;}
+ assert.ok(probe.nav().alt>17000&&probe.nav().alt<18000);
  assert.ok(distance()<.01);
  assert.match(el('flight-data').textContent,/^Above surface/);
  step(27000-elapsed);

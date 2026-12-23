@@ -1,12 +1,11 @@
-import chromium from '@sparticuz/chromium';
-import {chromium as playwright} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-horizon';
 const alts=(process.env.PLANET_HORIZON_ALT??'13000,10000,8000').split(',').map(Number);
 const phases=(process.env.PLANET_HORIZON_PHASES??'descent').split(',');
 await mkdir(dir,{recursive:true});
-const browser=await playwright.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try {
  const page=await browser.newPage({viewport:{width:640,height:400}});
  const errors=[];
@@ -34,7 +33,8 @@ try {
   }
   for(const p of poses){
    assert.deepEqual(p.camera,poses[0].camera);
-   assert.equal(p.rings>0,p.mode==='near'||p.mode==='normal'&&alt<16000);
+   const limb=alt>=4200&&alt<18000;
+   assert.equal(p.rings>0,p.mode==='near'||p.mode==='normal'&&alt<18000||p.mode==='far'&&limb);
   }
   const composite=await page.evaluate(([alt,phase])=>{
    const g=document.querySelector('canvas').getContext('webgl2');
@@ -60,7 +60,16 @@ try {
   assert.ok(composite.count>1000);
   assert.equal(composite.glError,0);
   assert.equal(composite.above8,0,JSON.stringify({alt,phase,...composite}));
-  if(alt>4200&&alt<16000)assert.equal(poses[3].draws,2*poses[3].rings);
+  if(alt>4200&&alt<16000){
+   // The reflection pass adds a draw below 13 km. Terrain batches
+   // still require equal depth and colour submissions.
+   const reflection=Number(alt<13000);
+   assert.ok(poses[2].draws>reflection);
+   assert.equal(poses[3].draws-reflection,2*(poses[2].draws-reflection));
+  }else if(alt>=16000&&alt<18000){
+   assert.equal(poses[3].draws,poses[1].draws);
+   assert.ok(poses[3].rings<poses[2].rings);
+  }
   samples.push({poses,composite});
  }
  assert.deepEqual(errors,[]);

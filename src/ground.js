@@ -1,7 +1,8 @@
 import {makeTerrainShadow} from './terrain-shadow.js';
 import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
-import {smoothRange} from './flight.js';
+import {MESH_START,smoothRange} from './flight.js';
+import {GLOBAL_EXIT} from './navigation.js';
 import {refineLow,terrainSource,refinedHeight} from './refinement.js';
 import {SWELL_CELLS,SWELL_VECTORS,swellHeight,swellPhases,WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
@@ -52,10 +53,21 @@ export function lastVisibleRing(cameraLocal,count){
  const span=Math.hypot(cameraLocal[0],cameraLocal[1])+1.35*(horizon(altitude)+horizon(12000));
  return Math.max(0,Math.min(count-1,Math.ceil(Math.log2(Math.max(8,span)/8))));
 }
+// Above the tallest summit, a ray at the bottom of the skyline strip
+// must travel this far horizontally before it can touch terrain. Include
+// the eye offset and a radius margin for projecting onto the local grid.
+const LIMB_WIDTH=.032;
+export function firstLimbRing(eye,offset,dip){
+ const sine=Math.min(1,dip+LIMB_WIDTH);
+ const reach=(eye-12000)*Math.sqrt(1/(sine*sine)-1);
+ const halfWidth=(reach/1.003-offset)/Math.SQRT2;
+ return Math.max(0,Math.ceil(Math.log2(Math.max(8,halfWidth)/8)));
+}
 const vert=`#version 300 es
 layout(location=0) in vec3 local;
 layout(location=1) in float oldHeightDelta;
 uniform float previousWeight;
+uniform float flatten;
 layout(location=2) in float terrainHeight;
 layout(location=3) in float signedWaterline;
 layout(location=4) in vec3 localNormal;
@@ -95,14 +107,19 @@ void main(){
  }else{
   localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);
   reliefM=terrainHeight;meshLine=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
+  if(flatten>0.){
+   vec3 planet=worldCamera+tangentToWorld*cameraRelative/6371000.;
+   vec3 drop=(normalize(planet)-planet)*tangentToWorld*(6371000.*flatten);
+   cameraRelative+=drop;localPos+=drop;
+  }
  }
  float z=dot(forwardLocal,cameraRelative);
  // Keep near-plane clipping linear, even for coarse triangles crossing the eye.
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
 }
 `;
-export function visibleBatch({min,max},eye,planes){
- return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-.1);
+export function visibleBatch({min,max},eye,planes,margin=.1){
+ return planes.every(p=>p.reduce((t,n,k)=>t+n*((n>0?max:min)[k]-eye[k]),0)>=-margin);
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
  const program=makeProgram(vert,frag),bindWater=waterUniforms(gl,program);
@@ -110,6 +127,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','shadowBasis','shadowOrigin','shadowDepth','shadowSpan','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky'])u[name]=gl.getUniformLocation(program,name);
  u.wakeCount=gl.getUniformLocation(program,'wakeCount');
+ u.flatten=gl.getUniformLocation(program,'flatten');
+ u.horizonDip=gl.getUniformLocation(program,'horizonDip');
  u.wakeSources=gl.getUniformLocation(program,'wakeSources[0]');
  gl.useProgram(program);
  for(const name of ['swellVectors','swellPhase','swellInfo','swellPatch'])u[name]=gl.getUniformLocation(program,name);
@@ -258,11 +277,20 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   if(!frame||alt>=6500||quality()==='low')return null;
   return shadowMap(rings,[frame.east,frame.north,frame.d].map(axis=>dot(axis,sun)),camera,previousWeight());
  }
- function draw({ridge,reflection,wakes,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
+ function draw({ridge,reflection,wakes,skyline,treeDensity,wind,right,up,forward,lens,w,h,alt,opacity,cameraLocal,seconds,sun,worldCamera,weather,cloudSteps,waveScale,shadow,terrainDetail}){
   lastCounts={rings:0,draws:0,triangles:0};
-  if(!frame||opacity<=0)return;
+  if(!frame||opacity<=0&&!skyline)return;
+  const radius=Math.hypot(...worldCamera);
+  const dip=Math.sqrt(Math.max(0,1-1/(radius*radius)));
+  if(opacity<=0){
+   const highest=dot(forward,worldCamera)+.5*lens*(Math.abs(dot(up,worldCamera))+w/h*Math.abs(dot(right,worldCamera)));
+   if(highest< -(dip+LIMB_WIDTH)*radius*Math.hypot(1,.5*lens,.5*lens*w/h))return;
+  }
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   gl.useProgram(program);
+  const flatten=skyline?smoothRange(MESH_START,GLOBAL_EXIT,alt):0;
+  gl.uniform1f(u.flatten,flatten);
+  gl.uniform2f(u.horizonDip,skyline?dip:-2,LIMB_WIDTH);
   bindWater(seed);
   gl.uniform1f(u.previousWeight,previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
@@ -307,7 +335,11 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.uniform1f(u.height,alt);gl.uniform1f(u.seconds,seconds);gl.uniform1f(u.opacity,opacity);gl.uniform1ui(u.seed,seed);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
   const last=lastVisibleRing(cameraLocal,rings.length);
-  lastCounts.rings=last+1;
+  const first=opacity>0?0:firstLimbRing(eye,Math.hypot(cameraLocal[0],cameraLocal[1]),dip);
+  lastCounts.rings=last+1-first;
+  // The mesh bounds describe full relief. Include possible vertex motion
+  // toward the sphere, scaled by the largest frustum plane normal.
+  const margin=.1+flatten*12000*Math.hypot(1,.5*lens*Math.max(1,w/h));
   const planes=[right,up].flatMap((axis,i)=>[-1,1].map(sign=>
    local(axis.map((v,k)=>v*sign+forward[k]*lens*.5*(i?1:w/h)))));
   const submit=()=>{
@@ -317,7 +349,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
     gl.uniform1i(u.swellPatch,0);
     lastCounts.draws++;lastCounts.triangles+=2*SWELL_CELLS**2;
    }
-   for(let l=last;l>=0;l--){
+   for(let l=last;l>=first;l--){
     const {vao,count,batches}=rings[l];
     gl.bindVertexArray(vao);
     if(!batches){
@@ -331,7 +363,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
      lastCounts.draws++;lastCounts.triangles+=length/3;length=0;
     };
     for(const group of batches){
-     if(!visibleBatch(group,cameraLocal,planes)){flush();continue;}
+     if(!visibleBatch(group,cameraLocal,planes,margin)){flush();continue;}
      if(!length)start=group.start;
      length+=group.count;
     }

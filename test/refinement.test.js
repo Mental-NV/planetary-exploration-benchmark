@@ -37,6 +37,7 @@ test('conservative batch test culls fully hidden terrain only',()=>{
  const bounds={min:[-1,-1,-1],max:[1,1,1]};
  assert.ok(visibleBatch(bounds,[0,0,0],[[1,0,0]]));
  assert.equal(visibleBatch(bounds,[5,0,0],[[1,0,0]]),false);
+ assert.ok(visibleBatch(bounds,[5,0,0],[[1,0,0]],6));
 });
 
 import {stageTransition,replacementField} from '../src/terrain-transition.js';

@@ -46,13 +46,18 @@ test('ring triangulation joins the coarse edge without T-junction vertices',()=>
 });
 
 test('horizon selection bounds distant terrain work conservatively',async()=>{
- const {lastVisibleRing}=await import('../src/ground.js');
+ const {lastVisibleRing,firstLimbRing}=await import('../src/ground.js');
  const low=lastVisibleRing([0,0,2],21);
  const high=lastVisibleRing([0,0,16000],21);
  assert.ok(low<20 && high>=low);
  assert.ok(8*2**low>450000);
  assert.ok(lastVisibleRing([12000,12000,2],21)>=low);
  assert.equal(lastVisibleRing([0,0,2],0),-1);
+ assert.equal(firstLimbRing(12000,0,.06),0);
+ const first=firstLimbRing(16000,0,.071);
+ assert.ok(first>10&&first<high);
+ assert.ok(firstLimbRing(16000,25000,.071)<first);
+ assert.equal(firstLimbRing(16000,50000,.071),0);
 });
 
 test('one terrain source can build stitched rings in any order',async()=>{

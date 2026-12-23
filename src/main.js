@@ -251,8 +251,12 @@ try {
   gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
+  // Both materials share the geometric skyline. A global flight no longer
+  // has an eye in this landing frame, even if its old buffers still exist.
+  const skyline=landing&&!pendingLanding&&!globe&&viewIsolation!=='sky'&&alt>=4200&&alt<GLOBAL_EXIT&&
+   (!flight?.launch||flight.shift===1);
   const wakes=props.wakes(landing,localCamera,alt,treeDensity,quality.value);
-  ground.draw({ridge,reflection,wakes,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
+  ground.draw({ridge,reflection,wakes,skyline,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
   props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
   clouds.end({alt,w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});
@@ -332,8 +336,8 @@ try {
   if(freshLaunch)performance.mark('aster:launch:setup-end');
   let start=performance.now();
   const duration=launch?27000:23000,id=++job,preparing=pendingLanding;
-  // A low orbit can reach the mesh blend before the usual 35% transfer ends.
-  const transferEnd=launch?Math.min(.35,descentTime(startAlt,endAlt,MESH_START)):.35;
+  // Align the eye with the landing frame before the first skyline draw.
+  const transferEnd=launch?Math.min(.35,descentTime(startAlt,endAlt,GLOBAL_EXIT)):.35;
   const guard=preparing?descentTime(startAlt,endAlt,GLOBAL_EXIT):1;
   let held=false,released=false;
   keys.clear();
@@ -446,7 +450,7 @@ try {
   nav.pitch=shot.pitch;nav.roll=shot.roll;nav.grounded=false;solarHours=shot.sunHours;
   render();
   return {phase:tour.phase,alt,hasSea:shot.hasSea,region:shot.region,
-   usingMesh:alt<MESH_START,worldAlt:(Math.hypot(...previousCamera)-1)*RADIUS,
+   usingMesh:ground.counts().rings>0,worldAlt:(Math.hypot(...previousCamera)-1)*RADIUS,
    sunElevation:Math.asin(clamp(dot(unit(previousCamera),currentSun()),-1,1)),
    view:qa?lastView:undefined,site:qa?[...landing.d]:undefined,
    waterline:qa&&alt<MESH_START?ground.waterlineAt(nav.x,nav.y):null,

@@ -8,6 +8,8 @@ out vec4 outColor;
 #include <scene-output>
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds,waveScale,terrainDetail;
+uniform vec2 horizonDip;
+uniform float flatten;
 uniform vec3 detailOffset;
 uniform int wakeCount;
 uniform vec4 wakeSources[8];
@@ -237,6 +239,15 @@ vec3 surfaceReflection(vec3 n,vec3 eye,float r,float damp,float shadow){
 void main(){
  // clip.w is forward distance in metres; reciprocal clip.w is perspective-correct.
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
+ // At grazing angles even a distant summit can project above the
+ // sea-level limb. Let geometry own those pixels throughout the blend.
+ float coverage=opacity;
+ if(opacity<1.&&(!depthOnly||opacity<=0.)){
+  float grazing=dot(normalize(worldCamera),tangentToWorld*normalize(cameraRelative))+horizonDip.x;
+  float limb=smoothstep(-horizonDip.y,-.004,grazing);
+  coverage=mix(limb*(1.-smoothstep(.85,1.,flatten)),1.,opacity);
+  if(coverage<=0.)discard;
+ }
  if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
  vec3 relativeWorld=tangentToWorld*cameraRelative;
@@ -267,7 +278,7 @@ void main(){
   }
  }
 #ifdef EDGE_MASK
- outColor=surfaceMask(waterline);return;
+ outColor=vec4(surfaceMask(waterline).rgb,coverage);return;
 #endif
  float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
  vec3 n=swellPatch?normalize(smoothNormal):normalize(mix(geometric,normalize(smoothNormal),highland*.87));
@@ -597,5 +608,5 @@ void main(){
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
 
- outColor=vec4(sceneOutput(c),opacity);
+ outColor=vec4(sceneOutput(c),coverage);
 }
