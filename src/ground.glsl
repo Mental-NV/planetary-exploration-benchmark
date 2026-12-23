@@ -123,6 +123,16 @@ float rockBand(vec3 p,float pixel,float cell,uint salt){
  ivec3 origin=ivec3(turn*vec3(detailBlock))*int(8192./cell);
  return mix(.5,latticeNoise(turn*p/cell,origin,salt),gain);
 }
+// Drifts run along the prevailing wind, about (-2,0,3). The
+// perpendicular axes change twice as fast. Transform the integer
+// origin too so a new detail block keeps exactly the same phase.
+float snowDrift(vec3 p,float pixel,float cell,uint salt){
+ float gain=1.-smoothstep(.2,.8,8.*pixel/cell);
+ if(gain<=0.)return .5;
+ const mat3 turn=mat3(-2.,6.,0.,0.,0.,8.,3.,4.,0.);
+ ivec3 origin=ivec3(turn*vec3(detailBlock))*int(8192./cell);
+ return mix(.5,latticeNoise(turn*p/cell,origin,salt),gain);
+}
 // Trace a few seconds upstream. Fade between overlapping tracks before
 // restarting either one so bends cannot stretch the foam indefinitely.
 vec3 driftMaterial(vec3 p,float pixel){
@@ -284,7 +294,7 @@ float fracture(vec2 meters,ivec2 block,float pixel,float cell,float warp,uint sa
  float gain=1.-smoothstep(.013,.072,pixel/cell);
  if(gain<=0.)return 0.;
  vec2 p=meters*vec2(.5,1.)/cell-.5,f=fract(p);
- ivec2 id=ivec2(floor(p))+block*ivec2(4096./cell,8192./cell);
+ ivec2 id=ivec2(floor(p))+block*ivec2(128./cell,256./cell);
  float shade=0.,aa=.002+.7*pixel/cell;
  for(int i=0;i<4;i++){
   ivec2 offset=ivec2(i&1,i>>1);
@@ -423,6 +433,13 @@ void main(){
    fabric=rockBand(cracks,pixel*1.8,32.,1489u);
    ribs=mix(ribs,.52*joints+.48*fabric,mountain);
    grains=mix(grains,fabric,mountain*.45);
+  }
+  float driftBand=.5,rippleBand=.5;
+  if(frost>0.){
+   vec3 driftPos=floorMeters+vec3(19.,-11.,26.)*(patches-.5);
+   driftBand=snowDrift(driftPos,pixel,128.,1511u);
+   rippleBand=snowDrift(driftPos+vec3(3.,-4.,5.)*(driftBand-.5),pixel,32.,1517u);
+   ribs=mix(ribs,driftBand,max(zones.y,zones.z));
   }
   float mineral=.31*patches+.27*ribs+.26*grains+.16*speck;
   float lush=smoothstep(.86,1.24,base.g/max(.001,base.r));
@@ -567,40 +584,55 @@ void main(){
    roughness=mix(roughness,mix(.92,.56,facets),talus);
   }
   if(frost>0.){
+   n=normalize(mix(n,normalize(smoothNormal),.96*zones.z));
    vec3 normal=tangentToWorld*n;
    float steep=1.-clamp(dot(normal,wNormal),0.,1.);
    float pole=(normal.y-wNormal.y)*sign(wNormal.y);
-   float powder=terrainBand(floorMeters,pixel,.0625,1129u);
-   float crystals=terrainBand(floorMeters,pixel,.0078125,1133u);
+   float powder=soilBand(soilPos,pixel,16,1129u);
+   float crystals=soilBand(soilPos,pixel,128,1133u);
+   speck=soilBand(soilPos,pixel,4,256u);
+   grains=terrainBand(floorMeters,pixel,4.,315u);
    float drift=.38*patches+.27*ribs+.21*grains+.14*speck;
-   float snow=zones.y+.91*(drift-.5)+.22*pole-.95*steep;
-   float packed=smoothstep(.22,.72,.48*speck+.52*powder);
+   // Catch looser snow on slopes facing downwind. Windward ridges
+   // lose snow and expose a harder crust.
+   float lee=dot(normal-wNormal,vec3(-.587,0.,.81));
+   float snow=zones.y+.91*(drift-.5)+.22*pole-.95*steep+.31*lee;
+   float crest=smoothstep(.32,.68,.67*driftBand+.33*rippleBand+.19*lee);
+   float packed=smoothstep(.22,.72,.38*speck+.39*powder+.23*(1.-crest));
    vec3 dust=mix(vec3(.74,.82,.86),vec3(.48,.63,.71),packed);
    dust*=.68+.46*crystals+.18*powder;
    float snowCover=smoothstep(.22,.88,snow);
    vec3 bedrock=mix(vec3(.086,.079,.081),vec3(.31,.28,.24),mineral);
    vec3 frozen=mix(bedrock,dust,snowCover);
-   float height=.024*speck+.008*powder+.002*crystals;
+   float height=(.34*(crest-.5)+.13*(rippleBand-.5))*snowCover+.024*speck+.008*powder+.002*crystals;
    float bare=0.;
    if(zones.z>0.){
     // Broad crevasses, smaller splits and hairline cracks all remain
     // fixed to the glacier as new triangles arrive underneath it.
     // Choose once per basin so no projection seam can cross the ice.
     vec3 axis=abs(glacier.xyz);
-    vec2 p=floorMeters.xz;
-    ivec2 block=detailBlock.xz;
-    if(axis.z>max(axis.x,axis.y)){p=floorMeters.xy;block=detailBlock.xy;}
-    else if(axis.x>axis.y){p=floorMeters.yz;block=detailBlock.yz;}
+    // A 256 m block contains whole cells even at the coarsest scale.
+    ivec3 tile=(soilAnchor+ivec3(128))>>8;
+    vec3 localIce=soilPos+vec3(soilAnchor-tile*256);
+    vec2 p=localIce.xz;
+    ivec2 block=tile.xz;
+    if(axis.z>max(axis.x,axis.y)){p=localIce.xy;block=tile.xy;}
+    else if(axis.x>axis.y){p=localIce.yz;block=tile.yz;}
     float split=fracture(p,block,pixel,128.,.09*(ribs-.5),1670u);
     float crack=fracture(p.yx,block.yx,pixel,8.,.06*(grains-.5),721u);
     float hair=fracture(p,block,pixel,.5,.08*(powder-.5),871u);
     float fissure=max(split,max(.78*crack,.55*hair));
     bare=zones.z*(1.-smoothstep(.61,.88,drift+.21*zones.y+.11*powder-.3*fissure));
     vec3 core=mix(vec3(.028,.155,.245),vec3(.36,.67,.73),smoothstep(.21,.76,.53*grains+.47*speck));
+    // Flecks of trapped air brighten bands of cloudy ice. Resolve
+    // individual inclusions only within a few metres of the surface.
+    float air=soilBand(soilPos,pixel,64,1147u);
+    float flecks=smoothstep(.57,.84,air+.19*(powder-.5));
     core*=.72+.24*crystals+.32*powder;
+    core=mix(core,vec3(.69,.87,.94),flecks*(.16+.29*speck));
     core=mix(core,vec3(.006,.042,.085),fissure);
     frozen=mix(frozen,core,bare);
-    height=mix(height,.34*grains+.037*speck+.002*powder-.005*hair-.036*crack-.51*split,bare);
+    height=mix(height,.34*grains+.037*speck+.002*powder+.0012*crystals-.005*hair-.036*crack-.51*split,bare);
    }
    microHeight=mix(microHeight,height,smoothstep(0.,.1,frost));
    moisture=bare;

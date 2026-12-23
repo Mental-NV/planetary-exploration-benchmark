@@ -4,11 +4,20 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {launchBrowser,demoURL} from './headless-browser.mjs';
 import {BIOMES} from '../src/biomes.js';
-import {fromGeo} from '../src/world.js';
+import {fromGeo,seedFromText} from '../src/world.js';
+import {basinForSeed,glacierCenter,watershedDirection} from '../src/inland-water.js';
 import {landingFrame,localDirection} from '../src/landing.js';
 import {sites} from './ridge-sites.mjs';
 
 const scree=process.env.PLANET_SCREE==='1';
+const snow=process.env.PLANET_SNOW==='1';
+const frozen=snow?['123','Voyager'].flatMap(seed=>{
+ const b=basinForSeed(seedFromText(seed));
+ const at=(s,x)=>watershedDirection(b,glacierCenter(b,s)+x,2.4*b.length+s);
+ return [['ice-'+seed,at(b.terminus+1010,0),1.42,false,'morning',seed],
+  ['snow-'+seed,at(6300,-4900),1.42,false,'morning',seed]];
+}):[];
+const fixed=snow||scree;
 const dry=landingFrame(fromGeo(-3.5*Math.PI/180,104.5*Math.PI/180));
 const bench=localDirection(landingFrame(sites[0][1]),2200,0);
 const talus=[
@@ -20,7 +29,7 @@ const talus=[
 const dir=process.env.PLANET_EVIDENCE??'evidence/floor';
 // Compare the same ground points in each image. A material that sticks
 // to the camera would give a better match at the original pixel instead.
-async function trackFloor({site,seed}){
+async function trackFloor({site,seed,spacing}){
  const {RADIUS,scale,fromGeo,unit,seedFromText}=await import('/src/world.js');
  const {localDirection,landingFrame,relief}=await import('/src/landing.js');
  const {projectMarker,worldToSite,rebaseView}=await import('/src/navigation.js');
@@ -29,7 +38,7 @@ async function trackFloor({site,seed}){
  const first=p.view(),origin=landingFrame(unit(first.eye)),points=[];
  const look={yaw:.63,pitch:1.42,roll:0},distance=2/Math.tan(look.pitch);
  for(let i=-20;i<=20;i++)for(let j=-20;j<=20;j++){
-  points.push(localDirection(origin,distance*Math.sin(look.yaw)+i*.018,distance*Math.cos(look.yaw)+j*.018));
+  points.push(localDirection(origin,distance*Math.sin(look.yaw)+i*spacing,distance*Math.cos(look.yaw)+j*spacing));
  }
  function read(){
   p.redraw();
@@ -76,7 +85,7 @@ try{
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('h');
- for(const [name,site,pitch,plants,light='morning',seed='Aster'] of scree?talus:[
+ for(const [name,site,pitch,plants,light='morning',seed='Aster'] of snow?frozen:scree?talus:[
   ['stand','temperate',.32,true],['moss','temperate',.84,true],['floor','temperate',1.42,false],
   ['tropical','tropical',.62,true],['tropical-floor','tropical',1.42,false,'noon'],['desert','desert',1.42,false],
   ['meadow','land',.21,true],['turf','land',1.42,false],['grassland','grass',.6,true],['soil','grass',1.42,false]
@@ -124,7 +133,7 @@ try{
   assert.deepEqual(row.stats.resolution,[1920,1080]);
   assert.equal(row.stats.quality,'high');
   await page.screenshot({path:dir+'/'+name+'.png'});
-  if(['moss','meadow','slope','apron','dune'].includes(name)&&process.env.PLANET_CLIPS==='1'){
+  if(['moss','meadow','slope','apron','dune','ice-123','snow-123'].includes(name)&&process.env.PLANET_CLIPS==='1'){
    const path=dir+'/'+(name==='moss'?'walk':name+'-walk');
    await mkdir(path,{recursive:true});
    sample.frames=[];
@@ -136,17 +145,18 @@ try{
      p.freezeAt(35+i/24);
      return {data:canvas.toDataURL('image/png').split(',')[1],clearance:p.eyeClearance(),
       error:canvas.getContext('webgl2').getError()};
-    },scree?Math.min(i,95-i):i);
+    },fixed?Math.min(i,95-i):i);
     assert.ok(Math.abs(clearance-2)<.01);assert.equal(error,0);
     const bytes=Buffer.from(data,'base64');
     sample.frames.push(createHash('sha256').update(bytes).digest('hex'));
-    if(scree&&i>=48)assert.equal(sample.frames[i],sample.frames[95-i]);
+    if(fixed&&i>=48)assert.equal(sample.frames[i],sample.frames[95-i]);
     await writeFile(path+'/'+i+'.png',bytes);
    }
    assert.ok(new Set(sample.frames).size>=48);
   }
-  if(scree?!plants:['floor','turf','soil'].includes(name)){
-   sample.track=await page.evaluate(trackFloor,{site:BIOMES[site]??site,seed});
+  if(fixed?!plants:['floor','turf','soil'].includes(name)){
+   // On steep ice the uphill side is close enough to leave the lens.
+   sample.track=await page.evaluate(trackFloor,{site:BIOMES[site]??site,seed,spacing:snow?.009:.018});
    console.log('reframe',sample.track.reframe);
   }
  }
@@ -154,7 +164,7 @@ try{
  for(const {name,track} of samples){
   if(!track)continue;
   assert.equal(track.error,0);assert.ok(track.eyeShift<.001);
-  if(scree&&process.env.PLANET_RECORD==='1')continue;
+  if(fixed&&process.env.PLANET_RECORD==='1')continue;
   for(const step of track.moves){
    assert.ok(step.tracked<step.screen/2&&step.tracked<step.shift/2,name+' motion');
   }

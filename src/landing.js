@@ -1,6 +1,6 @@
 import {RADIUS, scale, unit, add, cross, dot, elevation, naturalRelief} from './world.js';
 
-import {basinForSeed,basinBed,localWaterLevel,waterlineFor} from './inland-water.js';
+import {basinForSeed,basinBed,glacierCover,localWaterLevel,waterlineFor} from './inland-water.js';
 
 export const RING_STRIDE=10;
 export function landingFrame(d){
@@ -55,8 +55,9 @@ export function makeRingSource(frame,seed,levels=21){
   const previous=samples.get(key);if(previous)return previous;
   const {q:d,m,z,h,water,line}=ringSample(frame,seed,basin,datum,x,y);
   let n=d;
-  if(h>1780&&water===0){
-   const cell=landingFrame(d),step=78;
+  const ice=h>200&&glacierCover(d,basin)>0;
+  if((h>1780||ice)&&water===0){
+   const cell=landingFrame(d),step=ice?8:78;
    const gradX=(relief(localDirection(cell,step,0),seed,basin)-relief(localDirection(cell,-step,0),seed,basin))/(2*step);
    const gradY=(relief(localDirection(cell,0,step),seed,basin)-relief(localDirection(cell,0,-step),seed,basin))/(2*step);
    n=unit(add(d,add(scale(cell.east,-gradX),scale(cell.north,-gradY))));

@@ -100,15 +100,21 @@ try{
  if(control){
   const match=rows=>rows.map(({view,env,count})=>({view,env,count}));
   assert.deepEqual(match(rows),match(control.rows));
-  const strength=sample=>sample.filter(r=>r.seed!=='123').flatMap(r=>r.modulation).reduce((a,b)=>a+b,0);
-  assert.ok(strength(rows)<.5*strength(control.rows),'repeating grid on exposed rock');
+  const snow=process.env.PLANET_SNOW==='1';
+  const strength=sample=>sample.filter(r=>(r.seed==='123')===snow).flatMap(r=>r.modulation).reduce((a,b)=>a+b,0);
+  assert.ok(strength(rows)<.5*strength(control.rows),'repeating grid on '+(snow?'snow':'exposed rock'));
   for(const [i,r] of rows.entries()){
    const ref=control.rows[i];
-   if(r.seed==='Voyager'){
-    assert.ok(Math.max(...r.modulation)<.03,'repeating grid on Voyager');
-    assert.ok(r.contrast>=ref.contrast,'loss of detail on Voyager');
+   if(r.seed===(snow?'123':'Voyager')){
+    assert.ok(Math.max(...r.modulation)<.03,'repeating grid on '+r.seed);
+    assert.ok(r.contrast>=ref.contrast,'loss of detail on '+r.seed);
    }
-   if(r.seed==='123')assert.deepEqual(r.hist,ref.hist,'snow control');
+   if(!snow&&r.seed==='123')assert.deepEqual(r.hist,ref.hist,'snow control');
+   if(snow&&r.seed!=='123'){
+    // Patches of snow can also be present on a mostly bare ridge.
+    assert.ok(Math.max(...r.modulation)<.03,'repeating grid on '+r.seed);
+    assert.ok(Math.abs(r.contrast/ref.contrast-1)<.01,'rock contrast on '+r.seed);
+   }
   }
  }
 }finally{
