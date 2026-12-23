@@ -21,10 +21,23 @@ test('deduplicates renderer sequences without counting shared timestamps as dist
  assert.equal(descent.distinctBeginFrames,4);
  assert.equal(descent.distinctFeedbackTimestamps,3);
  assert.deepEqual(descent.beginFrameSources,[18,19]);
- assert.deepEqual(descent.feedbackTimeGaps,{medianMs:10,p95Ms:10,maxMs:10});
+ assert.deepEqual(descent.feedbackTimeGaps,{medianMs:10,p95Ms:10,p99Ms:10,maxMs:10,
+  over33ms:0,over50ms:0,over100ms:0});
  assert.deepEqual(descent.reporterStateCombinations,{'STATE_PRESENTED_ALL+STATE_PRESENTED_PARTIAL':1,unmatched:3});
  assert.equal(ascent.distinctBeginFrames,1);
  assert.equal(ascent.feedbackTimeGaps.medianMs,null);
+});
+test('phase counts retain pipeline drops with no presentation feedback',()=>{
+ const phase=(dir,start)=>['start','end'].map((m,i)=>({name:'aster:'+dir+':'+m,pid:3,tid:5,ts:start+i*300000}));
+ const events=[...phase('descent',0),...phase('ascent',400000),
+  reporter('STATE_DROPPED'),feedback(1000,7),feedback(51000,8),feedback(151001,9)];
+ const {descent,ascent}=analyzePresentationTrace({traceEvents:events},true);
+ assert.deepEqual(descent.pipelineReportsByStart,{STATE_DROPPED:1});
+ assert.equal(descent.distinctBeginFrames,3);
+ assert.equal(descent.feedbackTimeGaps.over33ms,2);
+ assert.equal(descent.feedbackTimeGaps.over50ms,1);
+ assert.equal(descent.feedbackTimeGaps.over100ms,1);
+ assert.deepEqual(ascent.pipelineReportsByStart,{});
 });
 test('rejects missing or cross-renderer markers',()=>{
  assert.throws(()=>analyzePresentationTrace({traceEvents:[]}),/Expected one/);

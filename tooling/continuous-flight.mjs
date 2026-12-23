@@ -3,6 +3,7 @@ import {chromium as playwright} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {observeGL} from './gl-observer.mjs';
 import {blendCoverage} from './blend-coverage.mjs';
+import {flightCadence} from './flight-cadence.mjs';
 import {RADIUS,unit,dot,cross} from '../src/world.js';
 import {mkdir,open,writeFile} from 'node:fs/promises';
 const dir=process.env.PLANET_EVIDENCE??'/tmp/aster-continuous';
@@ -62,7 +63,8 @@ try {
   const ext=g.getExtension('WEBGL_debug_renderer_info');
   return {...window.planetProbe.stats(),framebuffer:[g.drawingBufferWidth,g.drawingBufferHeight],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
     renderer:ext?g.getParameter(ext.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER),
-    browser:navigator.userAgent,visibility:document.visibilityState,seed:document.querySelector('#seed').value,weather:document.querySelector('#weather').value};
+    browser:navigator.userAgent,visibility:document.visibilityState,screen:[screen.width,screen.height],
+    focused:document.hasFocus(),seed:document.querySelector('#seed').value,weather:document.querySelector('#weather').value};
  });
  assert.equal(config.quality,quality);
  if(weather!==undefined)assert.equal(config.weather,weather);
@@ -84,7 +86,8 @@ try {
    if(!moving)return;
    const nav=window.planetProbe.nav();
    const snapshot=walk?{view:planetProbe.view(),clearance:planetProbe.eyeClearance(),grounded:nav.grounded}:null;
-   samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase,...snapshot});
+   samples.push({ms:now,observed:performance.now(),alt:nav.alt,phase:nav.phase,...snapshot,
+    foreground:traceMode?document.hasFocus()&&!document.hidden:undefined});
    if(traceMode){
     const {phase,alt}=nav;
     if(phase!==phaseWas){
@@ -277,12 +280,7 @@ try {
   assert.equal(await page.evaluate(()=>window.contextLosses),0);
  }
 
- function summarize(phase,lo=0,hi=Infinity){
-  const frames=samples.filter(s=>s.phase===phase&&s.alt>=lo&&s.alt<=hi);
-  const delta=frames.slice(1).map((f,i)=>f.ms-frames[i].ms).sort((a,b)=>a-b);
-  const pct=p=>delta.length?delta[Math.ceil(p*delta.length)-1]:null;
-  return {frames:frames.length,p50Ms:pct(.50),p95Ms:pct(.95),p99Ms:pct(.99),over33ms:delta.filter(x=>x>33.4).length};
- }
+ const summarize=(...args)=>flightCadence(samples,...args);
  let launchTiming=null;
  if(traceMode){
   const names=['click','setup-start','setup-end','first-motion-submitted'];
@@ -308,6 +306,7 @@ try {
   launchTiming={warmup,launchDelay,launchFallback,siteReadyMs:ready-click,readyBeforeBlendMs:blend-ready,guardHeld:hold!==undefined,clickToSetupMs:start-click,setupMs:end-start,setupEndToMotionSubmissionMs:draw-end,clickToMotionSubmissionMs:draw-click};
  }
  const result={revision,launchTiming,resolutionMode:fixed1080?'fixed-1920x1080':'preset-scaling',mode:traceMode?'chrome-trace-without-readback-or-recording':statsOnly?'rAF-cadence-without-recording':'functional-evidence-with-recording',config,errors,ground,orbit,verifiedPixels:orbitPixels?orbitPixels.length/3:0,marks,
+  motion:summarize(),backgroundSamples:traceMode?samples.filter(s=>s.phase!=='idle'&&!s.foreground).length:null,
   descent:summarize('descent'),descentBlend:summarize('descent',4200,16000),
   ascent:summarize('ascent'),ascentBlend:summarize('ascent',4200,16000),
   blendCoverage:{descent:blendCoverage(samples,'descent'),ascent:blendCoverage(samples,'ascent')},

@@ -14,28 +14,36 @@ function gapStats(timestamps){
  const sorted=[...timestamps].sort((a,b)=>a-b);
  const gaps=sorted.slice(1).map((t,i)=>(t-sorted[i])/1000).sort((a,b)=>a-b);
  const pct=p=>gaps.length?gaps[Math.ceil(p*gaps.length)-1]:null;
- return {medianMs:pct(.5),p95Ms:pct(.95),maxMs:pct(1)};
+ const over=ms=>gaps.filter(x=>x>ms).length;
+ return {medianMs:pct(.5),p95Ms:pct(.95),p99Ms:pct(.99),maxMs:pct(1),
+  over33ms:over(33.3),over50ms:over(50),over100ms:over(100)};
 }
 
-export function analyzePresentationTrace({traceEvents:events}){
+export function analyzePresentationTrace({traceEvents:events},wholePhase=false){
  if(!Array.isArray(events))throw TypeError('Expected Chrome traceEvents');
  const directions=['descent','ascent'];
- const windows=directions.map(direction=>({direction,start:oneMarker(events,enter(direction)),end:oneMarker(events,exit(direction))}));
+ const windows=directions.map(direction=>({direction,
+  start:oneMarker(events,wholePhase?'aster:'+direction+':start':enter(direction)),
+  end:oneMarker(events,wholePhase?'aster:'+direction+':end':exit(direction))}));
  if(windows.some(({start,end})=>!sameThread(start,end)||start.ts>=end.ts)||
   !sameThread(windows[0].start,windows[1].start)||windows[0].end.ts>=windows[1].start.ts)
-  throw Error('Terrain blend markers do not describe one ordered renderer thread');
+  throw Error('Flight markers do not describe one ordered renderer thread');
  const renderer=windows[0].start;
  const feedback=events.filter(e=>e.name==='AnimationFrame::Presentation' && sameThread(e,renderer) && Number.isFinite(e.ts));
  const states=new Map();
  for(const e of events){
   const f=e.args?.frame_reporter;
   if(e.name!=='PipelineReporter'||e.ph!=='b'||e.pid!==renderer.pid||!f||typeof f.state!=='string')continue;
+  for(const window of windows)if(e.ts>=window.start.ts&&e.ts<window.end.ts){
+   const counts=window.reports??={};
+   counts[f.state]=(counts[f.state]??0)+1;
+  }
   const key=frameKey(f.frame_source,f.frame_sequence);
   if(!key)continue;
   if(!states.has(key))states.set(key,new Set());
   states.get(key).add(f.state);
  }
- return Object.fromEntries(windows.map(({direction,start,end})=>{
+ return Object.fromEntries(windows.map(({direction,start,end,reports})=>{
   const inWindow=feedback.filter(e=>e.ts>=start.ts&&e.ts<end.ts).sort((a,b)=>a.ts-b.ts);
   const frames=new Map();
   let invalidFeedback=0;
@@ -53,6 +61,7 @@ export function analyzePresentationTrace({traceEvents:events}){
   }
   return [direction,{
    durationMs:(end.ts-start.ts)/1000,
+   pipelineReportsByStart:reports??{},
    feedbackEvents:inWindow.length,
    invalidFeedback,
    duplicateSequenceEvents:inWindow.length-invalidFeedback-frames.size,
