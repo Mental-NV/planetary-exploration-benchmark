@@ -1,5 +1,4 @@
 import {approachPitch,routeDirection,transferLook,descentTime,MESH_START,smoothRange as ease} from './flight.js';
-import {STAGED_PROPS_MAX_OFFSET} from './surface-props.js';
 import {WORLD_VERSION,watershedDirection,waterUniforms,basinForSeed,localWaterLevel,orbitalDatum,basinShape,riverCenter,riverHalfWidth,riverSurface} from './inland-water.js';
 import {RADIUS,ORBIT_ALTITUDE,clamp,scale,cross,dot,unit,fromGeo,toGeo,add,lerp,flightAltitude,seedFromText} from './world.js';
 import {landingFrame,landingPoint,relief,localDirection} from './landing.js';
@@ -766,18 +765,15 @@ try {
    Object.assign(nav,rebaseView(before,target,nav));
    heightBias=walking?0:projected-alt;biasFullAt=Math.min(alt,REBASE_MIN_ALTITUDE);
    preserveFirstEye=true;
-   // Install the foliage before drawing the first frame from this terrain.
-   // This is an atomic visual update, not a guarantee of zero CPU hitch.
-   // The staged origin must still cover all visible geometry at commit.
-   // If it is late or the eye moved too far, place props synchronously.
-   const useStaged=preparedProps&&Math.hypot(x,y)<=STAGED_PROPS_MAX_OFFSET;
-   props.setSite(landing,seed,ground.finalHeight,useStaged?[0,0]:[x,y],useStaged?preparedProps:null);
+   // Each band needs a complete footprint before the first draw.
+   const propSources=props.setSite(landing,seed,ground.finalHeight,[x,y],preparedProps);
+   const useStaged=Object.values(propSources).every(source=>source==='worker');
    const propsDone=streamTrace?performance.now():0;
    if(swapMark)performance.mark(swapMark+(useStaged?':staged':':fallback'));
    const correction=heightBias, moving=Math.hypot(nav.vx,nav.vy)>.04;
    const oldX=Math.hypot(...worldToSite(before,relief(before.d,seed),priorEye).slice(0,2));
    render();
-   if(qa)lastSwap={correction,moving,oldX,walking,projected,stagedProps:!!useStaged,stagePropsAvailable:!!preparedProps,stageAnchorMeters:Math.hypot(x,y),firstProps:props.counts().instances,priorView,nextView:lastView};
+   if(qa)lastSwap={correction,moving,oldX,walking,projected,propSources,stagedProps:useStaged,stagePropsAvailable:!!preparedProps,stageAnchorMeters:Math.hypot(x,y),firstProps:props.counts().instances,priorView,nextView:lastView};
    if(streamTrace&&streamTrace.swaps.length<100)streamTrace.swaps.push({start:swapStart,propsDone,done:performance.now(),walking,oldX});
    if(swapMark)performance.mark(swapMark+':draw-submitted');
   },{budgeted:true,waitForProps:walking});

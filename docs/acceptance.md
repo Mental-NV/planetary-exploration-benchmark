@@ -35,6 +35,20 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor) and [glacier surface](#glacier-surface) have motion checks. Scree and full route comparisons remain open. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
 
+### Moving vegetation windows
+
+The [landmark journey](../tooling/landmark-journey.mjs) on `bfd171f` covered 1,007 m on foot and 50,041 m out and 50,048 m back in low flight on Aster. It returned within 6.77 m of the flight start and retained the pin through ascent. The largest eye correction across 88 swaps was below 1 mm. All 88 exceeded the previous 28 m limit for using prepared vegetation.
+
+For a shorter comparison, each run walked 1 km and flew two 5.5 km legs on Aster in headless Chrome 159 on Apple M5, High 1920 × 1080, Partly cloudy. Times measure the terrain commit through placement and instance upload submission. Each entry gives nearest-rank p50 and maximum in ms for one run.
+
+| Phase | Swaps per run | `bfd171f` | Independent windows |
+|---|---:|---:|---:|
+| Walk | 6 | 56.8 / 196.1 | 9.2 / 11.6 |
+| Outbound | 4 | 52.8 / 61.0 | 10.3 / 21.9 |
+| Inbound | 3 | 52.2 / 58.0 | 12.9 / 42.3 |
+
+On the revised walk, all six swaps used worker trees and stones with cached saplings and ground cover. On the return visit each build reproduced all checked instances within 60 m of its flight start (1,133 on the original and 1,135 on the revision). The two starts differed slightly because of input timing. The [paired readbacks](../tooling/props-swap-pixels.mjs) matched exactly on 12 fixed poses, including mixed sources and fully cached placements. Other checks shared the device. Browser callback gaps still reached 166.8 ms on the revision, including time outside swaps. Displayed FPS remains unverified.
+
 ### Glacier surface
 
 The [glacier probe](../tooling/glacier-smoke.mjs) used High 1920 × 1080, Clear in Chrome 159 on Apple M5. Against `64d0730`, both face and margin views improved in self-review. Blue ice, exposed rock, pale snow and the margin are distinguishable. The first fracture pattern produced conspicuous loops. The revised pattern uses tapered splits, though the spacing still looks regular in places. Powder detail on the adjacent slopes is subtle.

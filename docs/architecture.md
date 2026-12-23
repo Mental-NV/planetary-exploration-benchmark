@@ -62,6 +62,8 @@ The director checks that one coastal site can host both the 7 m sea pass and the
 
 The younger trees occupy a separate 8 m lattice within a 510 m radius. Their density follows the same 152 m noise field as the main forest. The extra branch pass ends at 55% of the mature tree range. Small plants use the 3 m lattice. Reeds require a dry margin 0.15–2.8 m above the waterline. Fallen wood follows the contour on gentle ground. Grass, reeds and shrubs sample the cached canopy shadow at their vertices.
 
+On terrain replacement, forest, grove, ground cover and stone windows have independent reuse limits of 460, 104, 28 and 180 m. Each limit leaves a margin between the visible radius and the edge of the generated area. The renderer first tries the worker's prepared window, then the last complete window of planet cells for that seed and band. It measures the latter offset by the chord between unit directions scaled by the planet radius. It recomputes local coordinates, heading and root height from the original cells and incoming triangles. A miss rebuilds just the affected band before the first draw. Releasing the site clears the renderer's cell cache.
+
 ## Diagnostics and recovery
 
 Quality presets control buffer density and sampling. Opt-in adaptive resolution changes the linear scale by ten percentage points between 60% and 100%. A counter drops the scale after 12 slow intervals above 23 ms and a separate counter raises it after 120 fast intervals below 18 ms. Fixed-buffer QA disables feedback. The overlay distinguishes render-call intervals from GPU timer queries. Display performance requires [separate measurements](test-method.md#native-performance). Context loss stops updates and offers a reload to recreate resources.

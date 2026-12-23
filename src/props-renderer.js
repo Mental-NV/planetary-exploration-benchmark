@@ -1,5 +1,5 @@
 import {dot,cross,unit} from './world.js';
-import {shapes,visibleAt,propBands,scatterSurface,makePropCellCache,makePropMesh} from './surface-props.js';
+import {shapes,visibleAt,propBands,scatterSurface,rebaseSurface,makePropCellCache,makePropMesh} from './surface-props.js';
 import {trees,saplings} from './tree-mesh.js';
 import {groundCover} from './ground-cover.js';
 // Keep each preset as a prefix so shadows can still draw it in one call.
@@ -227,7 +227,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  function releaseSite(){
   if(!prepared)return;
-  prepared=null;sampleHeight=null;pending.clear();shadowCache=null;
+  prepared=null;sampleHeight=null;pending.clear();cells.clear();shadowCache=null;
   for(const key of Object.keys(anchors))delete anchors[key];
   for(const item of items){
    item.count=item.lowCount=item.midCount=0;item.groups=[];
@@ -239,8 +239,10 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   if(prepared===frame)return;
   prepared=frame;siteSeed=seed;sampleHeight=meshHeight;
   pending.clear();
-  for(const key of Object.keys(propBands))anchors[key]=[...anchor];
-  upload(staged??scatterSurface(frame,seed,meshHeight,anchor,undefined,cells),shapes);
+  const site=rebaseSurface(frame,seed,meshHeight,anchor,cells,staged);
+  Object.assign(anchors,site.anchors);
+  upload(site.values,shapes);
+  return site.sources;
  }
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){

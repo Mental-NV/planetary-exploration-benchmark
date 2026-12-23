@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import {launchBrowser} from './headless-browser.mjs';
 import {RADIUS,seedFromText,unit,dot,cross,fromGeo,scale,toGeo} from '../src/world.js';
 import {landingFrame,localDirection,relief} from '../src/landing.js';
-import {relativeToWorld,projectMarker} from '../src/navigation.js';
-import {propBands} from '../src/surface-props.js';
+import {projectMarker} from '../src/navigation.js';
+import {identities} from './instance-identities.mjs';
 import {basinForSeed,watershedDirection,riverCenter,riverHalfWidth,orbitalDatum} from '../src/inland-water.js';
 import {findDestination,findMountainVista} from '../src/destinations.js';
 import {sunAtHour} from '../src/tour.js';
@@ -22,23 +22,6 @@ const sites={
  night:findDestination(night,night,seed,'Grassland').direction
 };
 const metres=(a,b)=>RADIUS*Math.atan2(Math.hypot(...cross(a,b)),dot(a,b));
-
-// Invert planetCells at the observed root. The interior jitter leaves
-// enough distance to the cell edges to identify even 3 m grass cells.
-function identities(arrival,origin){
- const result=new Map(),frame=landingFrame(arrival.point),datum=relief(frame.d,seed);
- for(const [kind,x,y,z,size,yaw,variation] of arrival.instances){
-  const d=unit(relativeToWorld(frame,datum,x,y,z+.03));
-  if(metres(origin,d)>100)continue;
-  const {key,spacing}=Object.values(propBands).find(b=>b.kinds.includes(kind));
-  const [lat,lon]=toGeo(d),step=spacing/RADIUS,row=Math.floor((lat+Math.PI/2)/step);
-  const cols=Math.round(2*Math.PI*Math.cos((row+.5)*step-Math.PI/2)/step);
-  const col=Math.floor((lon+Math.PI)*cols/(2*Math.PI)),id=[key,row,col].join('/');
-  assert.ok(!result.has(id),id);
-  result.set(id,{kind,size,variation,d,yaw});
- }
- return result;
-}
 
 const browser=await launchBrowser(),errors=[],runs=[];
 try{
@@ -159,7 +142,7 @@ try{
   run.reselected=await selected();
   assert.equal(run.reselected.summary,first.summary);
   await visit('replay');
-  const a=identities(run.arrival,first.point),b=identities(run.replay,first.point);
+  const a=identities(run.arrival,first.point,seed),b=identities(run.replay,first.point,seed);
   run.count=a.size;run.maxShift=0;
   assert.equal(b.size,a.size);
   if(!ocean)assert.ok(a.size>0);

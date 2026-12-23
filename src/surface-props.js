@@ -25,11 +25,13 @@ export const STAGED_PROPS_MAX_OFFSET=28;
 export function makePropCellCache(){
  let seedKey=null;
  const windows=new Map();
- return (seed,band)=>{
-  if(seed!==seedKey){seedKey=seed;windows.clear();}
-  const previous=windows.get(band),current=new Map();
-  windows.set(band,current);
-  return {previous,current};
+ return {
+  get(seed,band){return seed===seedKey?windows.get(band):undefined;},
+  put(seed,band,window){
+   if(seed!==seedKey){seedKey=seed;windows.clear();}
+   windows.set(band,window);
+  },
+  clear(){windows.clear();}
  };
 }
 function plantForCell(dir,rnd,seed,level,band,basin){
@@ -89,28 +91,67 @@ function plantForCell(dir,rnd,seed,level,band,basin){
  const heading=kind==='deadfall'?Math.atan2(dx,-dy):rnd(5)*6.28318;
  return {kind,size,cellFrame,heading,variation:rnd(6)};
 }
+function appendInstance(out,frame,meshHeight,plant,x,y){
+ const {kind,size,cellFrame,heading,variation}=plant;
+ const yaw=Math.PI/2-rebaseHeading(cellFrame,frame,Math.PI/2-heading);
+ out[kind].push(x,y,meshHeight(x,y)-.03,size,yaw,variation);
+}
 export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const [ax,ay]=anchor,aim=localDirection(frame,ax,ay),basin=basinForSeed(seed);
  for(const band of only){
   const {spacing,extent,key}=propBands[band];
-  const window=cache?.(seed,band);
+  const previous=cache?.get(seed,band)?.cells;
+  const window=cache?{aim,cells:new Map(),roots:[]}:null;
   for(const {direction:dir,rnd,row,col} of planetCells(aim,spacing,extent,seed,key)){
    const east=dot(dir,frame.east),north=dot(dir,frame.north);
    if((east*RADIUS-ax)**2+(north*RADIUS-ay)**2>(extent+spacing+14)**2)continue;
    const id=window?row+','+col:null;
-   const cell=window?.previous?.get(id)??{level:relief(dir,seed,basin)};
-   window?.current.set(id,cell);
+   const cell=previous?.get(id)??{level:relief(dir,seed,basin)};
+   window?.cells.set(id,cell);
    const x=east*(RADIUS+cell.level),y=north*(RADIUS+cell.level);
    if((x-ax)**2+(y-ay)**2>extent**2)continue;
    if(cell.plant===undefined)cell.plant=plantForCell(dir,rnd,seed,cell.level,band,basin);
    if(!cell.plant)continue;
-   const {kind,size,cellFrame,heading,variation}=cell.plant;
-   const terrain=meshHeight(x,y),yaw=Math.PI/2-rebaseHeading(cellFrame,frame,Math.PI/2-heading);
-   out[kind].push(x,y,terrain-.03,size,yaw,variation);
+   window?.roots.push(cell);
+   appendInstance(out,frame,meshHeight,cell.plant,x,y);
   }
+  cache?.put(seed,band,window);
  }
  return Object.fromEntries(shapes.map(k=>[k,out[k].length?new Float32Array(out[k]):EMPTY()]));
+}
+
+// The worker's origin can be hundreds of metres behind a fast-moving eye
+// when the mesh arrives. Keep each complete moving window that still covers
+// the eye. Always project from the original planet cells, never rounded GPU
+// attributes or a previous terrain height.
+export function rebaseSurface(frame,seed,meshHeight,anchor,cache,staged=null){
+ const aim=localDirection(frame,...anchor),offset=Math.hypot(...anchor);
+ const values={},anchors={},sources={};
+ for(const [band,{step,kinds}] of Object.entries(propBands)){
+  const limit=band==='grass'?STAGED_PROPS_MAX_OFFSET:step;
+  if(staged&&offset<=limit){
+   anchors[band]=[0,0];sources[band]='worker';
+   for(const k of kinds)values[k]=staged[k];
+   continue;
+  }
+  const window=cache.get(seed,band);
+  if(window&&RADIUS*Math.hypot(...aim.map((v,i)=>v-window.aim[i]))<=limit){
+   anchors[band]=[dot(window.aim,frame.east)*RADIUS,dot(window.aim,frame.north)*RADIUS];
+   sources[band]='cache';
+   const out=Object.fromEntries(kinds.map(k=>[k,[]]));
+   for(const {level,plant} of window.roots){
+    const d=plant.cellFrame.d;
+    appendInstance(out,frame,meshHeight,plant,dot(d,frame.east)*(RADIUS+level),dot(d,frame.north)*(RADIUS+level));
+   }
+   for(const k of kinds)values[k]=new Float32Array(out[k]);
+  }else{
+   anchors[band]=[...anchor];sources[band]='scatter';
+   const fresh=scatterSurface(frame,seed,meshHeight,anchor,[band],cache);
+   for(const k of kinds)values[k]=fresh[k];
+  }
+ }
+ return {values,anchors,sources};
 }
 
 export function makePropMesh(kind,detail=false){
