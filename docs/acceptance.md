@@ -17,7 +17,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. Landform diversity and long-range canopy continuity need work. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
-| P2 · Stability | Partial | The [extended soak](#extended-soak) and [recovery checks](#recovery-checks) passed on `2ea1f68`. Repeat on the final renderer after resource changes. |
+| P2 · Stability | Partial | The [extended soak](#extended-soak) passed on `2ea1f68` and `6ed1869`. Repeat the [recovery checks](#recovery-checks) and verify resource bounds on the final renderer. |
 
 ### Landscape checks
 
@@ -169,6 +169,17 @@ The [collision probe](../tooling/collision-smoke.mjs) used seed `123`, High 1920
 The [accelerated controller route](../tooling/route-distance.mjs) on High covered 1,001.30 m walking across 30 swaps, then 50,001.32 m out and 50,000.89 m back across 81 more swaps. Maximum same-time eye corrections were below 0.000002 m. The return ended 4.21 m from the flight start. This uses synchronous idle work and no-op GL. It establishes controller and mesh coverage only.
 
 ### Extended soak
+
+The repeat on pinned `6ed1869` included the swell grid, detailed trees and understory. Chrome 159 on Apple M5, ANGLE Metal, finished 32 cycles in 1,834.61 s. Each cycle walked 32.73–32.94 m. The Low drawing buffer measured 409 × 256 in a 640 × 400 viewport. High Storm measured 720 × 450. All 156 framebuffer checks succeeded. All settled states matched the initial allocations. The sampled JS heap peaked at 24,060,866 bytes, varied from 7,640,868 to 20,563,431 bytes at rest and ended at 14,276,047 bytes. No unexpected errors or context losses were recorded. Other browser sessions shared the device.
+
+| Tracked allocation on `6ed1869` | Peak | Each settled orbit |
+|---|---:|---:|
+| Buffer bytes | 1,600,828 | 763,668 |
+| Texture bytes | 8,624,760 | 5,259,872 |
+| Buffers / vertex arrays | 108 / 54 | 24 / 12 |
+| Textures / framebuffers / programs | 5 / 4 / 7 | 5 / 4 / 7 |
+| Shaders / queries / renderbuffers | 2 / 0 / 0 | 0 / 0 / 0 |
+| Terrain bytes / staged jobs / busy workers | 288,072 / 1 / 1 | 0 / 0 / 0 |
 
 On 23 December 2026 the [stability harness](../tooling/stability-soak.mjs) from `d694104` drove a pinned copy of `2ea1f68` for 1,833.42 s in one headless Chrome 159 tab on Apple M5, ANGLE Metal. All 32 cycles landed at 2 m, walked 32.72–32.94 m through a terrain swap, switched from Low Clear 640 × 400 to High Storm 720 × 450 and back, returned to orbit, reseeded with Atlas or Terra and restored Aster. Other browser sessions shared the device.
 
