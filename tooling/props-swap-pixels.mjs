@@ -1,16 +1,15 @@
 // Paired readbacks at identical poses; renderer changes apply only to the test page.
-import chromium from '@sparticuz/chromium';
-import {chromium as pw} from 'playwright-core';
+import {launchBrowser} from './headless-browser.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-const browser=await pw.launch({executablePath:await chromium.executablePath(),args:chromium.args,headless:true});
+const browser=await launchBrowser();
 try{
  const page=await browser.newPage({viewport:{width:520,height:340}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const main=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
- assert.ok(main.includes('window.planetProbe={streamTrace'));
+ assert.ok(main.includes('window.planetProbe={'));
  await page.route('**/src/main.js',route=>route.fulfill({contentType:'text/javascript',body:
-  "import {scatterSurface} from './surface-props.js';\n"+main.replace('window.planetProbe={streamTrace', `window.planetProbe={stagingPixels(x,y,hour){
+  "import {scatterSurface} from './surface-props.js';\n"+main.replace('window.planetProbe={', `window.planetProbe={stagingPixels(x,y,hour){
    paused=true;solarHours=hour;
    document.querySelector('#weather').value='0';
    document.querySelector('#quality').value='low';
@@ -30,7 +29,7 @@ try{
     changed+=delta!==0;max=Math.max(max,delta);
    }
    return {x,y,hour,changed,max,casters:[a.casters,b.casters],counts:[a.count,b.count],pixels:a.bytes.length/4};
-  },streamTrace`) }));
+  },`) }));
  const r=await readFile(new URL('../src/props-renderer.js',import.meta.url),'utf8');
  await page.route('**/src/props-renderer.js',route=>route.fulfill({contentType:'text/javascript',body:r.replace('  if(prepared===frame)return;','  // private paired test: force props installation for the same frame')})); 
  await page.goto('http://127.0.0.1:4173/?qa');

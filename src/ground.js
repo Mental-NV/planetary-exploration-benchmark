@@ -177,11 +177,11 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  function releaseSite(){
   cancel();dispose(rings);rings=[];frame=null;seed=undefined;
  }
- function prepare(target,s){
+ function prepare(target,s,view=projection(target)){
   cancel();
   if(frame===target&&seed===s)return;
   dispose(rings);elapsed=1;frame=target;seed=s;rings=[];
-  const source=terrainSource(target,s,levels,quality(),projection(target));
+  const source=terrainSource(target,s,levels,quality(),view);
   for(let l=0;l<levels;l++)rings.push(upload(source,l));
  }
  function queue(target,s,onReady,{budgeted=false,waitForProps=false}={}){

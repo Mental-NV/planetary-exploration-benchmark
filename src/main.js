@@ -65,12 +65,13 @@ try {
  const p=program('#version 300 es\nvoid main(){vec2 x=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(x,0.,1.);}',fragment);
  const u=Object.fromEntries(['cloudFootprint','viewport','camera','rightDir','upDir','forwardDir','seed','lens','groundMix','seconds','sun','windScale','weather','cloudSteps','airSteps','waveScale','hideSolid'].map(x=>[x,gl.getUniformLocation(p,x)]));
  const bindWater=waterUniforms(gl,p);
- const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,frame=>{
-  if(!lastView)return null;
-  const {forward,lens}=lastView;
+ const terrainProjection=(frame,view=lastView)=>{
+  if(!view)return null;
+  const {forward,lens}=view;
   return {forward:[frame.east,frame.north,frame.d].map(axis=>dot(forward,axis)),
    eye:alt,focal:canvas.height/lens,diagonal:Math.hypot(1,lens*.5,lens*.5*canvas.width/canvas.height)};
- });
+ };
+ const ground=makeGroundRenderer(gl,program,expand(groundSource),()=>quality.value,terrainProjection);
  const props=makePropsRenderer(gl,program,ground);
  const clouds=makeCloudCompositor(gl,program,expand,hdr);
  const vegetation=document.querySelector('#vegetation'),destination=document.querySelector('#destination');
@@ -112,7 +113,8 @@ try {
  let viewIsolation=null,scenicOrbitPitch=null,qaAirSteps=null,qaCloudDiagnostic=0; // Only set by ?qa probes.
  let seed=seedFromText(seedInput.value),lat=.31,lon=.53,alt=ORBIT_ALTITUDE,drag=null,canvasEngaged=false,landing=null,flight=null,lastDirection=null,job=0;
  let pendingLanding=null;
- const setLanding=(d=landingPoint(fromGeo(lat,lon),seed),deferred=false)=>{
+ const lensAt=h=>lerp(.78,.44,ease(1.6,8.8,1+h/RADIUS))*Number(tuning.fov.value);
+ const setLanding=(d=landingPoint(fromGeo(lat,lon),seed),deferred=false,pose=lastView)=>{
   pendingLanding=null;
   landing=landingFrame(d);globe=null;nav=makeNavigation();settled=false;heightBias=0;rejectedStream=null;
   if(deferred){
@@ -132,7 +134,7 @@ try {
    };
    return;
   }
-  ground.prepare(landing,seed);props.setSite(landing,seed,ground.finalHeight);
+  ground.prepare(landing,seed,terrainProjection(landing,pose));props.setSite(landing,seed,ground.finalHeight);
  };
  const render=()=>{
   if(contextLost||gl.isContextLost())return;
@@ -208,7 +210,7 @@ try {
     worldCamera=add(scale(worldCamera,1-fade),scale(radial,fade));
    }
   }
-  const lens=lerp(.78,.44,ease(1.6,8.8,1+alt/RADIUS))*Number(tuning.fov.value);
+  const lens=lensAt(alt);
   lastView={eye:worldCamera,forward:f,right:r,up,lens};
   if(streamTrace&&isLocal()&&!globe){
    if(streamTrace.frames.length<streamTrace.frameLimit)
@@ -531,17 +533,22 @@ try {
     site==='sea'||site==='land'?landingPoint(start,seed,site):orbital?start:findDestination(start,noon,seed,site)?.direction;
    if(!anchor)throw Error('Missing gallery site '+site);
    const choose=eastOffset||northOffset?localDirection(landingFrame(anchor),eastOffset,northOffset):anchor;
-   if(orbital){landing=null;orbitAttitude=null;settled=false;nav=makeNavigation();}
-   else {setLanding(choose);settled=true;}
    [lat,lon]=toGeo(choose);alt=altitude;
-   nav.grounded=!orbital&&altitude===2;nav.pitch=pitch;nav.yaw=yaw;
    const hours=solarViewHours(choose);
    solarHours=light==='night'?(hours.noon+12)%24:light==='morning'?(hours.noon+20)%24:hours[light];
    if(!Number.isFinite(solarHours))throw Error('Unavailable gallery light '+light);
-   if(!orbital&&(light==='dawn'||light==='dusk')){
-    const sunlight=currentSun();
-    nav.yaw=Math.atan2(dot(sunlight,landing.east),dot(sunlight,landing.north));
+   if(orbital){landing=null;orbitAttitude=null;settled=false;nav=makeNavigation();}
+   else{
+    const frame=landingFrame(choose);
+    if(light==='dawn'||light==='dusk'){
+     const sunlight=currentSun();
+     yaw=Math.atan2(dot(sunlight,frame.east),dot(sunlight,frame.north));
+    }
+    // Subdivision must follow this pose even after a different gallery shot.
+    setLanding(choose,false,{forward:cameraLook(frame,yaw,pitch).forward,lens:lensAt(alt)});
+    settled=true;
    }
+   nav.grounded=!orbital&&altitude===2;nav.pitch=pitch;nav.yaw=yaw;
    if(orbital)scenicOrbitPitch=pitch;
    qaCloudDiagnostic=cloudDiagnostic;
    try{stop();render();}finally{scenicOrbitPitch=null;qaCloudDiagnostic=0;}

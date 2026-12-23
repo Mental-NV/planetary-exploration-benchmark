@@ -20,6 +20,8 @@ Back in orbit, **Descend to selected site** revisits your confirmed destination.
 
 To explore a watershed, choose **Reed river mouth** or **Vale river mouth** under **Destination**. The pilot lands on a bank about 6.5 km upstream of the outlet. **River valley** and **Lake shore** visit Reed’s headwaters. The `aster-3.2` generator fits river mouths to the coastline. Earlier bank coordinates can now be offshore. Save the generator version with the seed and coordinates when comparing visits.
 
+The current generator, `aster-3.3`, retains the `aster-3.2` terrain and water levels. Tree species, silhouettes and close detail have changed. Use the same version for vegetation comparisons.
+
 **Auto exposure** adapts to light and weather. Leave it off for manual exposure. **Adaptive resolution** adjusts the drawing buffer when rendering slows down. **Frame diagnostics** reports the active scale and terrain array size. All three options start off.
 
 Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn.

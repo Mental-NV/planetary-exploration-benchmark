@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.2`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.3`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -14,7 +14,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion) and [ocean crests](#ocean-crests) have measured motion. Cloud transitions and blind comparisons remain open. |
-| V3 · Landforms and foreground | Fail | The [forest view](#landscape-checks) shows repeated cone silhouettes and sparse ground cover. |
+| V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) shows mixed crowns. Stand density, ground cover and landform diversity remain incomplete. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The [extended soak](#extended-soak) and [recovery checks](#recovery-checks) passed on `2ea1f68`. Repeat on the final renderer after resource changes. |
@@ -33,7 +33,13 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
-| V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay) shows individual boughs, mixed broadleaf and conifer crowns, roots and palms. Stands are sparse and ground cover still consists of isolated tufts. Check understory, deadfall and forest edges in motion. |
+
+### Forest replay
+
+The [forest probe](../tooling/forest-smoke.mjs) captured nine Aster views at a fixed 1920 × 1080 in Chrome 159 on Apple M5, Clear, morning. Compared with `baa22ad`, separate boughs replace the repeated tiers. The 2 m view by the trunk resolves bark and root flares. The tropical foliage still shows angular leaf clusters. At the 2 m mixed stand, High submitted 566,786 prop triangles in 200 draws, compared with 613,098 in 163 draws before the change. Low submitted 279,836 triangles in 67 draws. Median render and one-pixel readback took 7.65 ms on High and 4.60 ms on Low across eight samples each. These short measurements cannot establish display FPS.
+
+The first High replay after Low produced the same camera and prop counts but a different image. The gallery had used the preceding view to refine the terrain. The corrected probe projects the requested pose during preparation. The return and wind rewind now match the original image byte for byte. Six [staged placement comparisons](../tooling/props-swap-pixels.mjs) had zero differing pixels. Worker placements matched the main thread on Aster and Voyager. The shadow test verified the caster cutoff at altitude and at night. The terrain heights and water levels are unchanged from `aster-3.2`.
 
 ### Ocean crests
 

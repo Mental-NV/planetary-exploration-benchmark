@@ -1,5 +1,6 @@
 import {dot,cross,unit} from './world.js';
 import {shapes,visibleAt,propBands,scatterSurface,makePropCellCache,makePropMesh} from './surface-props.js';
+import {trees} from './tree-mesh.js';
 // Keep each preset as a prefix so shadows can still draw it in one call.
 export function packPropBatches(data,kind){
  const lower=kind==='grass'?.32:.48,mid=.72;
@@ -22,7 +23,7 @@ export function packPropBatches(data,kind){
   for(const group of groups[lane].values()){
    const center=group.min.map((x,j)=>(x+group.max[j])*.5);
    // Maximum current mesh radius with wind set to the UI limit of 4.
-   const radius=Math.hypot(...group.max.map((x,j)=>x-center[j]))+group.size*1.31+.03;
+   const radius=Math.hypot(...group.max.map((x,j)=>x-center[j]))+group.size*1.52+.03;
    batches.push({center,radius,offset:pos/6,count:group.offsets.length});
    for(const i of group.offsets){ordered.set(data.subarray(i,i+6),pos);pos+=6;}
   }
@@ -31,6 +32,15 @@ export function packPropBatches(data,kind){
  }
  return {ordered,batches,lowCount,midCount};
 }
+const treeForm=`
+vec3 shape(vec3 p,float variation){
+ float phase=variation*47.;
+ float width=.94+.19*sin(phase);
+ p.xy*=width;
+ p.x+=.064*sin(phase*1.83)*p.z*p.z;
+ p.y+=.045*cos(phase*.93)*p.z;
+ return p;
+}`;
 const vs=`#version 300 es
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
@@ -45,40 +55,80 @@ uniform float time, maxRange,density,windScale;
 uniform int organic;
 out vec3 litColor;
 out float distanceToEye;
+out vec3 localPoint;
+flat out float bark;
+flat out float rangeLimit;
+${treeForm}
 void main(){
  float yaw=instance.y,len=instance.x,rnd=instance.z;
  mat2 rotate=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
- vec3 model=vec3(rotate*position.xy,position.z);
+ vec3 plant=organic==2?shape(position,rnd):position;
+ vec3 model=vec3(rotate*plant.xy,plant.z);
  if(organic!=0){
   // Variation is seeded from the persistent planet cell, unlike local
   // instance positions which change with every terrain replacement.
   float wind=sin(time*2.7+rnd*15.)+.26*sin(time*5.7+rnd*5.);
-  model.xy+=vec2(.042,.023)*model.z*model.z*wind*windScale;
+  float flex=organic==2?.21:1.;
+  model.xy+=vec2(.042,.023)*model.z*model.z*wind*windScale*flex;
  }
  vec3 p=center+vec3(0.,0.,previousWeight*rootDelta)+model*len-cameraLocal;
  float z=dot(forwardLocal,p);
  distanceToEye=length(p);
  vec3 n=vec3(rotate*normal.xy,normal.z);
  float day=smoothstep(-.16,.14,sunLocal.z);
- float light=.06+day*(.39+.61*max(0.,dot(n,sunLocal)));
- litColor=material*material*light*(.74+.48*rnd);
+ float cosine=dot(n,sunLocal);
+ bark=organic==2?(material.r>material.g?1.:-1.):0.;
+ localPoint=position*len+vec3(rnd*31.);
+ float back=organic==0||bark>0.?0.:.38*max(0.,-cosine);
+ float light=.06+day*(.31+.79*max(0.,cosine)+back);
+ vec3 tint=organic==0?vec3(1.):vec3(1.+.21*sin(32.*rnd),1.,1.+.22*cos(26.*rnd));
+ litColor=tint*material*material*light*(.86+.44*fract(rnd*13.));
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
                  z-.02,z);
- if(distanceToEye>maxRange||rnd>density)gl_Position=vec4(3.,3.,3.,1.);
+ rangeLimit=maxRange*(.84+.16*fract(rnd*23.));
+ if(length(center-cameraLocal)>rangeLimit+1.52*len||rnd>density)gl_Position=vec4(3.,3.,3.,1.);
 }`;
 const fs=`#version 300 es
 precision highp float;
 in vec3 litColor;
 in float distanceToEye;
+in vec3 localPoint;
+flat in float bark;
+flat in float rangeLimit;
 out vec4 outColor;
 #include <scene-output>
-uniform float maxRange;
+float grain(vec2 p){
+ vec2 i=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ vec4 h=fract(dot(i,vec2(.1031,.13787))+vec4(0.,.1031,.13787,.24097));
+ h=fract(937.13*h*h*(h+17.27));
+ return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+}
 void main(){
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
- vec3 c=mix(litColor,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
- float fade=1.-smoothstep(maxRange*.76,maxRange,distanceToEye);
+ vec3 c=litColor;
+ if(bark>0.&&distanceToEye<36.){
+  vec3 p=localPoint;
+  vec2 uv=vec2(p.x*21.+p.y*12.,p.z*2.7);
+  float warp=grain(p.xz*4.3);
+  float groove=grain(uv+warp);
+  float chips=grain(uv*vec2(4.,8.)-warp);
+  float strip=grain(vec2(p.y*42.-p.x*16.,p.z*3.)+warp);
+  float light=.20+.58*groove+.39*chips+.37*strip;
+  c*=mix(1.,light,1.-smoothstep(10.,36.,distanceToEye));
+ }else if(bark<0.&&distanceToEye<65.){
+  float nearby=1.-smoothstep(18.,65.,distanceToEye);
+  vec3 p=localPoint;
+  float canopy=grain((p.xy+p.z*vec2(.36,.67))*6.);
+  float leaves=grain((p.xz-p.y*vec2(.67,.92))*19.);
+  float cover=.57*canopy+.43*leaves;
+  if(cover<.36*nearby)discard;
+  c*=mix(1.,.34+.95*canopy+.51*leaves,nearby);
+ }
+ c=mix(c,vec3(.18,.32,.49),1.-exp(-distanceToEye/25500.));
+ float fade=1.-smoothstep(rangeLimit*.76,rangeLimit,distanceToEye);
  float threshold=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- if(fade<threshold)discard;
+ if(fade<=threshold)discard;
 
  outColor=vec4(sceneOutput(c),1.);
 }`;
@@ -91,9 +141,12 @@ uniform float previousWeight;
 uniform mat3 lightBasis;
 uniform vec3 origin;
 uniform float span, density;
+uniform bool tree;
+${treeForm}
 void main(){
  float a=instance.y;
- vec3 p=center+vec3(0.,0.,previousWeight*rootDelta)+instance.x*vec3(mat2(cos(a),sin(a),-sin(a),cos(a))*position.xy,position.z);
+ vec3 model=tree?shape(position,instance.z):position;
+ vec3 p=center+vec3(0.,0.,previousWeight*rootDelta)+instance.x*vec3(mat2(cos(a),sin(a),-sin(a),cos(a))*model.xy,model.z);
  gl_Position=vec4(transpose(lightBasis)*(p-origin)/span,1.);
  if(instance.z>density)gl_Position=vec4(3.,3.,3.,1.);
 }`;
@@ -109,16 +162,19 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  const items=shapes.map(k=>{
   const vao=gl.createVertexArray(),geometry=gl.createBuffer(),instances=gl.createBuffer(),mesh=makePropMesh(k);
-  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,geometry);gl.bufferData(gl.ARRAY_BUFFER,mesh,gl.STATIC_DRAW);
+  const detail=trees.includes(k)?makePropMesh(k,true):new Float32Array();
+  const data=new Float32Array(mesh.length+detail.length);
+  data.set(mesh);data.set(detail,mesh.length);
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,geometry);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
   for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,12*i);}
   gl.bindBuffer(gl.ARRAY_BUFFER,instances);
   for(let i=3;i<=5;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1);}
   pointInstances(0);
   gl.bindVertexArray(null);
-  return {k,vao,instances,vertices:mesh.length/9,count:0,groups:[]};
+  return {k,vao,instances,vertices:mesh.length/9,detail:detail.length/9,count:0,groups:[]};
  });
  const shadowProgram=makeProgram(shadowVS,shadowFS);
- const shadowU=Object.fromEntries(['previousWeight','lightBasis','origin','span','density'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
+ const shadowU=Object.fromEntries(['previousWeight','lightBasis','origin','span','density','tree'].map(k=>[k,gl.getUniformLocation(shadowProgram,k)]));
  const depth=gl.createTexture(),shadowFbo=gl.createFramebuffer();
  gl.bindTexture(gl.TEXTURE_2D,depth);
  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,SHADOW_SIZE,SHADOW_SIZE);
@@ -211,8 +267,18 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    if(item.k==='grass')continue;
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
    if(!count)continue;
-   gl.bindVertexArray(item.vao);gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,count);
-   casters+=count;
+   gl.uniform1i(shadowU.tree,item.detail>0);
+   gl.bindVertexArray(item.vao);gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
+   // A conservative sphere encloses the orthographic shadow volume.
+   for(const group of item.groups){
+    if(group.offset>=count)break;
+    const [x,y,z]=group.center;
+    if(Math.hypot(x-origin[0],y-origin[1],z-origin[2])>Math.sqrt(3)*SHADOW_SPAN+group.radius)continue;
+    pointInstances(group.offset);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,group.count);
+    casters+=group.count;
+   }
+   pointInstances(0);
   }
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   return shadowCache={key,depth,basis,origin,span:SHADOW_SPAN,casters};
@@ -235,14 +301,21 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
    if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
-   gl.uniform1i(u.organic,item.k==='stone'?0:1);gl.uniform1f(u.maxRange,range);
+   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'?0:1);gl.uniform1f(u.maxRange,range);
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
-   let start=-1,length=0;
+   const branchRange=preset==='low'?54:preset==='medium'?94:145;
+   let start=-1,length=0,near=false;
    const flush=()=>{
     if(!length)return;
     pointInstances(start);
     gl.drawArraysInstanced(gl.TRIANGLES,0,item.vertices,length);
     rendered.draws++;rendered.triangles+=item.vertices*length/3;rendered.instances+=length;
+    if(near){
+     gl.uniform1f(u.maxRange,branchRange);
+     gl.drawArraysInstanced(gl.TRIANGLES,item.vertices,item.detail,length);
+     rendered.draws++;rendered.triangles+=item.detail*length/3;
+     gl.uniform1f(u.maxRange,range);
+    }
     length=0;
    };
    for(const {center,radius,offset,count:batch} of item.groups){
@@ -250,19 +323,17 @@ export function makePropsRenderer(gl,makeProgram,terrain){
     const x=center[0]-cameraLocal[0],y=center[1]-cameraLocal[1],z=center[2]-cameraLocal[2];
     const d2=x*x+y*y+z*z;
     if(d2>(range+radius)**2)continue;
-    // Preserve the existing transition for meshes straddling the vertex range cutoff.
-    if(d2<Math.max(0,range-radius)**2){
-     const depth=x*forwardLocal[0]+y*forwardLocal[1]+z*forwardLocal[2];
-     const sideways=x*rightLocal[0]+y*rightLocal[1]+z*rightLocal[2];
-     const vertical=x*upLocal[0]+y*upLocal[1]+z*upLocal[2];
-     if(depth<=-radius||Math.abs(sideways*px)>depth+radius*nx||Math.abs(vertical*py)>depth+radius*ny)continue;
-    }
-    if(length&&offset!==start+length)flush();
+    const depth=x*forwardLocal[0]+y*forwardLocal[1]+z*forwardLocal[2];
+    const sideways=x*rightLocal[0]+y*rightLocal[1]+z*rightLocal[2];
+    const vertical=x*upLocal[0]+y*upLocal[1]+z*upLocal[2];
+    if(depth<=-radius||Math.abs(sideways*px)>depth+radius*nx||Math.abs(vertical*py)>depth+radius*ny)continue;
+    const showDetail=item.detail>0&&d2<=(branchRange+radius)**2;
+    if(length&&(offset!==start+length||near!==showDetail))flush();
+    near=showDetail;
     if(!length)start=offset;
     length+=batch;
    }
    flush();
-   // The cached shadow pass uses the full preset prefix on this VAO.
    pointInstances(0);
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);

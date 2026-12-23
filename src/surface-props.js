@@ -4,12 +4,13 @@ import {rebaseHeading} from './navigation.js';
 import {basinForSeed,localWaterLevel} from './inland-water.js';
 import {planetCells} from './planet-cells.js';
 import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
+import {treeMesh,trees} from './tree-mesh.js';
 
 const EMPTY=()=>new Float32Array();
-const shapes=['conifer','broadleaf','grass','stone'];
-const visibleAt={conifer:1430,broadleaf:1430,grass:128,stone:400};
+const shapes=[...trees,'grass','stone'];
+const visibleAt={...Object.fromEntries(trees.map(k=>[k,1430])),grass:128,stone:400};
 export const propBands={
- forest:{spacing:24,extent:2030,step:460,kinds:['conifer','broadleaf']},
+ forest:{spacing:24,extent:2030,step:460,kinds:trees},
  grass:{spacing:3,extent:168,step:32,kinds:['grass']},
  stone:{spacing:11,extent:640,step:180,kinds:['stone']}
 };
@@ -39,7 +40,12 @@ function plantForCell(dir,rnd,seed,level,band,basin){
   const cluster=noise(scale(dir,RADIUS/152),seed^0xb731);
   const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
   rate=forest ? .22+.46*cluster : biome===BIOMES.grass ? .12*clamp((cluster-.42)*2.8,0,1) : biome===BIOMES.coast ? .10 : .014;
-  kind=temperature>.72 && rnd(8)>.22?'broadleaf':'conifer';size=5+rnd(4)*10.2;
+  const species=rnd(8);
+  if(temperature>.70&&(forest||biome===BIOMES.coast))
+   kind=species<(biome===BIOMES.coast?.65:.22)?'palm':'broadleaf';
+  else if(species<clamp((temperature-.29)*1.48,0,.65))kind='broadleaf';
+  else kind=rnd(9)>.52?'conifer':'pine';
+  size=5+rnd(4)*10.2;
  } else if(band==='grass'){
   rate=biome===BIOMES.ice?.02:biome===BIOMES.desert?.08:.72;
   kind='grass';size=.23+rnd(4)*.69;
@@ -77,7 +83,7 @@ export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.ke
  return Object.fromEntries(shapes.map(k=>[k,out[k].length?new Float32Array(out[k]):EMPTY()]));
 }
 
-export function makePropMesh(kind){
+export function makePropMesh(kind,detail=false){
  const a=[];
  // The mesh buffer stores position, face normal, and sRGB-ish material.
  function tri(p,q,r,color){
@@ -98,19 +104,8 @@ export function makePropMesh(kind){
    tri(s,t,u,c);tri(t,v,u,c);
   }
  }
- if(kind==='conifer'||kind==='broadleaf'){
-  lathe([[.035,0],[.018,.68],[0,.72]],6,[.20,.12,.064]);
-  if(kind==='conifer'){
-   for(let i=0;i<4;i++){
-    const z=.2+i*.14,r=.24-i*.033;
-    lathe([[0,z],[r,z+.025],[r*.71,z+.102],[0,z+.30]],8,[.12,.29,.12],[.015*(i%2),-.013*(i%2)],.45);
-   }
-  } else {
-   const green=[.18,.36,.15];
-   for(const [x,y,z,r] of [[0,0,.62,.27],[.11,.12,.70,.25],[-.16,.06,.65,.23],[.02,-.16,.68,.21],[-.053,.02,.78,.23]])
-     lathe([[0,z-.18],[r*.8,z-.08],[r,z+.04],[r*.69,z+.17],[0,z+.24]],7,green,[x,y],.65);
-  }
- } else if(kind==='stone'){
+ if(trees.includes(kind))treeMesh(kind,tri,detail);
+ else if(kind==='stone'){
   lathe([[0,-.08],[.57,.02],[.64,.26],[.43,.55],[.23,.67],[0,.74]],7,[.35,.32,.27],[0,0],.85);
  } else if(kind==='grass'){
   for(let j=0;j<7;j++){

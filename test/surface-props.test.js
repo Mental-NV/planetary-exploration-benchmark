@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 import {fromGeo, seedFromText} from '../src/world.js';
 import {landingFrame,landingPoint,localDirection} from '../src/landing.js';
 import {scatterSurface,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
+import {trees} from '../src/tree-mesh.js';
+
+test('each tree adds deterministic root and twig geometry to a persistent trunk and crown',()=>{
+ const meshes=new Set();
+ for(const kind of trees){
+  const base=makePropMesh(kind),detail=makePropMesh(kind,true);
+  assert.deepEqual(detail,makePropMesh(kind,true));
+  assert.ok(base.length/27<300&&detail.length/27<1100);
+  for(const vertices of [base,detail]){
+   assert.ok(vertices.every(Number.isFinite));
+   const z=vertices.filter((_,i)=>i%9===2);
+   assert.ok(Math.min(...z)<0&&Math.max(...z)>.78,kind);
+   for(let i=3;i<vertices.length;i+=9)assert.ok(Math.abs(Math.hypot(...vertices.slice(i,i+3))-1)<1e-6);
+  }
+  meshes.add(Buffer.from(base.buffer).toString('base64'));
+ }
+ assert.equal(meshes.size,trees.length);
+});
 
 test('procedural detail meshes contain finite interleaved vertices and outward unit normals',()=>{
  for(const k of shapes){
