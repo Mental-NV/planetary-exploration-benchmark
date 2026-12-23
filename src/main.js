@@ -263,8 +263,10 @@ try {
   gl.uniform1f(u.treeDensity,opacity===1&&viewIsolation!=='far'?0:treeDensity);
   gl.uniform1f(u.cloudFootprint,alt*lens/h);gl.uniform1f(u.windScale,wind);gl.uniform1f(u.lens,lens);gl.uniform1f(u.groundMix,opacity);gl.uniform1f(u.seconds,seconds);gl.uniform3fv(u.sun,sun);gl.uniform1f(u.weather,weatherAmount);gl.uniform1i(u.cloudSteps,preset.cloud);gl.uniform1i(u.airSteps,qaAirSteps??preset.air);gl.uniform1f(u.waveScale,waveScale);
   for(const [key,value] of Object.entries({camera:worldCamera,forwardDir:f,rightDir:r,upDir:up}))gl.uniform3fv(u[key],value);
-  gl.uniform1i(u.hideSolid,viewIsolation==='near'||viewIsolation==='sky');
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
+  // With opaque terrain the mesh owns the entire silhouette. A second
+  // sphere hit at float precision can put strips of dark sea above it.
+  gl.uniform1i(u.hideSolid,terrainOpacity===1||viewIsolation==='sky');
   // Blended terrain needs a complete background. With opaque terrain the
   // far-plane triangle can instead fill only untouched depth samples.
   if(terrainOpacity<1)gl.drawArrays(gl.TRIANGLES,0,3);
