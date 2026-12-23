@@ -10,6 +10,7 @@ import {identities} from './instance-identities.mjs';
 const seed=process.env.PLANET_SEED??'Aster',quality=process.env.PLANET_QUALITY??'high';
 const dir=process.env.PLANET_EVIDENCE??'evidence/landmark-'+seed;
 const leg=Number(process.env.PLANET_LEG_METRES??50000);
+const surveyRidge=process.env.PLANET_RIDGE==='1';
 assert.ok(Number.isFinite(leg)&&leg>=2000);
 const worldSeed=seedFromText(seed);
 await mkdir(dir,{recursive:true});
@@ -21,7 +22,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- if(process.env.PLANET_VISIBILITY==='1'){
+ if(surveyRidge||process.env.PLANET_VISIBILITY==='1'){
   const {observeJourney}=await import('./landmark-visibility.mjs');
   await observeJourney(page,worldSeed);
  }
@@ -62,7 +63,7 @@ try{
  assert.doesNotMatch(pin.status,/Ocean|Inland water/);
  assert.deepEqual(pin.stats.resolution,[1920,1080]);assert.equal(pin.stats.quality,quality);
  await page.evaluate(radius=>{
-  const p=planetProbe,log=window.journey={phase:'descent',samples:[],swaps:[],frames:0,maxGap:0};
+  const p=planetProbe,log=window.journey={phase:'descent',dryRidges:true,samples:[],swaps:[],frames:0,maxGap:0};
   p.streamTrace(true);
   let prevTime=performance.now(),last=0,swap=null;
   const distance=(a,b)=>2*radius*Math.asin(Math.min(1,.5*Math.hypot(...a.map((v,i)=>v-b[i]))));
@@ -148,6 +149,39 @@ try{
  returned.revisit={error:metres(origin,unit(returned.view.eye)),roots:[out.roots.size,back.roots.size],
   terrain:[out.terrain,back.terrain]};
  console.log('revisit',returned.revisit);
+ if(surveyRidge){
+  // The valley flight can leave the crest behind a foreground slope.
+  // After completing that route, cross the same ridge from both sides.
+  const {landmarks,sightline}=await import('./landmark-projection.mjs');
+  const ridge=landmarks(worldSeed).find(a=>a.name==='ridge');
+  await phase('ridge lift');
+  await page.keyboard.down('Shift');await page.keyboard.down('Space');
+  await page.waitForFunction(()=>planetProbe.nav().alt>=220,null,{timeout:15000});
+  await page.keyboard.up('Space');
+  await steer(ridge.point);
+  const distance=async()=>metres(unit((await page.evaluate(()=>planetProbe.view())).eye),unit(ridge.point));
+  await travel('ridge approach',await distance()-3600);
+  await page.keyboard.up('Shift');
+  // Keep the crest in view as it passes from the far to the near rings.
+  const {forward,eye}=await page.evaluate(()=>planetProbe.view());
+  await drag(0,(.16+Math.asin(dot(forward,unit(eye))))/.004,6);
+  for(const name of ['ridge near','ridge far']){
+   await steer(ridge.point);
+   await travel(name,await distance()-1100);
+   const state=await stop(name.replace(' ','-'));
+   assert.ok(metres(unit(state.view.eye),unit(ridge.point))<1200);
+   const rows=await page.evaluate(name=>journey.sightings.filter(r=>r.phase===name),name);
+   const aligned=rows.filter(({samples,view})=>{
+    const sample=samples.find(s=>s.name==='ridge');
+    if(!sample)return false;
+    const {depth,cloud}=sightline(sample,view,1080);
+    return depth==='aligned'&&cloud==='open';
+   });
+   console.log(name,'open ridge',aligned.length,'of',rows.length);
+   assert.ok(aligned.length>0,'Missing open ridge from '+name);
+   if(name==='ridge near')await travel('ridge crossing',await distance()+3500);
+  }
+ }
  await phase('ascent');
  await page.keyboard.press('h');await flight.click();
  await page.waitForFunction(()=>planetProbe.nav().phase==='idle',null,{timeout:55000});

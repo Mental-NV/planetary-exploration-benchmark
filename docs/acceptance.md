@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and two sets of four [default round trips](#default-round-trips) completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
-| C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. The Night ridge centre remained unconfirmed. |
+| C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. A [two-sided flight](#dry-ridge) confirmed a dry Night crest. Visual recognition remains open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) differ by at most 1 px in 54 views per preset. [Preset comparisons](#ridge-presets) agree through the moving handoff. Check shimmer during free flight. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -271,6 +271,14 @@ On `34bc614`, six High 1920 × 1080 flights repeated the bank selection, 1 km wa
 Depth agreed with the anchor for 552 samples, including 538 with open sky along the ray. Another 8,874 first hits were nearer, 2,011 farther and 835 had no local depth. Night's ridge had 153 nearer hits and 37 without local depth. A slope at a grazing angle can shift the sampled hit. These are measurements of individual rays. They cannot establish recognition of a whole landmark or continuous visibility between samples.
 
 Across 519 replacements, 657 paired projections shifted by less than 0.000065 px. Peak same-time eye correction was under 0.265 mm. All 5,533 sampled object identities matched on return. A shorter Aster repeat with the subsequent foreground clipping change matched all 142 direct RGB checks. These instrumented flights include extra renders and readback.
+
+### Dry ridge
+
+The earlier selector measured a drop to the bed under a tributary on Night. A separate 2.5 km diagnostic on `82e9a99` showed that the apparent crest was a riverbank. The [selector](../tooling/landmark-projection.mjs) now requires dry terrain at the centre and 1 km to either side. The other five seeds retained their anchors on that build. Old logs still use their original selection rule. An attempt to approach the new Night crest with 1,050 m clearance found no open, depth-aligned centre on the near side in 31 samples.
+
+On `aster-3.13` the dry crest was 1,493 m above sea level with at least 45 m of drop on both flanks. The [extended Night flight](../tooling/landmark-journey.mjs) used High 1920 × 1080 in Chrome 159 on Apple M5. It walked 1,007 m, flew 50 km out and back at about 100 m clearance and returned within 18.89 m with 1,027 of 1,027 root identities matching. An additional crossing at 221 m clearance confirmed the crest from both sides. Five of 42 near-side and 12 of 41 far-side samples met the original cloud and depth limits.
+
+The trip continued to orbit with the original bank selected. In total 33 ridge, 28 mouth and 19 bend observations met both limits. All 456 direct RGB checks agreed. Across 90 terrain swaps, 102 paired projections moved less than 0.0005 px and the largest same-time eye correction was 1.64 mm, rounded up. This supplements the valley route with a dedicated crossing. It does not show uninterrupted ridge visibility from the river.
 
 ### Landmark projections
 

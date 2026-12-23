@@ -8,11 +8,11 @@ import {pathToFileURL} from 'node:url';
 const root=pathToFileURL(resolve(process.env.PLANET_SOURCE??'.','src')+'/');
 const {dot,RADIUS,scale,seedFromText}=await import(new URL('world.js',root));
 const {relief}=await import(new URL('landing.js',root));
-const {WORLD_VERSION,basinForSeed,watershedDirection,riverCenter,riverHalfWidth,riverSurface}=
+const {WORLD_VERSION,basinForSeed,watershedDirection,riverCenter,riverHalfWidth,riverSurface,waterlineFor}=
  await import(new URL('inland-water.js',root));
 const dir=process.env.PLANET_EVIDENCE??'evidence/tracks';
 
-export function landmarks(seed){
+export function landmarks(seed,legacy=false){
  const b=basinForSeed(seed);
  const stream=y=>riverCenter(b,y);
  function anchor(name,x,y,height,width){
@@ -27,13 +27,18 @@ export function landmarks(seed){
   const a=Math.abs(angle(y)-angle(y-250));
   if(a>turn){turn=a;bend=y;}
  }
- // Find a local cross-valley crest with a measured drop on both flanks.
+ // A submerged bed can be hundreds of metres below the visible surface.
+ // Require dry ground at the summit and both flanks. Keep historical
+ // sighting logs reproducible using their original bed-based anchors.
  let ridge,rank=-Infinity;
  for(let y=b.mouth+7000;y<=b.mouth+30000;y+=500){
-  const h=x=>relief(watershedDirection(b,x,y),seed,b);
+  const h=x=>{
+   const d=watershedDirection(b,x,y),z=relief(d,seed,b);
+   return legacy||waterlineFor(d,b,z)>0?z:NaN;
+  };
   for(const sign of [-1,1])for(let i=3;i<=24;i++){
    const x=sign*i*500+stream(y),z=h(x);
-   if(z<=0)continue;
+   if(!(z>0))continue;
    const drop=z-Math.max(h(x-1000),h(x+1000));
    if(drop>0&&z+2*drop>rank){
     rank=z+2*drop;ridge={...anchor('ridge',x,y,z,2000),drop};
@@ -107,7 +112,7 @@ async function main(){
    assert.deepEqual(s.stats.resolution,[1920,1080]);
   }
   const size=stops[0].stats.resolution;
-  const tracks=landmarks(seedFromText(seed)).map(anchor=>{
+  const tracks=landmarks(seedFromText(seed),!log.dryRidges).map(anchor=>{
    const sample=v=>project(anchor,v,size);
    const points=[],swaps=[];
    for(const {now,view,phase,nav} of log.samples){
