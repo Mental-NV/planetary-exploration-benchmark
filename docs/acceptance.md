@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). Review the projected landmarks throughout the flight. |
+| C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. Compare actual visibility in Clear and Partly cloudy. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Outlet](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) now differ by at most 1 px in 54 sampled views. Check shimmer in uninterrupted flight and across presets. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -170,6 +170,21 @@ The [landmark journey](../tooling/landmark-journey.mjs) ran on both [survey seed
 | `45373f8` · c56a77f85c | 1,010 | 50,067 / 50,068 | 0.99 | 78 | 0.221 | 903 |
 
 Object comparisons used the same 60 m plot centred at each run's liftoff. Real-time key release changed the plot centre slightly between runs. Every sampled ID, kind, size and variation matched on return within its run. The same ground point stayed dry with at most 0.82 mm difference in height. No sampled ground penetration or loss of contact occurred. Maximum callback gaps were 290–429 ms with other jobs running. Continuous image tracking and independent review remain open.
+
+### Landmark projections
+
+The [projection check](../tooling/landmark-projection.mjs) used the original logged camera axes and generator for each High 1080p journey. For each seed it tracked the centre of the outlet, the strongest turn in the next 8 km upstream of the selected bank, and a nearby crest with ground falling away on both flanks. The width test uses the channel width or the 2 km crest section and assumes a face-on view.
+
+| Build | Seed | Samples | Replacements | Pairs in view | Maximum shift (px, rounded up) |
+|---|---|---:|---:|---:|---:|
+| `b25faa8` | Aster | 1,562 | 86 | 96 | 0.000011 |
+| `b25faa8` | Voyager | 1,574 | 83 | 118 | 0.000006 |
+| `b25faa8` | Night | 1,559 | 82 | 80 | 0.000514 |
+| `b25faa8` | 123 | 1,574 | 82 | 100 | 0.000024 |
+| `45373f8` | Survey-f82229cb90 | 1,653 | 83 | 109 | 0.000042 |
+| `45373f8` | Survey-c56a77f85c | 1,816 | 78 | 106 | 0.000043 |
+
+Across 494 terrain replacements, all 609 projected points with a centre in frame and a nominal width of at least four pixels met those conditions on both sides. The check includes potentially hidden landmarks. It measures the shift caused by the camera handoff only. Terrain occlusion, cloud cover and the actual rendered contours need separate comparisons.
 
 ### Landmark journeys
 
