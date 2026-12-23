@@ -1,6 +1,6 @@
 # Aster · Planetary exploration benchmark v2
 
-**Target specification · updated 20 December 2026.** See the [scorecard](acceptance.md) for current results and [architecture](architecture.md) for the existing renderer.
+**Target specification · updated 20 December 2026.** See the [scorecard](acceptance.md) for current results and [architecture](architecture/index.md) for the existing renderer.
 
 ## The experience to build
 
@@ -8,7 +8,7 @@ From low orbit, pick a river mouth beside a mountain range. Watch the valley ope
 
 That journey is the central test. The free camera, automatic flight and cinematic director must all let the viewer explore the same world. Aim for natural colors, physically plausible light and a convincing sense of scale, from an Earth-sized globe to individual plants. A beautiful shot counts only if the viewer can take control and keep exploring it.
 
-Use a **cold coastal watershed** to test the systems together. Trace one river from a snowy ridge through an alpine lake and a forested valley to wet pebble banks and breaking surf. On the return flight, recognize the lake outlet, forest edge and last bend. The [four landscape routes](test-method.md#landscape-routes) cover the full range of environments across seeds. Each individual site should reflect its own climate.
+Use a **cold coastal watershed** to test the systems together. Trace one river from a snowy ridge through an alpine lake and a forested valley to wet pebble banks and breaking surf. On the return flight, recognize the lake outlet, forest edge and last bend. The [four landscape routes](testing/landscape.md#landscape-routes) cover the full range of environments across seeds. Each individual site should reflect its own climate.
 
 ## Constraints and priorities
 
@@ -29,7 +29,7 @@ Inspect motion and profile each milestone before expanding scope. Fluid simulati
 
 ## Acceptance criteria
 
-The IDs below also identify the [test procedures](test-method.md#v2-evaluation) and [status rows](acceptance.md#v2-scorecard). Numerical tolerances are new engineering targets. A successful comparison needs the same resolution, view, settings and sampling method on both builds.
+The IDs below also identify the [test procedures](testing/index.md#v2-evaluation) and [status rows](acceptance.md#v2-scorecard). Numerical tolerances are new engineering targets. A successful comparison needs the same resolution, view, settings and sampling method on both builds.
 
 ### C1 · Continuous control
 
@@ -54,7 +54,7 @@ The IDs below also identify the [test procedures](test-method.md#v2-evaluation) 
 ### W2 · Geography that explains the landscape
 
 - **W2a · Drainage.** For each reference seed, demonstrate two independent catchments, at least one confluence, an elevated lake, a spillway or closed basin, and a river mouth at the ocean. River levels must be non-increasing downstream within 5 cm numerical tolerance. No cycles, dry breaks at tile edges or water climbing over an uncut ridge.
-- **W2b · Geographic plausibility.** Generate recognizable continents, island chains, polar ice, mountain belts, valleys, plateaus, canyons, cliffs, beaches and lowlands. Fit channels to valleys and vary width and gradient with drainage and terrain. A lake must occupy a bowl with a consistent rim and spill elevation or a closed basin. The river must meet the receiving sea at its level. Reject artificial offshore banks and raised stretches carrying a river across open sea on a strip of fill. Inspect [both sides of the channel](test-method.md#watershed-cross-sections) independently of the downstream test.
+- **W2b · Geographic plausibility.** Generate recognizable continents, island chains, polar ice, mountain belts, valleys, plateaus, canyons, cliffs, beaches and lowlands. Fit channels to valleys and vary width and gradient with drainage and terrain. A lake must occupy a bowl with a consistent rim and spill elevation or a closed basin. The river must meet the receiving sea at its level. Reject artificial offshore banks and raised stretches carrying a river across open sea on a strip of fill. Inspect [both sides of the channel](testing/watersheds.md#watershed-cross-sections) independently of the downstream test.
 - **W2c · Water continuity.** For a named catchment, trace the same channel from regional view to the bank. At rest, water levels at fixed probes must agree within 5 cm across a terrain replacement. The visible shore and wet/dry classification must agree outside the antialiased edge. A flooded lake reports water in telemetry and excludes land plants.
 
 Climate follows latitude, height and moisture. On opposite sides of a ridge, let drainage, slope and exposure influence soil, rock, snow and plant cover. Check these relationships in W2b and their visible expression in V3.
@@ -114,7 +114,7 @@ At a fixed **1920 × 1080 drawing buffer**, retain the following engineering tar
 | High | Modern dedicated GPU | 60 displayed FPS |
 | Ultra | Report the device | Maximum fidelity, report measured cost |
 
-Measure launch latency, full-route pacing and worst transition gaps independently. Offer adaptive resolution in normal play. Use different thresholds for increasing and decreasing resolution to avoid oscillation. Report actual resolution and quality changes. Disable automatic scaling for fixed-buffer comparisons. Diagnostics should separate render cadence, GPU time when available, draw calls, triangles, live terrain, instances and measured memory. [Native procedure](test-method.md#native-performance).
+Measure launch latency, full-route pacing and worst transition gaps independently. Offer adaptive resolution in normal play. Use different thresholds for increasing and decreasing resolution to avoid oscillation. Report actual resolution and quality changes. Disable automatic scaling for fixed-buffer comparisons. Diagnostics should separate render cadence, GPU time when available, draw calls, triangles, live terrain, instances and measured memory. [Native procedure](testing/performance.md#native-performance).
 
 Spend detail according to projected size. Prioritize ridges, cliffs and shorelines, stagger vegetation transitions and bound near-wave geometry, foliage, shadow casters and streaming work per frame. Profile dense stands and breaking surf separately. If using clustered sprites, measure overdraw. Generate shared textures, detail normals and any sprites procedurally.
 
@@ -126,6 +126,6 @@ Spend detail according to projected size. Prioritize ridges, cliffs and shorelin
 
 ## How to judge a build
 
-Use the [evaluation protocol](test-method.md#v2-evaluation). Report a result per ID, including each lettered check. Mark **Pass** only when every applicable check has supporting evidence, **Fail** for a reproduced violation, **Partial** for demonstrated subsets with missing work and **Unverified** for missing evidence. A failed check fails its parent. A parent passes only when all applicable checks pass. State missing features explicitly. Report P1 separately per hardware tier. Never convert unavailable hardware into a measured failure or a pass.
+Use the [evaluation protocol](testing/index.md#v2-evaluation). Report a result per ID, including each lettered check. Mark **Pass** only when every applicable check has supporting evidence, **Fail** for a reproduced violation, **Partial** for demonstrated subsets with missing work and **Unverified** for missing evidence. A failed check fails its parent. A parent passes only when all applicable checks pass. State missing features explicitly. Report P1 separately per hardware tier. Never convert unavailable hardware into a measured failure or a pass.
 
 A build with a broken round trip, a camera cut, a displaced destination, a visible terrain seam or runaway resource growth cannot pass the exploration benchmark. Visual comparisons and performance results remain useful independently. Do not average away a failed requirement. When comparing agents, use the same starting commit, tools, time budget, evaluation machine and test routes. Report elapsed work time, changed behavior, regressions and remaining gaps. Commit counts and evidence volume earn no credit.

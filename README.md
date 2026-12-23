@@ -43,5 +43,7 @@ After clicking the scene, **Tab** also works with the HUD hidden. Outside the to
 The [v2 specification](docs/benchmark.md) asks whether you can pick a landmark from orbit, reach it, explore on foot and recognize it on the way back. The scorecard separates tested controller behavior from live visual and performance checks.
 
 - [Acceptance scorecard](docs/acceptance.md) tracks results and open work.
-- [Architecture](docs/architecture.md) explains how the renderer works and which changes to try first.
-- [Test method](docs/test-method.md) covers reproducible measurements, browser checks and native performance. Run `npm test` for the dependency-free logic tests.
+- [Priority queue](docs/roadmap.md) lists next checks and the evidence each needs.
+- [Architecture](docs/architecture/index.md) explains the renderer, terrain and controls.
+- [Test method](docs/testing/index.md) covers reproducible measurements, browser checks and native performance. Run `npm test` for the dependency-free logic tests.
+- [Tool catalog](tooling/README.md) groups verification scripts by topic. Search with `npm run tools -- water`. See [contributor instructions](AGENTS.md) for recording results.

@@ -1,19 +1,19 @@
 # Forest and surf timing
 
-The [native flight check](test-method.md#performance-and-endurance) compares `6444cc2` and `eda1f94` before and after the [coastal bed calculation](acceptance.md#bed-evaluation). [Return to the scorecard](acceptance.md#v2-scorecard).
+The [native flight check](testing/performance.md#performance-and-endurance) compares `6444cc2` and `eda1f94` before and after the [coastal bed calculation](results/W1-terrain.md#bed-evaluation). [Return to the scorecard](acceptance.md#v2-scorecard).
 
 ## Checkpoint · 23 December 2026
 
-Completed 60 of 96 planned passes. Low and Medium include both weather settings. High includes Clear only. The comparison server was stopped at this checkpoint, so the first High Storm navigation was refused before any measurement. High Storm and both Ultra series remain open.
+Completed 60 of 96 planned passes. Low and Medium include both weather settings. High includes Clear only. The comparison server was stopped at this checkpoint, so the first High Storm navigation was refused before any measurement. High Storm and both Ultra series remain open. The [checkpoint procedure](testing/performance.md#resuming-forest-and-surf-trials) reproduces the tables and lists missing trials.
 
 The largest change in surf callback p95 was on Medium in Storm, from 24.7 to 17.4 ms. Dropped pipeline reports in that series rose from 557 to 601. The two signals measure different parts of the rendering pipeline.
 
 ## Test conditions
 
 - Chrome 159.0.8154.113 with ANGLE Metal on Apple M5, macOS 27.0.1 arm64, Low Power Mode off. Physical refresh was unavailable. All measured presets used a fixed 1920 × 1080 drawing buffer at DPR 1 in a visible window. The M5 measurements cover this device only.
-- Each [run](../tooling/landscape-cadence.mjs) started with the same `aster-3.13` pose and environment as its paired run. The two sites were the Night canopy and the Voyager river mouth on the [tropical and cold routes](test-method.md#landscape-routes). Both used local noon, exposure 1, maximum waves and a running simulation starting at 35 s. The first 100 stationary callbacks warmed the scene. The clock kept advancing, so wind and waves could have slightly different phases at the first movement.
+- Each [run](../tooling/landscape-cadence.mjs) started with the same `aster-3.13` pose and environment as its paired run. The two sites were the Night canopy and the Voyager river mouth on the [tropical and cold routes](testing/landscape.md#landscape-routes). Both used local noon, exposure 1, maximum waves and a running simulation starting at 35 s. The first 100 stationary callbacks warmed the scene. The clock kept advancing, so wind and waves could have slightly different phases at the first movement.
 - Hold W at 100 m clearance until the first sample at least 112 m from the start. Across 60 completed passes the endpoints were 112.00–112.57 m. Each pair ran three times per weather and preset, with the baseline first, then second, then first. All 22,550 motion samples had focus. No capture, readback, GL allocation tracking, adaptive resolution or GPU timer queries ran during movement.
-- These short approaches stay inside the terrain window. See the [longer crossings](acceptance.md#long-forest-approaches) for terrain replacements and the [separate instrumented replays](acceptance.md#upload-costs) for CPU upload costs.
+- These short approaches stay inside the terrain window. See the [longer crossings](results/V3-landscape.md#long-forest-approaches) for terrain replacements and the [separate instrumented replays](results/P1-performance.md#upload-costs) for CPU upload costs.
 
 ## Animation callbacks
 
@@ -50,3 +50,9 @@ Gaps show the worst interval between distinct feedback timestamps in a single pa
 | High | Surf | Clear | 23.49 | 17.06 | 533 / 731 | 434 / 817 |
 
 **Displayed FPS remains unverified on every preset.** These traces do not uniquely identify which complete canvas image reached the display for each update. The Medium and High runs do not cover the separate target GPUs.
+
+## Checkpoint verification
+
+At `7d489a9`, the [runner](../tooling/landscape-cadence.mjs) revalidated all 60 trial records against their compressed traces and reproduced both tables. On a separate copy of the Low series, it rebuilt a 20-entry index from all 24 completed trials without launching Chrome.
+
+At `3821978`, headless Chrome 159 on the M5 matched the `27eb2be` control at all 12 landscape pose and weather combinations. The [inlet check](../tooling/inlet-smoke.mjs) also matched 11 color buffers and 11 wet/dry masks. These were fixed 1920 × 1080 rendering checks. The foreground trial count stayed at 60.

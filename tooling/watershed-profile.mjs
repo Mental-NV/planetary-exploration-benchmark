@@ -1,4 +1,4 @@
-// Full transverse sections for the outlet test in docs/test-method.md.
+// Full transverse sections for the outlet test in docs/testing/watersheds.md.
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';

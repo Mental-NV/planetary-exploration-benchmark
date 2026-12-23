@@ -1,0 +1,34 @@
+{
+  "startingRevision": "334b0a8",
+  "reviewed": "2026-12-23",
+  "generator": "aster-3.13",
+  "performance": {
+    "Low": "Unverified",
+    "Medium": "Unverified",
+    "High": "Unverified",
+    "Ultra": "Unverified"
+  },
+  "checks": {
+    "C1": {"label":"Control","status":"Partial","architecture":"navigation","method":"continuity","evidence":"C1-control"},
+    "C2": {"label":"Destination","status":"Partial","architecture":"navigation","method":"destinations","evidence":"C2-destination"},
+    "W1": {"label":"Terrain","status":"Partial","architecture":"terrain","method":"terrain","evidence":"W1-terrain"},
+    "W2": {"label":"Geography","status":"Partial","architecture":"water","method":"watersheds","evidence":"W2-geography"},
+    "V1": {"label":"Sky and light","status":"Partial","architecture":"atmosphere","method":"lighting","evidence":"V1-lighting"},
+    "V2": {"label":"Clouds and water","status":"Partial","architecture":"water","method":"water","evidence":"V2-water-clouds"},
+    "V3": {"label":"Landforms and foreground","status":"Partial","architecture":"vegetation","method":"landscape","evidence":"V3-landscape"},
+    "E1": {"label":"Tour and UI","status":"Partial","architecture":"navigation","method":"tour","evidence":"E1-experience"},
+    "P1": {"label":"Display performance","status":"Unverified","architecture":"index","method":"performance","evidence":"P1-performance"},
+    "P2": {"label":"Stability","status":"Pass","revision":"c7ab5cc","architecture":"index","method":"stability","evidence":"P2-stability"},
+    "W2a": {"label":"Drainage","status":"Pass","architecture":"water","method":"watersheds"},
+    "W2b": {"label":"Geographic plausibility","status":"Partial","architecture":"water","method":"watersheds"},
+    "W2c": {"label":"Water continuity","status":"Partial","architecture":"water","method":"watersheds"},
+    "V1a": {"label":"Sky and exposure","status":"Partial","architecture":"atmosphere","method":"lighting"},
+    "V1b": {"label":"Landscape lighting","status":"Partial","architecture":"atmosphere","method":"lighting"},
+    "V2a": {"label":"Clouds and shadows","status":"Partial","architecture":"atmosphere","method":"lighting"},
+    "V2b": {"label":"Water appearance","status":"Partial","architecture":"water","method":"water"},
+    "V2c": {"label":"Water motion","status":"Partial","architecture":"water","method":"water"},
+    "V3a": {"label":"Landforms","status":"Partial","architecture":"terrain","method":"landscape"},
+    "V3b": {"label":"Surfaces","status":"Partial","architecture":"terrain","method":"surfaces"},
+    "V3c": {"label":"Vegetation","status":"Partial","architecture":"vegetation","method":"surfaces"}
+  }
+}

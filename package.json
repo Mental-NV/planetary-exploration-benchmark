@@ -1,1 +1,13 @@
-{"name":"planet-demo","private":true,"type":"module","scripts":{"start":"node server.js","test":"node --test"}}
+{
+  "name": "planet-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "docs": "node tooling/docs.mjs",
+    "docs:check": "node tooling/docs.mjs --check",
+    "tools": "node tooling/catalog.mjs",
+    "cadence": "node tooling/landscape-cadence.mjs"
+  }
+}
