@@ -17,7 +17,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Keyboard checks](#hidden-console) cover switching modes with a hidden HUD. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
-| P2 · Stability | Partial | The [extended soak](#extended-soak) passed on `2ea1f68` and `6ed1869`. Repeat the [recovery checks](#recovery-checks) and verify resource bounds on the final renderer. |
+| P2 · Stability | Partial | Three [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
 ### Landscape checks
 
@@ -352,6 +352,19 @@ The [accelerated controller route](../tooling/route-distance.mjs) on High covere
 
 ### Extended soak
 
+The [same-tab test](../tooling/stability-soak.mjs) on `76c7500` with `aster-3.9`, Chrome 159 and Apple M5 via ANGLE Metal ran **32 cycles in 1,847.01 seconds**. Each cycle used Low Clear at 640 × 400 for the descent and walk, changed to High Storm at 720 × 450, returned to Low for ascent and reseeded twice. The first moving swap occurred 32.79–33.79 m into the walk. All 32 landings measured 2 m within 1 mm. Every settled orbit restored the initial allocations. No unexpected errors were logged.
+
+| Tracked allocation on `76c7500` | Peak | Each settled orbit |
+|---|---:|---:|
+| Buffer bytes | 1,600,828 | 763,668 |
+| Texture bytes | 9,034,360 | 5,669,472 |
+| Buffers / vertex arrays | 108 / 54 | 24 / 12 |
+| Textures / framebuffers / programs | 6 / 5 / 7 | 6 / 5 / 7 |
+| Shaders / queries / renderbuffers | 2 / 0 / 0 | 0 / 0 / 0 |
+| Terrain bytes / staged jobs / busy workers | 288,072 / 1 / 1 | 0 / 0 / 0 |
+
+The sky reflection target accounts for the 409,600 additional texture bytes. The sampled JS heap peaked at 43,084,939 bytes. Settled readings ranged from 5,206,417 to 26,353,261 bytes. The GL counters cover app allocations and exclude browser and driver overhead.
+
 The repeat on pinned `6ed1869` included the swell grid, detailed trees and understory. Chrome 159 on Apple M5, ANGLE Metal, finished 32 cycles in 1,834.61 s. Each cycle walked 32.73–32.94 m. The Low drawing buffer measured 409 × 256 in a 640 × 400 viewport. High Storm measured 720 × 450. All 156 framebuffer checks succeeded. All settled states matched the initial allocations. The sampled JS heap peaked at 24,060,866 bytes, varied from 7,640,868 to 20,563,431 bytes at rest and ended at 14,276,047 bytes. No unexpected errors or context losses were recorded. Other browser sessions shared the device.
 
 | Tracked allocation on `6ed1869` | Peak | Each settled orbit |
@@ -377,6 +390,10 @@ On 23 December 2026 the [stability harness](../tooling/stability-soak.mjs) from 
 All settled GL totals matched the initial orbit and stayed within the [declared limits](test-method.md#performance-and-endurance). The sampled JS heap peaked at 25,521,490 bytes. Settled readings varied from 7,302,653 to 19,316,852 bytes and ended at 11,810,432. These approximate readings exclude worker heaps. Tracked GL storage excludes driver allocations. All 140 framebuffer checks succeeded with no unexpected errors or context losses.
 
 ### Recovery checks
+
+On `45373f8` the same M5 and Chrome repeated the fault checks. A stalled worker received one post and one termination with no stale response. The next walk restored 2 m clearance. Changing seed during a delayed launch left zero stale completions and the new site had 288,072 terrain bytes. The [unsafe replacement test](../tooling/terrain-recovery-smoke.mjs) preserved the eye within 1 nm on recovery, eased 4.408 m over 2.204 seconds and landed at 2 m. WebGL context loss stopped descent. Reload produced a nonblank 50,000 km view with GL error 0.
+
+Two Low Clear cold-launch traces used an 800 × 500 viewport. Without a worker the site was ready 601.3 ms after the click, 12,643.8 ms before the blend, with no safety hold. Injecting a 16-second delay triggered the hold. The site became ready at 17,052.1 ms, 159.4 ms before blending. These timings include concurrent tests.
 
 On 23 December 2026 headless Chrome 159 ran the following cases against `2ea1f68` on Apple M5. These are functional checks. Other browser sessions shared the machine.
 
