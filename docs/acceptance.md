@@ -16,7 +16,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
 | E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. Check pacing during the cloud crossing. |
-| P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances) and [background depth testing](#background-depth-testing) have controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
+| P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
 | P2 · Stability | Partial | Nine [extended soaks](#extended-soak) completed. The 30-minute endurance and separate [recovery checks](#recovery-checks) passed together on `82e9a99` with the finer Low terrain. That run predates the latest tributary and material changes. |
 
 ### Landscape checks
@@ -237,6 +237,20 @@ Against `d2fe560` in headless Chrome 159 on Apple M5, [27 fixed 1080p comparison
 | High sky | 13.80 | 14.05 |
 
 The blended view at 4,201 m still draws the complete background first. Sky-facing and orbital views have little or no covered area to reject. The Storm coast and mountain approach remain expensive. These timings do not establish presentation rate.
+
+### Foliage overdraw
+
+The [layer count](../tooling/prop-overdraw-smoke.mjs) compares `e584b85` with `6bcf6f4` on Aster, Chrome 159, Apple M5, 1920 × 1080 at DPR 1 in Clear. Before depth testing, the table gives mean prop fragments per screen pixel at rasterization and after the shader discards holes and faded geometry. It includes bare pixels. The p95 and maximum columns use all incoming prop fragments on the newer build.
+
+| View | Incoming before → after | Kept before → after | p95 | Maximum |
+|---|---:|---:|---:|---:|
+| High mixed stand | 5.23 → 5.62 | 4.46 → 3.82 | 19 | 98 |
+| High forest edge | 4.56 → 4.92 | 3.86 → 3.32 | 18 | 55 |
+| High tropical | 8.50 → 9.07 | 7.23 → 6.47 | 28 | 93 |
+| High canopy at 100 m | 0.62 → 0.63 | 0.52 → 0.52 | 4 | 24 |
+| Low mixed stand | 3.35 → 3.64 | 2.71 → 2.17 | 12 | 41 |
+
+Anchoring the sprays increased triangle coverage. In the tropical view the tree foliage alone covered 7.25 layers on average, of which 4.79 survived the cutouts and fade. The mixed stand repeated exactly after Low on both builds. A trial moving the discards before lighting changed 22 channel values by one level across 13 full frames. In six alternating rounds of nine timed draws after two warmups, the largest median reduction was 0.4 ms in the mixed stand and the largest increase was 0.3 ms at the night forest edge. These include one-pixel readback. The trial was dropped.
 
 ### Visible instances
 
