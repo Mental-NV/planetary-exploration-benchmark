@@ -62,6 +62,19 @@ for(const name of ['Aster','Voyager','Night','123','Survey 2','Survey 42']){
  });
 }
 
+test('the cloud shot descends into the layer above mountains of different heights',()=>{
+ for(const name of ['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c']){
+  const seed=seedFromText(name),plan=cinematicPlan(fromGeo(.31,.53),seed);
+  const shot=cinematicElapsed(45,plan);
+  const d=localDirection(landingFrame(shot.direction),shot.x,shot.y);
+  const height=shot.alt+relief(d,seed);
+  assert.equal(shot.phase,'Cloud passage');
+  assert.ok(shot.weather>.38&&height>2500&&height<5300,JSON.stringify({name,height}));
+  assert.ok(cinematicElapsed(44.99,plan).alt>shot.alt);
+  assert.ok(cinematicElapsed(45.01,plan).alt<shot.alt);
+ }
+});
+
 test('expanded route visits three seeded sites and swaps only in analytic space',()=>{
  const p=cinematicPlan(fromGeo(.31,.53),seedFromText('Aster'));
  assert.equal(p.scenes.length,12);
@@ -86,7 +99,7 @@ test('expanded route visits three seeded sites and swaps only in analytic space'
   // The two one-sided log-altitude velocities agree even at high speed.
   const left=Math.log(height/a.alt)/.0001,right=Math.log(b.alt/height)/.0001;
   assert.ok(Math.abs(left-right)<.0003);
-  if([9,17,24,31,39,47,77,94,107,113].includes(t))assert.ok(Math.abs(left)>.01);
+  if([9,17,24,31,39,45,77,94,107,113].includes(t))assert.ok(Math.abs(left)>.01);
   assert.ok(Math.abs(Math.cos(a.yaw)-Math.cos(b.yaw))<1e-7);
   assert.ok(Math.abs(Math.sin(a.sunHours*Math.PI/12)-Math.sin(b.sunHours*Math.PI/12))<1e-7);
  }

@@ -1,6 +1,7 @@
 // Fixed geographic checkpoints. Steer between them with the demo controls.
 // Camera and terrain probes only observe the live journey.
-import {appendFile,mkdir,writeFile} from 'node:fs/promises';
+import {recordCanvas} from './canvas-clip.mjs';
+import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {launchBrowser} from './headless-browser.mjs';
 import {seedFromText,RADIUS,unit,toGeo,fromGeo} from '../src/world.js';
@@ -170,8 +171,8 @@ function alpineRoute(){
 const metres=(a,b)=>2*RADIUS*Math.asin(Math.min(1,Math.hypot(...a.map((v,i)=>v-b[i]))/2));
 await mkdir(dir,{recursive:true});
 const browser=await launchBrowser(),errors=[],stops=[];
-let page,recording=false,log;
-async function begin({R,clips}){
+let page,finishVideo,log;
+async function begin(R){
  const p=planetProbe,canvas=document.querySelector('#sky');
  const data=window.routeLog={samples:[],swaps:[],inputs:[],phase:'descent',frames:0,maxGap:0};
  const origin=performance.now();
@@ -194,17 +195,6 @@ async function begin({R,clips}){
   requestAnimationFrame(observe);
  }
  requestAnimationFrame(observe);
- if(clips){
-  const recorder=new MediaRecorder(canvas.captureStream(30),{mimeType:'video/webm;codecs=vp8',videoBitsPerSecond:4200000});
-  let written=Promise.resolve();
-  recorder.ondataavailable=e=>{
-   if(e.data.size)written=written.then(()=>new Promise((resolve,reject)=>{
-    const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(e.data);
-   })).then(chunk=>window.writeChunk(chunk));
-  };
-  window.finishVideo=()=>new Promise(resolve=>{recorder.onstop=()=>resolve(written);recorder.stop();});
-  recorder.start(1000);
- }
  // The pointer is held on the canvas throughout manual flight. Smooth
  // feedback controls heading, clearance and braking over a fixed course.
  let px=960,py=540;
@@ -266,11 +256,6 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
- if(clips){
-  const path=dir+'/flight.webm';
-  await writeFile(path,'',{flag:'wx'});
-  await page.exposeFunction('writeChunk',chunk=>appendFile(path,Buffer.from(chunk,'base64')));
- }
  await page.goto('http://127.0.0.1:'+(process.env.PLANET_PORT??4173)+'/?qa&fixed1080=1');
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true');
@@ -310,7 +295,8 @@ try{
  };
  const orbit=await stop('orbit');
  assert.ok(metres(orbit.target,origin)<1);
- await page.evaluate(begin,{R:RADIUS,clips});recording=clips;
+ if(clips)finishVideo=await recordCanvas(page,dir+'/flight.webm');
+ await page.evaluate(begin,RADIUS);
  await page.locator('#flight').click();await page.keyboard.press('h');
  await page.waitForFunction(()=>planetProbe.nav().phase==='idle',null,{timeout:55000});
  const landing=await stop(startName,origin);assert.ok(landing.nav.grounded&&landing.miss<5);
@@ -336,7 +322,7 @@ try{
  }
  assert.deepEqual(errors,[]);
 }finally{
- if(recording)await page.evaluate(()=>window.finishVideo());
+ if(finishVideo)await finishVideo();
  log=await page?.evaluate(()=>window.routeLog).catch(()=>null);
  await writeFile(dir+'/route.json',JSON.stringify({course,seed,quality,route,walk,stops,log,errors,
   revision:process.env.PLANET_REVISION??'working-tree',browser:browser.version()}));

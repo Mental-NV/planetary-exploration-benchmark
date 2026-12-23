@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
-| E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Keyboard checks](#hidden-console) cover switching modes with a hidden HUD. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
+| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400 and [hidden HUD controls](#hidden-console). Address the long transfer gaps. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | Three [extended soaks](#extended-soak) completed. The [recovery checks](#recovery-checks) also passed on `45373f8`. Repeat on the final build after changes to resource ownership. |
 
@@ -444,6 +444,14 @@ All 10,763 object cells in the GPU buffers retained kind, size, variation and or
 On 23 December 2026, the [real-time browser check](../tooling/target-smoke.mjs) reproduced a lost destination confirmation after returning to orbit on `815497c`. The point remained selected, but the button read **Descend** and the site summary was blank. The revised controller restored **Descend to selected site**, the marker and the original bank summary.
 
 Headless Chrome 159.0.8154.113 on Apple M5, High, Clear, 960 × 650, Aster. The first landing at the Reed river mouth bank was within 1 mm of the confirmed point. After regenerating Night and then Aster, replaying `7.642950, 108.116422` landed 6.2 mm from the original point. Eye clearance was 2.000 m on both visits.
+
+### Tour coverage
+
+The [High tour probe](../tooling/tour-smoke.mjs) sampled all twelve shots on the four reference and two survey seeds. At 45 seconds in `45373f8` five of the six eyes exceeded the 5,300 m test ceiling. Only Aster fell in the target range. The highest eye was 6,482.71 m. The revised path sets the cloud knot at 45 seconds and subtracts local ground elevation from 4,500 m, with 650–4,000 m clearance. The six measured heights were 4,499.88–4,550.70 m. Cloud coverage at a particular point still depends on weather.
+
+On Chrome 159, M5, 1920 × 1080, the revised run captured all 72 views and passed the nine interruption checks. The forest assertion now reads the biome separately from the shot title. All six reported temperate forest with 3,775–4,740 visible instances. Each sea pass was over water at 7 m and each sunset over dry land at 2 m. The 18 [momentum samples](#tour-momentum) also passed. All 138 logic tests passed.
+
+A separate live Aster recording traversed all twelve phases in order and returned to orbit. The 116.047 s VP8 file decoded to 1,802 frames. Gaps of 1.451, 1.341 and 5.827 s occurred at the start and the two regional changes where terrain was built synchronously. The longest gap extended into the sea shot. These are capture timestamps under concurrent load. Native display pacing remains unverified.
 
 ### Tour coast checks
 

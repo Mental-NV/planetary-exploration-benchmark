@@ -148,6 +148,11 @@ export function cinematicPlan(initial,seed){
  // [seconds, radial direction, AGL metres, tangent metres e/n, yaw,
  // pitch down, sun hour]. Local offsets are zero throughout region transfers.
  const m=sites.mountain,f=sites.forest,c=sites.coast;
+ // Cloud layers follow mean radius. Convert the desired height to clearance
+ // at this knot, keeping room for the subsequent glide over a tall ridge.
+ const cloudX=-340,cloudY=1350;
+ const below=relief(localDirection(landingFrame(m),cloudX,cloudY),seed);
+ const cloudClearance=clamp(4500-Math.max(0,below),650,4000);
  const knots=[
   [0,initial,ORBIT_ALTITUDE,0,0,Math.PI,Math.PI/2,(dawn.dawn??dawn.noon-6)-4.5],
   [9,rotate(initial,m,.16),8_000_000,0,0,Math.PI,1.42,(dawn.dawn??dawn.noon-6)-3.4],
@@ -155,7 +160,7 @@ export function cinematicPlan(initial,seed){
   [24,m,460_000,0,0,dawnYaw,.31,(dawn.dawn??dawn.noon-6)-.2],
   [31,m,155_000,0,0,Math.PI,.48,dawn.noon-1.6],
   [39,m,20_000,0,0,Math.PI,.23,dawn.noon-1],
-  [47,m,1350,-340,1350,Math.PI,.13,dawn.noon-.8],
+  [45,m,cloudClearance,cloudX,cloudY,Math.PI,.13,dawn.noon-.8],
   [53,m,230,-18,105,Math.PI+.18,.08,dawn.noon-.6],
   [59,m,190_000,0,0,Math.PI,.62,dawn.noon],
   [65,f,190_000,0,0,Math.PI,.81,woodLight.noon],

@@ -61,6 +61,13 @@ Run `node tooling/momentum-smoke.mjs` to interrupt the tour at 18 times. Estimat
 
 Run `node tooling/ridge-error.mjs` and `PLANET_PROFILE_STEP=2.5 node tooling/ridge-error.mjs` for the four reference sites and both frozen survey mountain sites. Retain the full projections in the summary statistic and also report p95 for the visible subset. Fail if a reference column leaves the frame, if only one of a pair is visible, if they leave on opposite sides, or if no crest remains visible. In High both p95 values must meet the target.
 
+For the [tour check](../tooling/tour-smoke.mjs) use a new `PLANET_EVIDENCE` directory per run. Capture the six-seed shots separately from the real-time tour. With multiple seeds the interruption and optional live checks use the last one. Check the biome at 72 s, the sea at 94 s and the ground at 101 s. The 45 s eye should be within 2.5–5.3 km of mean radius. Inspect entry and exit separately. The live timeline records changes of the displayed shot title. The optional recording captures only the canvas.
+
+```sh
+PLANET_EVIDENCE=evidence/shots PLANET_QUALITY=high node tooling/tour-smoke.mjs Aster Voyager Night 123 Survey-f82229cb90 Survey-c56a77f85c
+PLANET_EVIDENCE=evidence/director PLANET_QUALITY=high PLANET_REAL_TOUR=1 PLANET_CLIPS=1 node tooling/tour-smoke.mjs
+```
+
 ### Watershed cross-sections
 
 **W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.
