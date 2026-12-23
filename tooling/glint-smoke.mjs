@@ -31,7 +31,7 @@ async function start(diagnostic){
   await intercept('cloud-compositor.js',s=>s.replace('vec4 cloud=cloudy?', 'outColor=texture(sceneColor,uv);return;vec4 cloud=cloudy?'));
   // Measure just the contribution added to water, including shadowing.
   await intercept('ground.glsl',s=>s.replace(/ sea\+=.*?;/,
-   ' vec3 beforeSun=sea;$&float beam=(sea.r-beforeSun.r)*ocean;outColor=vec4(beam/(1.+beam),ocean,1.,coverage);return;'));
+   ' vec3 beforeSun=sea;$&float qaBeam=(sea.r-beforeSun.r)*ocean;outColor=vec4(qaBeam/(1.+qaBeam),ocean,1.,coverage);return;'));
   await intercept('orbit.glsl',s=>s.replace('c=albedo*','c=vec3(0.)*')
    .replace('c=atmosphericLight(c,','if(p.x<=0.)c=vec3(0.);outColor=vec4(c.r/(1.+c.r),0.,0.,1.);return;c=atmosphericLight(c,'));
  }

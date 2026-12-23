@@ -487,8 +487,12 @@ void main(){
   damp=1.-smoothstep(.035,.68,waterline+.2*(patches-.5)+.07*(grit-.5));
   ground=mix(ground,sand*mix(1.,.43,damp),bank);
  }
- float lit=.035+1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(groundN,sunLocal))+.10,detail);
- lit*=1.-.53*foliageShadow(localPos,.00062)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
+ float blocked=foliageShadow(localPos,.00062)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
+ // Retain diffuse sky fill under a canopy. Only the visible fraction of
+ // the sun can produce a direct highlight on a pebble or a wave.
+ float diffuse=1.1*shadowLight*daylight*mix(max(.20,dot(wNormal,sun)),max(0.,dot(groundN,sunLocal))+.10,detail);
+ float lit=.035+diffuse*(1.-.53*blocked);
+ float beam=shadowLight*(1.-blocked);
  float edge=clamp(.65*fwidth(waterline),.0025,1.5);
  float ocean=1.-smoothstep(-edge,edge,waterline);
  vec3 sea=waterAlbedo(waterline,network,deposits,wNormal);
@@ -605,11 +609,11 @@ void main(){
  sea=mix(sea,ground*lit,bank*transmission);
  float ambient=.027+.973*daylight;
  sea=mix(sea*ambient,skyReflection,fres*detail);
- sea+=glint*shadowLight;
+ sea+=glint*beam;
  sea=mix(sea,vec3(.71,.81,.82)*ambient,foam);
  vec3 dry=ground*lit;
- if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,shadowLight);
- if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,shadowLight);
+ if(bank>0.&&ocean<1.)dry+=bank*daylight*surfaceReflection(groundN,eye,mix(.77,.30,damp),damp,beam);
+ if(reliefWeight>0.)dry+=reliefWeight*daylight*surfaceReflection(groundN,eye,roughness,moisture,beam);
  vec3 c=mix(dry,sea,ocean);
  vec3 ray=tangentToWorld*normalize(cameraRelative);
  c=atmosphericLight(c,worldCamera,ray,length(cameraRelative)/6371000.,sun,4);
