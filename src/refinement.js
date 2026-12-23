@@ -14,9 +14,17 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
  // Use a fixed partition at each shared border, including the join to
  // the regular near-field rings. Coarsen distant, subpixel relief.
  const low=quality==='low';
- const edgeStep=low?r=>r<=256?64:r<=16384?Math.max(16,r/32):r/8:
+ // Feeder streams can fit between two vertices, especially near the
+ // steep ice margin. Bound their sampling step out to the 16 km ring.
+ const nearHead=b=>b&&dot(frame.d,b.d)>.99992&&
+  Math.abs(dot(frame.d,b.north)*RADIUS-2.4*b.length)<22000&&
+  Math.abs(dot(frame.d,b.east)*RADIUS-.48*b.width)<22000;
+ const feeder=nearHead(basin)?basin:nearHead(basin?.secondary)?basin.secondary:null;
+ const edgeStep=low?r=>r<=256?64:r<=16384?Math.max(16,Math.min(r/32,feeder?32:Infinity)):r/8:
   r=>r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
  const {d,east,north}=frame;
+ const station=feeder&&dot(d,feeder.north)*RADIUS-2.4*feeder.length;
+ const dx=feeder&&dot(east,feeder.north),dy=feeder&&dot(north,feeder.north);
  const factor=quality==='ultra'?.75:quality==='high'?1:quality==='medium'?2.5:5;
  // Nodes are either four child offsets, or [-1, first index, end index, 0].
  function vertex(x,y){
@@ -42,13 +50,14 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   const outerCell=Math.max(Math.abs(cx),Math.abs(cy))+u===outer;
   const innerCell=Math.max(Math.abs(cx),Math.abs(cy))-u===inner;
   const floor=outerCell?edgeStep(outer):innerCell?edgeStep(inner):2;
+  const upstream=feeder&&level<=11&&Math.abs(station+cx*dx+cy*dy)<4200+w;
   // Test world-space residual in units of projected pixels. Limit the
   // smallest cells by ring scale to bound work even on steep cliffs.
   let refine=false;
   if(low){
    // A cell spanning both banks can put a dry vertex in the middle
    // of a channel triangle. Spend the Low budget along water only.
-   if(level<=11&&w>Math.max(16,floor,range*.04)){
+   if(level<=11&&w>Math.max(16,floor,upstream?Math.min(32,range*.04):range*.04)){
     const m=vertex(cx,cy),line=i=>values[10*i+6];
     const lo=Math.min(line(a),line(b),line(c),line(e),line(m));
     const hi=Math.max(line(a),line(b),line(c),line(e),line(m));
@@ -75,7 +84,7 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
      tolerance=Math.max(.62*tolerance,Math.min(tolerance,1.6*factor*metresPerPixel));
     }
    }
-   refine=w>s/2||delta>tolerance||(shore&&w>Math.max(4,range*.008*factor));
+   refine=w>s/2||delta>tolerance||(shore&&(w>Math.max(4,range*.008*factor)||(upstream&&w>32)));
   }
   if(refine){
    for(let i=0;i<4;i++)nodes[off+i]=split(x+(i&1)*u,y+(i>>1)*u,u);

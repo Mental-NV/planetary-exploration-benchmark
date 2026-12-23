@@ -2,7 +2,7 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {launchBrowser} from './headless-browser.mjs';
-import {basinForSeed,watershedDirection,riverCenter,WORLD_VERSION} from '../src/inland-water.js';
+import {basinForSeed,watershedDirection,riverCenter,glacierCenter,WORLD_VERSION} from '../src/inland-water.js';
 import {landingFrame} from '../src/landing.js';
 import {dot,seedFromText} from '../src/world.js';
 
@@ -27,9 +27,11 @@ try{
   for(const [name,y,alt,pitch,offset,turn] of [
    ['inlet',b.length*.9,1000,.065,0,0],['valley',b.length*1.72,1000,.095,0,0],
    ['source',b.length*2.35,100,-.08,0,0],['rim',b.length*2.32,1000,.4,-7900,1.3],
-   ['return',b.length*2.26,1000,.165,0,Math.PI]
+   ['return',b.length*2.26,1000,.165,0,Math.PI],
+   ['lift',b.length*2.4+3300,1000,.55,0,Math.PI]
   ]){
-   const x=riverCenter(b,y)+offset,dirAt=watershedDirection(b,x,y),frame=landingFrame(dirAt);
+   const x=name==='lift'?glacierCenter(b,3300):riverCenter(b,y)+offset;
+   const dirAt=watershedDirection(b,x,y),frame=landingFrame(dirAt);
    const yaw=Math.atan2(dot(b.north,frame.east),dot(b.north,frame.north))+turn;
    const state=await page.evaluate(({x,y,alt,pitch,yaw})=>{
     const p=planetProbe,gl=document.querySelector('#sky').getContext('webgl2');
@@ -49,11 +51,12 @@ try{
    assert.equal(state.stats.quality,'high');
    assert.deepEqual(state.stats.resolution,[1920,1080]);
    assert.ok(Math.abs(state.clearance-alt)<.01);
-   if(name!=='rim')assert.match(state.telemetry,/Inland water/);
+   if(name!=='rim'&&name!=='lift')assert.match(state.telemetry,/Inland water/);
    console.log(seed,name,state.setup.toFixed(0),[...state.times].sort((a,b)=>a-b)[3].toFixed(2),state.stats.ground.triangles);
    await page.screenshot({path:dir+'/'+seed+'-'+name+'.png'});
-   if(process.env.PLANET_CLIPS==='1'&&seed==='Voyager'&&name==='valley'){
-    await mkdir(dir+'/flight',{recursive:true});
+   if(process.env.PLANET_CLIPS==='1'&&seed==='Voyager'&&['valley','lift'].includes(name)){
+    const clip=name==='lift'?'lift':'flight';
+    await mkdir(dir+'/'+clip,{recursive:true});
     for(let i=0;i<96;i++){
      const {data,clearance,error}=await page.evaluate(({yaw,i})=>{
       const p=planetProbe,canvas=document.querySelector('#sky'),s=i*8;
@@ -63,7 +66,7 @@ try{
        error:canvas.getContext('webgl2').getError()};
      },{yaw,i});
      assert.ok(Math.abs(clearance-1000)<.01);assert.equal(error,0);
-     await writeFile(dir+'/flight/'+i+'.png',Buffer.from(data,'base64'));
+     await writeFile(dir+'/'+clip+'/'+i+'.png',Buffer.from(data,'base64'));
     }
    }
   }

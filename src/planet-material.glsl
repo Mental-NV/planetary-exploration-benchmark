@@ -34,10 +34,19 @@ float shoreline(vec3 d,float base,vec3 network){
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
 struct Basin {vec3 center,east,north,glacier;vec4 lake,widths;float stages[9];};
 uniform Basin basins[2];
+float glacierAxis(Basin b,float s){
+ return mix(b.glacier.z,.48*b.lake.x,smoothstep(0.,4900.,s))+225.*sin(s/790.);
+}
+float inletAxis(Basin b,float y,float s,float beyond){
+ float axis=b.lake.x*.48+1550.*sin((y-b.lake.y*.55)/2700.)+660.*sin(y/1450.);
+ if(s<=-2350.)return axis;
+ float bend=(145.*sin(s/387.)+45.*sin(s/137.))*(1.-smoothstep(-600.,0.,beyond));
+ return mix(axis,glacierAxis(b,s)+bend,smoothstep(-2350.,0.,s));
+}
 float glacierCover(Basin b,float x,float s){
  float toe=b.glacier.y;
  if(s<=toe||s>=7500.)return 0.;
- float axis=mix(b.glacier.z,.48*b.lake.x,smoothstep(0.,4900.,s))+225.*sin(s/790.);
+ float axis=glacierAxis(b,s);
  float across=(x-axis)/(720.+1780.*smoothstep(0.,5400.,s));
  float lobes=noise(vec3(x/420.,s/470.,11.),seed^1710u)-.5;
  float edge=length(vec2(across,max(0.,1.-(s-toe)/810.)))+.085*sin(5.2*across+s/220.)+.28*lobes;
@@ -53,16 +62,20 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
   vec2 q=p/b.lake.xy;
   float shape=length(q+vec2(.14*sin(2.6*q.y),.12*sin(3.2*q.x)))+.052*sin(q.x*5.3+q.y*3.7)+.035*sin(q.y*6.7-q.x*3.7)-1.;
   float y=p.y,len=b.lake.y,mouth=b.widths.w;
-  if(b.glacier.x>0.)ice=vec4(b.center,glacierCover(b,p.x,y-2.4*len));
+  float s=y-2.4*len,toe=b.glacier.x*b.glacier.y,beyond=s-toe;
+  if(b.glacier.x>0.)ice=vec4(b.center,glacierCover(b,p.x,s));
   float t=8.*clamp((y-mouth)/(-1.3*len-mouth),0.,1.);
   int j=min(7,int(t));
-  float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008;
+  float rise=clamp(s,0.,toe);
+  float level=mix(b.stages[j],b.stages[j+1],t-float(j))+max(0.,y-1.3*len)*.008+.00004*rise*rise;
   float river=10000.;
-  if(y>=mouth-12000.&&y<2.4*len+2400.&&abs(y)>=len*.45){
-   float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):b.lake.x*.48+1550.*sin((y-len*.55)/2700.)+660.*sin(y/1450.);
-   float width=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
-   float tip=max(0.,(y-len*2.4+width)/width);
-   river=max(length(vec2((p.x-cx)/width,tip))-1.,(len*.55-abs(y))/1200.);
+  if(y>=mouth-12000.&&beyond<=1200.&&abs(y)>=len*.45){
+   float cx=y<0.?1650.*sin(y/5200.)+740.*sin(y/2100.):inletAxis(b,y,s,beyond);
+   float valley=y<0.?mix(b.widths.x,b.widths.z,smoothstep(39000.,45000.,-y)):mix(1380.,960.,clamp((y-len*.7)/(len*1.6),0.,1.));
+   float width=valley;
+   if(y>1.85*len)width=mix(valley,94.+24.*sin(y/544.)+13.*sin(y/183.),smoothstep(1.85,2.4,y/len));
+   float tip=max(0.,beyond+width)+max(0.,beyond)*max(0.,beyond)/1200.;
+   river=max((length(vec2(p.x-cx,tip))-width)/valley,(len*.55-abs(y))/1200.);
    // Follow the derivative of the same centerline toward decreasing y.
    float slope=y<0.?1650./5200.*cos(y/5200.)+740./2100.*cos(y/2100.):
     1550./2700.*cos((y-len*.55)/2700.)+660./1450.*cos(y/1450.);
@@ -74,13 +87,14 @@ vec3 drainage(vec3 d,out vec4 current,out vec4 ice){
     river=min(river,branch);
    }
    if(river<.12){
+    if(s> -2350.)slope=(inletAxis(b,y+2.,s+2.,beyond+2.)-inletAxis(b,y-2.,s-2.,beyond-2.))*.25;
     // Sample the grade between stage midpoints to avoid seams at stations.
     float reachLength=(-1.3*len-mouth)/8.;
     float station=clamp(t-.5,0.,7.);
     int k=min(6,int(station));
     float grade=mix(b.stages[k+1]-b.stages[k],b.stages[k+2]-b.stages[k+1],station-float(k))/reachLength;
     grade*=smoothstep(-600.,600.,-y-1.3*len);
-    grade+=.008*smoothstep(-600.,600.,y-1.3*len);
+    grade+=.008*smoothstep(-600.,600.,y-1.3*len)+.00008*rise;
     float speed=(.64+1.82*smoothstep(0.,.04,grade))*mix(.48,1.,smoothstep(0.,.6,-river));
     // Let the channel reach into the lake and lose coherence in the surf.
     float reach=smoothstep(-.28,-.04,shape)*(1.-smoothstep(-.04,.12,river));

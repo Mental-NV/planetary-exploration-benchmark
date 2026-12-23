@@ -1,6 +1,6 @@
 import {RADIUS,add,clamp,cross,dot,elevation,fromGeo,hash,lerp,naturalRelief,noise,scale,surfaceHeat,unit} from './world.js';
 
-export const WORLD_VERSION='aster-3.7';
+export const WORLD_VERSION='aster-3.8';
 const cache=new Map();
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const JUNCTION=-42000;
@@ -97,18 +97,31 @@ export function basinShape(d,b){
  const x=dot(d,b.east)*RADIUS/b.width,y=dot(d,b.north)*RADIUS/b.length;
  return Math.hypot(x+.14*Math.sin(2.6*y),y+.12*Math.sin(3.2*x))+.052*Math.sin(x*5.3+y*3.7)+.035*Math.sin(y*6.7-x*3.7);
 }
-export function riverCenter(b,y){
- if(y<0)return 1650*Math.sin(y/5200)+740*Math.sin(y/2100);
+function inletAxis(b,y){
  return b.width*.48+1550*Math.sin((y-b.length*.55)/2700)+660*Math.sin(y/1450);
 }
-export function riverHalfWidth(b,y){
+export function riverCenter(b,y){
+ if(y<0)return 1650*Math.sin(y/5200)+740*Math.sin(y/2100);
+ const axis=inletAxis(b,y),s=y-2.4*b.length;
+ if(s<=-2350)return axis;
+ const bend=(145*Math.sin(s/387)+45*Math.sin(s/137))*(1-smooth((s-b.glaciation*b.terminus+600)/600));
+ return lerp(axis,glacierCenter(b,s)+bend,smooth((s+2350)/2350));
+}
+// Preserve the broad valley shoulders as the stream narrows uphill.
+function valleyWidth(b,y){
  if(y<0)return lerp(b.trunk,b.estuary,smooth((JUNCTION+3000-y)/6000));
  return lerp(1380,960,clamp((y-b.length*.7)/(b.length*1.6),0,1));
+}
+export function riverHalfWidth(b,y){
+ const valley=valleyWidth(b,y);
+ if(y<=1.85*b.length)return valley;
+ const stream=94+24*Math.sin(y/544)+13*Math.sin(y/183);
+ return lerp(valley,stream,smooth((y/b.length-1.85)/.55));
 }
 // Distance upstream from the spring, in metres. Broaden towards the
 // accumulation zone, then merge with the snowfield under the headwall.
 export function glacierCenter(b,s){
- return lerp(riverCenter(b,2.4*b.length),.48*b.width,smooth(s/4900))+225*Math.sin(s/790);
+ return lerp(inletAxis(b,2.4*b.length),.48*b.width,smooth(s/4900))+225*Math.sin(s/790);
 }
 export function glacierCover(d,primary){
  const b=basinAt(d,primary);
@@ -124,8 +137,15 @@ export function glacierCover(d,primary){
  return b.glaciation*(1-smooth((edge-.64)/.36))
   *smooth((s-b.terminus)/200)*(1-smooth((s-5400)/2100));
 }
+function valleyStage(b,y){
+ return b.level+Math.max(0,y-b.length*1.3)*.008;
+}
 export function riverSurface(b,y){
- if(y>=-b.length*1.3)return b.level+Math.max(0,y-b.length*1.3)*.008;
+ if(y>2.4*b.length){
+  const rise=Math.min(y-2.4*b.length,b.glaciation*b.terminus);
+  return valleyStage(b,y)+.00004*rise*rise;
+ }
+ if(y>=-b.length*1.3)return valleyStage(b,y);
  const t=8*clamp((y-b.mouth)/(-b.length*1.3-b.mouth),0,1);
  const i=Math.min(7,Math.floor(t));
  return lerp(b.stages[i],b.stages[i+1],t-i);
@@ -146,11 +166,12 @@ export function forkCenter(b,y){
 }
 function riverProfile(d,b){
  const x=dot(d,b.east)*RADIUS,y=dot(d,b.north)*RADIUS;
- // Leave the entire 2.5-width fade beyond the rounded head of the river.
- if(y<b.mouth-12000||y>b.length*2.4+2400||Math.abs(y)<b.length*.45)return null;
- const width=riverHalfWidth(b,y),across=(x-riverCenter(b,y))/width;
- const end=Math.max(0,(y-b.length*2.4+width)/width);
- let shape=Math.max(Math.hypot(across,end)-1,(b.length*.55-Math.abs(y))/1200);
+ const beyond=y-2.4*b.length-b.glaciation*b.terminus;
+ if(y<b.mouth-12000||beyond>1200||Math.abs(y)<b.length*.45)return null;
+ const width=riverHalfWidth(b,y),across=x-riverCenter(b,y);
+ // Let the dry profile merge into the cirque within 1,200 m of the toe.
+ const end=Math.max(0,beyond+width)+Math.max(0,beyond)**2/1200;
+ let shape=Math.max((Math.hypot(across,end)-width)/valleyWidth(b,y),(b.length*.55-Math.abs(y))/1200);
  if(y>=JUNCTION&&y< -22000){
   const tip=Math.max(0,(y+24000)/b.fork);
   shape=Math.min(shape,Math.hypot((x-forkCenter(b,y))/b.fork,tip)-1);
@@ -176,7 +197,7 @@ function headwaterRelief(d,b,base){
  const wall=smooth((r-.32)/.78);
  const crags=noise(scale(d,14700),b.seed^477)-.5;
  const rock=1300+1590*ridge**3+475*spur**2+490*bend+270*crags;
- const stage=riverSurface(b,y);
+ const stage=valleyStage(b,y);
  const floor=stage+58+.22*Math.abs(base-stage)+430*smooth((y-head+1600)/7300);
  const ice=y>head?glacierCover(d,b)*smooth((base-200)/270):0;
  return lerp(base,floor+wall*rock,strength)+ice*(82+38*crags+18*spur);

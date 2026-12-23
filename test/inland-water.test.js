@@ -154,6 +154,27 @@ test('lake, confluence, fork and outlet agree within 5 cm after High terrain rep
  }
 });
 
+test('Voyager meltwater survives a terrain replacement and remains wet across the feeder',()=>{
+ const seed=seedFromText('Voyager'),b=basinForSeed(seed),head=2.4*b.length+b.terminus;
+ const y0=head-900,x=riverCenter(b,y0);
+ for(const quality of ['low','medium','high','ultra']){
+  for(const offset of [5700,13400]){
+   const frame=landingFrame(watershedDirection(b,x+offset,y0)),datum=relief(frame.d,seed);
+   const source=terrainSource(frame,seed,21,quality),rings=[];
+   for(let i=11;i>=9;i--)rings[i]=source(i);
+   for(let y=head-50;y>head-2000;y-=10){
+    const d=watershedDirection(b,riverCenter(b,y),y),level=riverSurface(b,y);
+    const [u,v]=worldToSite(frame,datum,scale(d,RADIUS+level));
+    const height=Math.hypot(...relativeToWorld(frame,datum,u,v,meshHeight(rings,u,v)))-RADIUS;
+    const label=JSON.stringify({quality,offset,y,height,level});
+    assert.ok(meshHeight(rings,u,v,6)<0,label);
+    // Both frames within half the tolerance bound the replacement by 5 cm.
+    assert.ok(Math.abs(height-level)<.025,label);
+   }
+  }
+ }
+});
+
 test('Low preserves the Voyager spillway and dry beach across the recorded terrain frames',()=>{
  const seed=seedFromText('Voyager'),b=basinForSeed(seed);
  function probe(lat,lon,x,y){

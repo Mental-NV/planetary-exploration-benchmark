@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.7`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.8`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -24,7 +24,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
-| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. The [cold flight](#cold-watershed-flight) exposes an overly round source. |
+| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. [Feeder streams](#feeder-streams) narrow toward their sources. Check the uniform band of exposed sand. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and [Voyager replacements](#cold-watershed-flight) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
@@ -243,6 +243,14 @@ The scan covered 321 stations per catchment at 100 m intervals. We flagged stati
 The prior bank blend could lift seabed above sea level beyond the river mouth in both catchments of all four reference seeds. The [correction](../src/inland-water.js) keeps the river carve but removes bank uplift seaward of the mouth and eases it in over the first 600 m upstream. The [regression](../test/inland-water.test.js) reproduces the uplift on `88b7574` and passes for all eight catchments on `aster-3.1`. The full suite passes 86 tests.
 
 The matched High 1080p Mac comparison at Aster Reed shows the offshore strips removed from the **local terrain view**. The orbital approximation is unchanged. Repeating the profile probe on `aster-3.1` reproduced all eight rows from `88b7574`, including the raised stretches farther upstream. The two-way 2 px shoreline test and same-landmark recognition still need verification.
+
+### Feeder streams
+
+The [cold flight](#cold-watershed-flight) showed a rounded river head 1.77 km short of the Voyager glacier. In `aster-3.8` the channel reaches the ice. At 150 m downstream from their respective sources the eight streams are 124–256 m wide. The [profile checks](../test/headwaters.test.js) sample the upper reaches at 10 m intervals and check both banks, flow direction, bed clearance and ice separation.
+
+Initial mesh checks found 26 cm of Low error at 5.7 km lateral offset. At 13.4 km on Medium, 22 of 195 samples were dry. With the new sampling limit, [all 195](../test/inland-water.test.js) were wet at both offsets on each of the four presets. Each sample was within 2.5 cm of the analytic level. On High, the [shore masks](../tooling/shoreline-smoke.mjs) matched exactly in both directions across the 24 source views at 4.5, 10 and 15.5 km.
+
+Against `1c55a8b`, 12 of the 18 [High headwater views](../tooling/headwater-smoke.mjs) in Chrome matched both pose and environment. The source and return views changed eye height and are excluded from direct comparisons. From 1 km over the ice the stream now bends and narrows toward the viewer. The sand band still follows both banks too evenly. At this pose the draw grew from 235,590 to 245,212 terrain triangles. Median draw and readback time over seven draws was 14.0 and 13.9 ms. Both builds produced 96 frames in each direction at 1920 × 1080. The separate glacier and current checks also passed.
 
 ### Cold watershed flight
 

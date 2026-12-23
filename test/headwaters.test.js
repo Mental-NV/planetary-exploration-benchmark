@@ -5,6 +5,32 @@ import {basinForSeed,glacierCenter,glacierCover,localWaterLevel,riverCenter,rive
 import {relief} from '../src/landing.js';
 import {seedFromText} from '../src/world.js';
 
+test('feeder streams narrow upstream and drain continuously from the ice margin or spring',()=>{
+ for(const name of ['Aster','Voyager','Night','123']){
+  const seed=seedFromText(name),primary=basinForSeed(seed);
+  for(const b of [primary,primary.secondary]){
+   const head=2.4*b.length+b.glaciation*b.terminus;
+   const at=(y,dx=0)=>watershedDirection(b,riverCenter(b,y)+dx,y);
+   assert.ok(riverHalfWidth(b,head)<150);
+   assert.ok(riverHalfWidth(b,1.85*b.length)>900);
+   if(b.glaciation===1)assert.ok(Math.abs(riverCenter(b,head)-glacierCenter(b,b.terminus))<.01);
+   assert.equal(localWaterLevel(at(head+1),primary),0);
+   let previous=Infinity;
+   for(let y=head-1;y>1.85*b.length;y-=10){
+    const d=at(y),h=localWaterLevel(d,primary),w=riverHalfWidth(b,y);
+    assert.ok(h>0&&h<=previous&&relief(d,seed)<h,JSON.stringify({name,id:b.id,y,h}));
+    assert.equal(glacierCover(d,primary),0);
+    assert.ok(Math.abs(h-riverSurface(b,y))<1e-6);
+    for(const side of [-1,1]){
+     assert.equal(localWaterLevel(at(y,side*(w+1)),primary),0);
+     if(y<head-150)assert.ok(localWaterLevel(at(y,side*(w-1)),primary)>0);
+    }
+    previous=h;
+   }
+  }
+ }
+});
+
 test('cold headwaters have a broad trough, two snowy flanks and a headwall',()=>{
  for(const name of ['Voyager','123']){
   const seed=seedFromText(name),b=basinForSeed(seed);
@@ -80,7 +106,7 @@ test('river head profiles fade out continuously through the former cutoff',()=>{
  for(const name of ['Aster','Voyager','Night','123']){
   const seed=seedFromText(name),primary=basinForSeed(seed);
   for(const b of [primary,primary.secondary]){
-   for(const y of [2.52*b.length,2.4*b.length+2400]){
+   for(const y of [2.52*b.length,2.4*b.length+2400,2.4*b.length+b.glaciation*b.terminus+1200]){
     const h=(station,dx)=>relief(watershedDirection(b,riverCenter(b,station)+dx,station),seed);
     for(let dx=-2000;dx<=2000;dx+=25){
      assert.ok(Math.abs(h(y+.001,dx)-h(y-.001,dx))<.02,JSON.stringify({name,id:b.id,y,dx}));
