@@ -121,6 +121,17 @@ Run `node --test test/inland-water.test.js` to bisect the shoreline along 1,440 
 
 ### Landscape routes
 
+The [cold watershed flight](../tooling/landscape-route.mjs) selects the centre of Voyager Reed's glacier 3,300 m upstream of the head, sets local noon and starts at 400 km. The controller receives key, wheel and drag events to follow the same checkpoints at each quality. The probe reads the actual camera, terrain and packed instances. The real-time feedback loop can produce different inputs on the two runs. Keep the two input logs and both videos. Use a fresh directory per run.
+
+```sh
+export PLANET_CLIPS=1 PLANET_REVISION="$(git rev-parse HEAD)"
+PLANET_QUALITY=high PLANET_EVIDENCE=evidence/cold-high node tooling/landscape-route.mjs
+PLANET_QUALITY=low PLANET_EVIDENCE=evidence/cold-low node tooling/landscape-route.mjs
+node tooling/compare-landscape.mjs evidence/cold-high/route.json evidence/cold-low/route.json
+```
+
+Inspect the initial and return crossings of the inlet, spillway, confluence and last bend. At each fixed coordinate compare the radial height of the rendered triangles and the wet/dry state. At the forest compare IDs, kinds, sizes, variation and root positions within 60 m. The probe allows 25 m steering error at intermediate flight checkpoints. Keep the stricter 5 m limit for the glacier landing. Review the uncut canvas video separately from native performance.
+
 Run `PLANET_CLIPS=1 node tooling/headwater-smoke.mjs` to sample five Reed views each on Voyager, 123 and Aster. The Voyager clip moves upstream 8 m per frame for 96 frames at 1 km clearance. Use `PLANET_PORT` and `PLANET_EXPECT_VERSION` for a pinned comparison server. Compare exact eye positions before using each pair, especially when the underlying terrain has changed. Check both walls, the floor and the source profile separately with `node --test test/headwaters.test.js`.
 
 Run `PLANET_CLIPS=1 node tooling/glacier-smoke.mjs` for two cold basins, including the margin, downhill view, snowfield and ice surface. The 96-frame fixed-time walk must move and return to the same image at 2 m clearance. The probe checks telemetry and reads instances within 45 m of the two ice sites. With `PLANET_EXPECT_VERSION` set it captures the historical build without assuming the same ice extent.

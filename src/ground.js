@@ -2,7 +2,7 @@ import {makeTerrainShadow} from './terrain-shadow.js';
 import {waterUniforms} from './inland-water.js';
 import {replacementField,stageTransition} from './terrain-transition.js';
 import {smoothRange} from './flight.js';
-import {terrainSource,refinedHeight} from './refinement.js';
+import {nearWatershed,terrainSource,refinedHeight} from './refinement.js';
 import {SWELL_CELLS,SWELL_VECTORS,swellHeight,swellPhases,WATER_WAVE_VECTORS,waterWavePhases} from './water-waves.js';
 import {detailOrigin} from './detail-origin.js';
 import {dot,RADIUS} from './world.js';
@@ -217,7 +217,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
    if(!committed)dispose(job.rings);
   };
   const local=()=>{source=terrainSource(target,s,levels,tier,view);schedule(next);};
-  if((!budgeted&&tier==='low')||workerFailed||typeof Worker!=='function'){local();return true;}
+  if((!budgeted&&tier==='low'&&!nearWatershed(target,s))||workerFailed||typeof Worker!=='function'){local();return true;}
   const fallback=()=>{
    if(staging!==job)return;
    clearTimeout(job.timeout);stopWorker();workerFailed=true;

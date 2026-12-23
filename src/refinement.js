@@ -2,7 +2,7 @@
 // independent dyadic partition on shared ring borders makes the result
 // independent of generation order. Interior leaves include every neighbor's
 // hanging vertex in their triangle fan.
-import {RADIUS} from './world.js';
+import {RADIUS,dot} from './world.js';
 import {makeRingSource,relief} from './landing.js';
 import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 
@@ -13,7 +13,9 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
  const key=(x,y)=>x*1048576+y;
  // Use a fixed partition at each shared border, including the join to
  // the regular near-field rings. Coarsen distant, subpixel relief.
- const edgeStep=r=>r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
+ const low=quality==='low';
+ const edgeStep=low?r=>r<=256?64:r<=16384?Math.max(16,r/32):r/8:
+  r=>r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
  const {d,east,north}=frame;
  const factor=quality==='ultra'?.75:quality==='high'?1:quality==='medium'?2.5:5;
  // Nodes are either four child offsets, or [-1, first index, end index, 0].
@@ -43,7 +45,21 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null){
   // Test world-space residual in units of projected pixels. Limit the
   // smallest cells by ring scale to bound work even on steep cliffs.
   let refine=false;
-  if(w>Math.max(floor,s/128)&&level<=14){
+  if(low){
+   // A cell spanning both banks can put a dry vertex in the middle
+   // of a channel triangle. Spend the Low budget along water only.
+   if(level<=11&&w>Math.max(16,floor,range*.04)){
+    const m=vertex(cx,cy),line=i=>values[10*i+6];
+    const lo=Math.min(line(a),line(b),line(c),line(e),line(m));
+    const hi=Math.max(line(a),line(b),line(c),line(e),line(m));
+    if(lo<0){
+     // Uniform water needs enough samples for curvature and changes
+     // of gradient, even if the whole cell is below the waterline.
+     refine=hi>=0||Math.abs(height(m)-(height(a)+height(c))*.5)>.02||
+      Math.abs(height(m)-(height(b)+height(e))*.5)>.02;
+    }else refine=lo<w*.03;
+   }
+  }else if(w>Math.max(floor,s/128)&&level<=14){
    const z=height(vertex(cx,cy));
    const delta=Math.max(Math.abs(z-(height(a)+height(c))*.5),
                         Math.abs(z-(height(b)+height(e))*.5));
@@ -158,9 +174,14 @@ export function refinedHeight({tree,data,indices},x,y,step,channel){
   }
 }
 
-// Reuse the exact near-field stitches on all presets. Low keeps its small
-// fixed meshes for integrated GPUs. Higher tiers spend more on relief.
+// Low uses regular rings outside the watersheds. Within streaming range
+// of a catchment, join the last regular ring at 256 m with 64 m stitches.
+export function nearWatershed(frame,seed){
+ const basin=basinForSeed(seed);
+ return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
+}
 export function terrainSource(frame,seed,levels,quality='low',view=null){
  const base=makeRingSource(frame,seed,levels);
- return l=>l>=3&&quality!=='low'?adaptiveRing(frame,seed,l,quality,view):base(l);
+ const first=quality==='low'?(nearWatershed(frame,seed)?6:levels):3;
+ return l=>l>=first?adaptiveRing(frame,seed,l,quality,view):base(l);
 }

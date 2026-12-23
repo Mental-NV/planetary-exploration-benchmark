@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {basinForSeed,basinBed,basinShape,localWaterLevel,riverCenter,riverHalfWidth,riverSurface} from '../src/inland-water.js';
 import {landingFrame,localDirection,makeRing,relief} from '../src/landing.js';
-import {RADIUS,scale,seedFromText} from '../src/world.js';
+import {RADIUS,fromGeo,scale,seedFromText} from '../src/world.js';
 import {meshHeight} from '../src/ground.js';
 import {relativeToWorld,worldToSite} from '../src/navigation.js';
 
@@ -152,6 +152,30 @@ test('lake, confluence, fork and outlet agree within 5 cm after High terrain rep
   assert.ok(Math.abs(heights[0]-heights[1])<.05,JSON.stringify({heights,level}));
   for(const h of heights)assert.ok(Math.abs(h-level)<.05);
  }
+});
+
+test('Low preserves the Voyager spillway and dry beach across the recorded terrain frames',()=>{
+ const seed=seedFromText('Voyager'),b=basinForSeed(seed);
+ function probe(lat,lon,x,y){
+  const frame=landingFrame(fromGeo(lat,lon)),origin=relief(frame.d,seed);
+  const d=watershedDirection(b,x,y),level=Math.max(relief(d,seed),localWaterLevel(d,b));
+  const [u,v]=worldToSite(frame,origin,scale(d,RADIUS+level));
+  const make=terrainSource(frame,seed,21,'low'),rings=[];
+  for(let l=11;l>=7;l--)rings[l]=make(l);
+  return {line:meshHeight(rings,u,v,6),
+   height:Math.hypot(...relativeToWorld(frame,origin,u,v,meshHeight(rings,u,v)))-RADIUS};
+ }
+ const x=riverCenter(b,-17000);
+ const out=probe(.766736189273968,.8491802770531802,x,-17000);
+ const back=probe(.7650918833168361,.8509128563745915,x,-17000);
+ for(const p of [out,back]){
+  assert.ok(p.line<0);
+  assert.ok(Math.abs(p.height-b.level)<.05,JSON.stringify(p));
+ }
+ assert.ok(Math.abs(out.height-back.height)<.05);
+ const y=b.mouth+150;
+ const beach=probe(.7610893039193293,.8564699489798288,riverCenter(b,y)-riverHalfWidth(b,y)-48,y);
+ assert.ok(beach.line>0,JSON.stringify(beach));
 });
 
 test('outlets follow the unshaped coast and never carry raised channels across open sea',()=>{

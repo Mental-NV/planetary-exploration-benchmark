@@ -24,8 +24,8 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
-| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. Check valley walls and the cold coastal route. |
-| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims) and [Reed bank masks](#shoreline-alignment) pass. Verify more tile edges and bank crossings. |
+| W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. The [cold flight](#cold-watershed-flight) exposes an overly round source. |
+| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and [Voyager replacements](#cold-watershed-flight) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. Check horizon grain and peak edges. |
@@ -238,15 +238,25 @@ The prior bank blend could lift seabed above sea level beyond the river mouth in
 
 The matched High 1080p Mac comparison at Aster Reed shows the offshore strips removed from the **local terrain view**. The orbital approximation is unchanged. Repeating the profile probe on `aster-3.1` reproduced all eight rows from `88b7574`, including the raised stretches farther upstream. The two-way 2 px shoreline test and same-landmark recognition still need verification.
 
+### Cold watershed flight
+
+The [route probe](../tooling/landscape-route.mjs) followed Voyager Reed from 400 km orbit to ice at 44.216200° N, 48.132988° E. After lifting to about 1 km it followed the upper channel, lake, spillway, confluence and lower bend. It descended through 100 m over a mixed stand, landed on the west bank near the mouth and walked upstream. The return retraced the landmarks, landed on ice and climbed back to 50,000 km. The flight used Chrome on the M5, 1920 × 1080, Clear, fixed solar time and normal input handlers. The test steered from camera feedback. Both the route and input events are in the run log.
+
+On `abf0d37`, Low sampled the spillway at 803.982 m outbound and 803.380 m on return, a **60.2 cm** disagreement. At 1 km clearance Low also classified the dry beach checkpoint as wet. [Rebuilding those same Low terrain frames](../test/inland-water.test.js) with shoreline refinement gave 803.4133 m and 803.4140 m and restored the dry classification. The nine recorded Low site builds used 31,674–41,774 triangles each, up from 7,552. Single local CPU builds took 58–74 ms, previously 21–31 ms. Low flight now prepares these sites on the terrain worker.
+
+The [round-trip comparison](../tooling/compare-landscape.mjs) used High on `abf0d37` and Low with the fix. At the four water checkpoints the largest outbound versus return difference was 0.14 mm on High and 3.61 mm on Low, rounded up. Across presets the largest difference was 4.91 mm. The beach was dry on approach and landing. All 1,034 plants and stones within 60 m of the forest checkpoint matched on all four visits, with less than 0.51 mm root drift.
+
+The walks covered 1,077 m and 1,073 m respectively. The ice return misses were 0.91 and 0.57 m. None of the 27 High or 51 Low replacements lost contact or corrected the eye by more than 0.006 mm. No sampled penetration or browser error occurred. The two uncut VP8 recordings decoded to 4,468 frames in 217.6 s and 5,865 in 206.6 s with maximum timestamp gaps of 410 and 385 ms. Callback gaps reached 373 and 305 ms during steering, recording and readbacks. These figures do not measure displayed cadence. The sampled views still show a rounded source, even sand bands and a soft distant canopy. Independent playback review remains open.
+
 ### Landscape route coverage
 
-All four [continuous route reviews](test-method.md#landscape-routes) are **Unverified**. Existing stills and separate site visits cover portions of the routes. No blind-seed or independent review has been recorded.
+The [cold watershed flight](#cold-watershed-flight) covers one of the four [continuous routes](test-method.md#landscape-routes). Existing stills and separate site visits cover portions of the others. No blind-seed or independent review has been recorded.
 
 The `aster-3` screen used a 500 m grid in each basin frame, x from −30 to +30 km and y from −20 to +40 km. It checked land above the water surface for `temperature − 0.25 × ridgeMoisture < 0.20`. Only Reed on `123` qualified then. On `aster-3.6`, [Voyager Reed](#cold-headwaters) also qualifies. This identifies a candidate for inspection. It cannot establish a visible snowline or a complete cold route.
 
 | Route | Evidence still needed |
 |---|---|
-| Cold coastal watershed | A connected snowy headwater, lake, forest and pebble beach in both directions. The Aster Reed landing classifies as tropical forest. |
+| Cold coastal watershed | Voyager Reed has a connected route. Check the source, canopy transition and coastal breakers in motion. |
 | Tropical coast | A shallow bay, headland, palms and broadleaf understory on one approach and walk. |
 | Alpine lake and glacier | A cirque, glacier margin, snowline, sheltered and exposed shores and the basin rim. |
 | Dry canyon and dunes | A continuous descent past strata and rockfall to wind-shaped sand and scrub. |
