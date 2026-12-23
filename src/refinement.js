@@ -4,8 +4,10 @@
 // hanging vertex in their triangle fan.
 import {RADIUS,dot,dryTerrain,elevation} from './world.js';
 import {MESH_END} from './flight.js';
-import {makeRingSource,relief} from './landing.js';
-import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
+import {makeRingSource,relief,ringSample} from './landing.js';
+import {basinForSeed,localWaterLevel} from './inland-water.js';
+
+const LOW_INLAND_RING=4;
 
 function nearWatershed(frame,basin){
  return !!basin&&(dot(frame.d,basin.d)>.9998||!!basin.secondary&&dot(frame.d,basin.secondary.d)>.9998);
@@ -32,10 +34,11 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
   Math.abs(dot(frame.d,b.east)*RADIUS-.48*b.width)<22000;
  const feeder=nearHead(basin)?basin:nearHead(basin?.secondary)?basin.secondary:null;
  const watershed=nearWatershed(frame,basin);
+ const inland=low&&first===LOW_INLAND_RING;
  function edgeStep(r){
   if(level===first&&r===inner)return s;
   if(!low||r>=32768)return r<=32?8:r<65536?Math.max(2,r/512):r<262144?r/128:r/16;
-  if(watershed&&r<=4096)return Math.max(8,r/128);
+  if((watershed||inland)&&r<=4096)return Math.max(8,r/128);
   if(r<=256)return 64;
   return Math.max(16,Math.min(r/32,feeder?32:Infinity));
  }
@@ -48,12 +51,9 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
   const k=key(x,y);
   let i=index.get(k);
   if(i!==undefined)return i;
-  const length=Math.hypot(RADIUS,x,y);
-  const q=[0,1,2].map(a=>(d[a]*RADIUS+east[a]*x+north[a]*y)/length);
-  const h=relief(q,seed,basin),water=localWaterLevel(q,basin),line=waterlineFor(q,basin,h);
-  const m=(RADIUS+Math.max(h,water))/length;
+  const {m,z,h,line}=ringSample(frame,seed,basin,datum,x,y);
   i=values.length/10;
-  values.push(x*m,y*m,RADIUS*(m-1)-datum,x,y,h,line,0,0,0);
+  values.push(x*m,y*m,z,x,y,h,line,0,0,0);
   index.set(k,i);return i;
  }
  const height=i=>values[10*i+2];
@@ -101,6 +101,12 @@ export function adaptiveRing(frame,seed,level,quality='high',view=null,first=3){
   // including cells where a raised bank shares a triangle with open water.
   const near=watershed&&level<=9&&w>Math.max(8,floor);
   const distant=low&&level<=11&&w>Math.max(16,floor,upstream?Math.min(32,range*.04):range*.04);
+  // A sparse inland triangle can move the roots of a whole stand when
+  // the camera crosses a streaming boundary. Refine steep residuals
+  // within the 4 km ring, limiting work even on broken ground.
+  if(inland&&level<=9&&w>Math.max(32,floor,range/9)){
+   refine=delta>Math.max(.5,range*.0006);
+  }
   if(!refine&&(near||distant)){
    const lo=Math.min(line(a),line(b),line(c),line(e),line(m));
    if(lo<0){
@@ -210,7 +216,8 @@ function firstAdaptiveRing(frame,seed,quality){
  // On low coasts a single coarse triangle can bridge a bay and put a
  // wet point well above sea level, even far from any river mouth.
  if(Math.abs(macro)<250||dryTerrain(frame.d,seed,macro))return 6;
- // Keep the regular grid through 8 km, then stitch into the ridge mesh.
+ if(macro>0)return LOW_INLAND_RING;
+ // Over deep ocean keep the regular grid through 8 km.
  return 11;
 }
 export function terrainSource(frame,seed,levels,quality='low',view=null){

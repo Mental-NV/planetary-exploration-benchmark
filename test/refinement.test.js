@@ -5,7 +5,7 @@ import {landingFrame} from '../src/landing.js';
 import {terrainSource} from '../src/refinement.js';
 import {meshHeight,visibleBatch} from '../src/ground.js';
 
-for(const [quality,lat,lon,first] of [['high',.21,1.52,3],['low',.766736,.84918,3],['low',.21,1.52,11]])
+for(const [quality,lat,lon,first] of [['high',.21,1.52,3],['low',.766736,.84918,3],['low',.21,1.52,4],['low',-1.2,1,11]])
 test(quality+' rings from level '+first+' have matching borders, positive areas and complete batches',()=>{
  const source=terrainSource(landingFrame(fromGeo(lat,lon)),seedFromText('Voyager'),21,quality);
  let previous;
@@ -41,22 +41,28 @@ test('conservative batch test culls fully hidden terrain only',()=>{
  assert.ok(visibleBatch(bounds,[5,0,0],[[1,0,0]],6));
 });
 
-import {stageTransition,replacementField} from '../src/terrain-transition.js';
+import {stageTransition,replacementField,TRANSITION_RING} from '../src/terrain-transition.js';
 import {localDirection} from '../src/landing.js';
 
 test('a root or collision sample follows the same interpolated displaced triangles',()=>{
  const seed=seedFromText('Voyager'),before=landingFrame(fromGeo(.21,1.52));
  const after=landingFrame(localDirection(before,36,0));
- const make=frame=>Array.from({length:7},(_,i)=>terrainSource(frame,seed,21,'high')(i));
+ const make=frame=>{
+  const source=terrainSource(frame,seed,21,'high');
+  return Array.from({length:TRANSITION_RING+2},(_,i)=>source(i));
+ };
  const prior=make(before),rings=make(after);
  const field=replacementField(before,after,seed,(x,y)=>meshHeight(prior,x,y));
  assert.equal(Math.abs(field(0,0,0,-1)),0);
- assert.equal(Math.abs(field(241,0,0,12)),0);
- for(const r of rings.slice(0,6))stageTransition(r,field);
+ assert.equal(Math.abs(field(8*2**TRANSITION_RING,0,0,12)),0);
+ const constant=replacementField(before,before,seed,()=>.75);
+ assert.ok(Math.abs(constant(1430,0,0,12)-.75)<1e-8);
+ assert.ok(constant(1750,0,0,12)>.1&&constant(1750,0,0,12)<.65);
+ for(const r of rings.slice(0,TRANSITION_RING+1))stageTransition(r,field);
  const displaced=structuredClone(rings);
- for(const r of displaced.slice(0,6))for(let i=0;i<r.data.length;i+=10)r.data[i+2]+=.63*r.data[i+3];
+ for(const r of displaced.slice(0,TRANSITION_RING+1))for(let i=0;i<r.data.length;i+=10)r.data[i+2]+=.63*r.data[i+3];
  let changed=false;
- for(let x=-220;x<220;x+=2.34){
+ for(let x=-2100;x<2100;x+=5.34){
   const h=meshHeight(rings,x,-4),delta=meshHeight(rings,x,-4,3);
   changed||=Math.abs(delta)>.001;
   assert.ok(Math.abs(meshHeight(displaced,x,-4)-h-.63*delta)<.0001);

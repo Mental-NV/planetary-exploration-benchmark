@@ -33,7 +33,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three [unlabeled clips](#blind-review) remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Grassland](#grassland-floor), [woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. Review forest edges through swaps. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. The [crown check](#forest-edge-replacement) tracks trees on both sides of 48 swaps. Review longer approaches through the fade ranges. |
 
 ### Night forest
 
@@ -113,6 +113,8 @@ On `8a4a641` the [transect check](../tooling/river-transect.mjs) followed Reed a
 | Ultra | 330,541 | 10,583 | 5.83 |
 
 The signed waterline stayed below −1.13 m throughout. All ring crossings agreed in height and the largest uncovered length from numerical rounding was under 10⁻¹² m. The largest rise occurred between successive terrain frames on Aster Reed. Every frame change met the 5 cm limit. This check covers the mesh along the specified polylines. It leaves the visible width, bank appearance and moving water effects to separate checks.
+
+After unifying the position calculations at the regular and adaptive ring boundary for [forest replacements](#forest-edge-replacement), all four presets passed again. The same 28,925 segments intersected 209,655 spans on Low, 331,125 on Medium, 331,632 on High and 331,646 on Ultra. Each retained 10,583 ring joins and the same maximum downstream rise. The largest numerical gap was below 2 × 10⁻¹² m.
 
 ### Lake margin
 
@@ -422,6 +424,23 @@ Chrome 159 at High 1920 × 1080 placed all 56 [bank pins](../tooling/bank-pick-s
 On `aster-3.4`, a second tree layer filled the gaps in the 2 m stand. The [placement tests](../test/surface-props.test.js) found both young tree types in the temperate stand, broadleaf saplings in the tropical forest, flowers on alpine land, sparse tundra and desert cover, and no small plants at the ice site. All 2,602 sampled Reed stems were on the dry side of the waterline. Six Low staged comparisons still matched pixel for pixel. Worker placements matched fresh placement on Aster and Voyager.
 
 In the fixed High 1080p stand, 5,845 submitted instances used 1,626,979 triangles in 349 prop draws. The median of eight render and readback calls was 10.05 ms, up from 7.65 ms on the previous tree layer. The Low stand took 5.80 ms. A 96-frame fixed-step lateral move travelled 3 m and back, keeping the eye within 1 cm of 2 m. The High image repeated exactly after visiting other sites and Low. The close grass still has angular blades. The short move stays inside a single terrain frame.
+
+### Forest edge replacement
+
+On `5c29629`, individual trees kept their identities but could change height with the ground. At 100 m over temperate forest on Low, the 95th percentile of projected crown displacement reached 38.43 px at a single swap. Some points moved 54.66 px. The blend ended at 240 m and the trees extended to 1,430 m. Extending the blend alone left large shifts on the coarse Low mesh. A first refinement raised the size of one Low landing to 19.8 MB.
+
+The revised [probe](../tooling/forest-edge-smoke.mjs) used Chrome 159 on Apple M5, Aster, Clear, 1920 × 1080 and the same two stands approached from both sides. The 48 paired draws matched all 30,242 tested tree identities. Eye motion stayed below 1 µm. The table shows the largest p95 per group in pixels.
+
+| Preset | 2 m before | 2 m after | 100 m before | 100 m after | 1 km before | 1 km after |
+|---|---:|---:|---:|---:|---:|---:|
+| Low | 2.54 | 1.05 | 38.43 | 1.09 | 26.52 | 0.23 |
+| Medium | — | 0.84 | — | 0.56 | — | 0.28 |
+| High | 0.63 | 0.52 | 6.03 | 0.41 | 4.69 | 0.21 |
+| Ultra | — | 0.40 | — | 0.34 | — | 0.17 |
+
+In the four Low views at 100 m the largest count of pixels changing by over 16 channel levels fell from 592,983 to 15,294. At 1 km the trigger moved from 7.6 to 1.2 km, so the two builds use different outgoing frames. These are projections of points on in-frame tree instances. Occlusion and the exact boundary of a moving crown are outside this metric. Individual shifts still reached 3.33 px on Medium.
+
+Staging across all rings in these trials took 1.8–2.8 ms on Low and 4.3–8.3 ms on High, up from 0.4–1.2 and 1.6–5.9 ms respectively under shared load. Earlier requests mean more replacements during cruise below 2.5 km. The two ordinary Low worker fixtures used 2,008,352 and 2,071,904 terrain bytes. All seven worker fixtures matched synchronous generation. The 8, 12 and 22 m moving handoffs kept the eye within 1 cm, then landed within 1 mm of 2 m clearance.
 
 ### Forest replay
 

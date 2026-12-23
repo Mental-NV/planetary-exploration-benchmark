@@ -22,9 +22,9 @@ export function streamRetryClearance(current,projected){
 // otherwise disagree with the replacement's fine surface.
 export function streamRadius(alt){
  const t=clamp((alt-EYE_HEIGHT)/(REBASE_MIN_ALTITUDE-EYE_HEIGHT),0,1);
- // Keep the 100 m survey band on closer rings too. Blend back to the
- // standard streaming radius for higher cruise, where coarse rings suffice.
- const cruise=clamp((alt-120)/380,0,1);
+ // Keep the canopy on finer rings while individual trees resolve. Ease
+ // back to the standard cruise radius above the forest approach.
+ const cruise=clamp((alt-1000)/1500,0,1);
  const farRadius=1200+6400*cruise*cruise*(3-2*cruise);
  return 96+(farRadius-96)*t**2.5;
 }

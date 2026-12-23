@@ -36,26 +36,32 @@ export function ringIndex(i,j,l,levels=21){
  }
  return (j+8)*17+i+8;
 }
+// Use identical arithmetic at a regular / adaptive join. Subtracting two
+// world positions before projecting can round to a different float there.
+export function ringSample({d,east,north},seed,basin,datum,x,y){
+ const length=Math.hypot(RADIUS,x,y);
+ const q=[0,1,2].map(a=>(d[a]*RADIUS+east[a]*x+north[a]*y)/length);
+ const h=relief(q,seed,basin),water=localWaterLevel(q,basin);
+ const m=(RADIUS+Math.max(h,water))/length;
+ return {q,m,z:RADIUS*(m-1)-datum,h,water,line:waterlineFor(q,basin,h)};
+}
 // A landing site is generated once per frame. Co-located samples at the
 // 2:1 LOD boundaries, and neighbors used by stitching, share exact data.
 export function makeRingSource(frame,seed,levels=21){
- const basin=basinForSeed(seed),r=8,center=scale(frame.d,RADIUS+relief(frame.d,seed,basin));
+ const basin=basinForSeed(seed),r=8,datum=relief(frame.d,seed,basin),center=scale(frame.d,RADIUS+datum);
  const samples=new Map();
  const raw=(x,y)=>{
   const key=levels<=21?x*33554432+y:x+","+y; // Default ±2^23 m axes pack exactly.
   const previous=samples.get(key);if(previous)return previous;
-  const d=localDirection(frame,x,y);
-  const h=relief(d,seed,basin),surface=localWaterLevel(d,basin);
-  const waterline=waterlineFor(d,basin,h);
-  const local=add(scale(d,RADIUS+Math.max(surface,h)),scale(center,-1));
+  const {q:d,m,z,h,water,line}=ringSample(frame,seed,basin,datum,x,y);
   let n=d;
-  if(h>1780&&surface===0){
+  if(h>1780&&water===0){
    const cell=landingFrame(d),step=78;
    const gradX=(relief(localDirection(cell,step,0),seed,basin)-relief(localDirection(cell,-step,0),seed,basin))/(2*step);
    const gradY=(relief(localDirection(cell,0,step),seed,basin)-relief(localDirection(cell,0,-step),seed,basin))/(2*step);
    n=unit(add(d,add(scale(cell.east,-gradX),scale(cell.north,-gradY))));
   }
-  const vertex=[dot(local,frame.east),dot(local,frame.north),dot(local,frame.d),x,y,h,waterline,
+  const vertex=[x*m,y*m,z,x,y,h,line,
     dot(n,frame.east),dot(n,frame.north),dot(n,frame.d)];
   samples.set(key,vertex);return vertex;
  };

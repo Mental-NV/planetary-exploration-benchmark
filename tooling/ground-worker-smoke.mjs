@@ -32,7 +32,7 @@ try{
     });
     let bytes=0,exact=rings.length===21;
     rings.forEach((r,l)=>{
-     const reference=!site&&l<11?regular(l):expected(l);
+     const reference=!site&&l<4?regular(l):expected(l);
      exact&&=JSON.stringify(reference.batches)===JSON.stringify(r.batches);
      exact&&=!!r.tree===!!reference.tree;
      for(const key of reference.tree?['data','indices','tree']:['data','indices']){
@@ -53,6 +53,6 @@ try{
  assert.equal(cases.length,7);
  assert.ok(cases.every(x=>x.exact&&x.propsExact&&(x.site?
   x.trees===(['river rocks','spillway','exposed slope'].includes(x.site)?18:15):
-  x.trees===10&&x.bytes<2*1024*1024)),JSON.stringify(cases));
+  x.trees===17&&x.bytes<2*1024*1024)),JSON.stringify(cases));
  console.log(JSON.stringify(cases));
 }finally{await browser.close();}

@@ -2,7 +2,7 @@ import {makeTerrainShadow,ridgeUniforms,ridgeReceiver} from './terrain-shadow.js
 import {cloudReceiver} from './cloud-shadow.js';
 import {propShadow,shadowUniforms} from './prop-shadow.js';
 import {waterUniforms} from './inland-water.js';
-import {replacementField,stageTransition} from './terrain-transition.js';
+import {replacementField,stageTransition,TRANSITION_RING} from './terrain-transition.js';
 import {MESH_START,smoothRange} from './flight.js';
 import {GLOBAL_EXIT} from './navigation.js';
 import {terrainSource,refinedHeight} from './refinement.js';
@@ -144,7 +144,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const levels=21;
  let elapsed=1;
  const previousWeight=()=>1-smoothRange(0,.48,elapsed);
- const offsetAt=(x,y)=>Math.abs(x)<241&&Math.abs(y)<241?meshHeight(rings,x,y,3):0;
+ const offsetAt=(x,y)=>meshHeight(rings,x,y,3);
  const finalHeight=(x,y)=>meshHeight(rings,x,y);
  const heightAt=(x,y)=>finalHeight(x,y)+(elapsed<.48?offsetAt(x,y)*previousWeight():0);
  let lastBuild=null;
@@ -161,7 +161,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  }
  function upload(source,l,field){
   const ring=source(l);
-  if(field&&l<=5)stageTransition(ring,field);
+  if(field&&l<=TRANSITION_RING)stageTransition(ring,field);
   const {data,indices,tree,batches,transition}=ring;
   const vao=gl.createVertexArray(),vbo=gl.createBuffer(),ibo=gl.createBuffer();
   gl.bindVertexArray(vao);

@@ -96,8 +96,9 @@ test('low flight refreshes finer terrain before reaching the standard streaming 
  assert.equal(streamRadius(30),1200);
  assert.equal(streamRadius(100),1200);
  assert.equal(streamRadius(120),1200);
- assert.ok(streamRadius(240)>1200 && streamRadius(240)<7600);
- assert.equal(streamRadius(500),7600);
+ for(const h of [240,500,1000])assert.equal(streamRadius(h),1200);
+ for(let h=1100;h<=2500;h+=100)assert.ok(streamRadius(h)>streamRadius(h-100));
+ assert.equal(streamRadius(2500),7600);
 });
 
 test('near-ground streaming preserves a safe first-frame clearance, then settles at eye height',()=>{
