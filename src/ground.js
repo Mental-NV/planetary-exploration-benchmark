@@ -1,4 +1,4 @@
-import {makeTerrainShadow} from './terrain-shadow.js';
+import {makeTerrainShadow,ridgeUniforms,ridgeReceiver} from './terrain-shadow.js';
 import {cloudReceiver} from './cloud-shadow.js';
 import {propShadow,shadowUniforms} from './prop-shadow.js';
 import {waterUniforms} from './inland-water.js';
@@ -125,10 +125,12 @@ export function visibleBatch({min,max},eye,planes,margin=.1){
 }
 export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',projection=()=>null){
  const program=makeProgram(vert,frag.replace('#include <prop-shadow>',propShadow)
+  .replace('#include <ridge-shadow>',ridgeReceiver)
   .replace('#include <cloud-shadow>',cloudReceiver)),bindWater=waterUniforms(gl,program);
  const bindShadow=shadowUniforms(gl,program);
+ const bindRidge=ridgeUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
- const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled','windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky'])u[name]=gl.getUniformLocation(program,name);
  u.wakeCount=gl.getUniformLocation(program,'wakeCount');
  u.flatten=gl.getUniformLocation(program,'flatten');
@@ -313,11 +315,8 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);
   gl.uniform1i(u.reflectedSky,4);
   if(reflection){lastCounts.draws++;lastCounts.triangles++;}
-  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ridge?.texture??null);
-  gl.uniform1i(u.ridgeDepth,3);gl.uniform1i(u.ridgeEnabled,!!ridge);
+  bindRidge(ridge);
   if(ridge){
-   gl.uniformMatrix3fv(u.ridgeBasis,false,ridge.basis);
-   gl.uniform3fv(u.ridgeOrigin,ridge.anchor);
    lastCounts.draws+=ridge.draws;lastCounts.triangles+=ridge.triangles;
   }
   bindShadow(shadow);

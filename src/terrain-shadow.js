@@ -14,6 +14,49 @@ const fragment=`#version 300 es
 precision highp float;
 void main(){}`;
 
+// Move by whole blocks of 64 texels in the light's frame. Rounding
+// east/north instead shifts the grid under stationary receivers.
+export function ridgeAnchor(axes,camera){
+ const steps=axes.map(([x,y])=>Math.round((x*camera[0]+y*camera[1])/900)*900);
+ return [0,1,2].map(i=>axes.reduce((v,axis,k)=>v+axis[i]*steps[k],0));
+}
+
+export function ridgeUniforms(gl,program){
+ const u=Object.fromEntries(['ridgeDepth','ridgeOrigin','ridgeBasis','ridgeEnabled']
+  .map(k=>[k,gl.getUniformLocation(program,k)]));
+ return ridge=>{
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,ridge?.texture??null);
+  gl.uniform1i(u.ridgeDepth,3);gl.uniform1i(u.ridgeEnabled,!!ridge);
+  if(ridge){
+   gl.uniformMatrix3fv(u.ridgeBasis,false,ridge.basis);
+   gl.uniform3fv(u.ridgeOrigin,ridge.anchor);
+  }
+ };
+}
+
+export const ridgeReceiver=`
+uniform highp sampler2D ridgeDepth;
+uniform mat3 ridgeBasis;
+uniform vec3 ridgeOrigin;
+uniform bool ridgeEnabled;
+float ridgeShade(vec3 p,vec3 n,vec3 light,float altitude){
+ if(!ridgeEnabled)return 0.;
+ vec3 q=transpose(ridgeBasis)*(p-ridgeOrigin)/vec3(14400.,14400.,48000.)+.5;
+ float fade=1.-smoothstep(.36,.495,max(abs(q.x-.5),abs(q.y-.5)));
+ if(fade<=0.)return 0.;
+ float blocked=0.;
+ float cosine=clamp(dot(n,light),.065,1.);
+ // Bound depth variation across the diagonal of one light-map texel.
+ float bias=(4.+21.*sqrt(1.-cosine*cosine)/cosine)/48000.;
+ vec2 texel=q.xy*1024.-.5,f=fract(texel);
+ for(int i=0;i<4;i++){
+  vec2 corner=vec2(i&1,i>>1),weight=mix(1.-f,f,corner);
+  float z=texelFetch(ridgeDepth,ivec2(floor(texel)+corner),0).r;
+  blocked+=weight.x*weight.y*step(z+bias,q.z);
+ }
+ return blocked*fade*smoothstep(.0,.08,light.z)*(1.-smoothstep(3800.,6500.,altitude));
+}`;
+
 // Keep a fixed light-space depth map over the current site. Snap the
 // receiver origin in light space to make camera turns shadow-invariant.
 export function makeTerrainShadow(gl,program){
@@ -35,7 +78,7 @@ export function makeTerrainShadow(gl,program){
   const z=unit(sun.map(v=>-Math.round(v*1024)/1024));
   const x=unit(cross(Math.abs(z[1])<.95?[0,1,0]:[1,0,0],z)),y=cross(z,x);
   const basis=[...x,...y,...z];
-  const anchor=[camera[0],camera[1],0].map(v=>Math.round(v/900)*900);
+  const anchor=ridgeAnchor([x,y,z],camera);
   const key=[...basis,...anchor,previousWeight].join(',');
   if(cached?.key===key&&cached.site===rings[0].vao)return cached;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,1024,1024);

@@ -25,25 +25,7 @@ uniform bool swellPatch;
 uniform vec3 swellInfo,swellPhase;
 uniform mat3 swellVectors;
 #include <prop-shadow>
-uniform highp sampler2D ridgeDepth;
-uniform mat3 ridgeBasis;
-uniform vec3 ridgeOrigin;
-uniform bool ridgeEnabled;
-float ridgeShade(vec3 p,vec3 n){
- if(!ridgeEnabled)return 0.;
- vec3 q=transpose(ridgeBasis)*(p-ridgeOrigin)/vec3(14400.,14400.,48000.)+.5;
- float fade=1.-smoothstep(.36,.495,max(abs(q.x-.5),abs(q.y-.5)));
- if(fade<=0.)return 0.;
- float blocked=0.;
- float cosine=clamp(dot(n,sunLocal),.065,1.);
- // Bound depth variation across the diagonal of one light-map texel.
- float bias=(4.+21.*sqrt(1.-cosine*cosine)/cosine)/48000.;
- for(int i=0;i<4;i++){
-  vec2 offset=(vec2(i&1,i>>1)-.5)/1024.;
-  blocked+=step(texture(ridgeDepth,q.xy+offset).r+bias,q.z);
- }
- return blocked*.25*fade*smoothstep(.0,.08,sunLocal.z)*(1.-smoothstep(3800.,6500.,height));
-}
+#include <ridge-shadow>
 #include <planet-noise>
 #include <cloud-volume>
 #include <cloud-shadow>
@@ -443,7 +425,7 @@ void main(){
   }
  }
  float daylight=worldDay(wNormal,sun);
- float shadowLight=(1.-.53*terrainCloud(worldFragment,relativeWorld))*(1.-.62*ridgeShade(localPos,n));
+ float shadowLight=(1.-.53*terrainCloud(worldFragment,relativeWorld))*(1.-.62*ridgeShade(localPos,n,sunLocal,height));
  vec3 eye=normalize(-cameraRelative);
  vec3 groundN=n;
  // Recover a tangent gradient from the scalar relief, with derivatives

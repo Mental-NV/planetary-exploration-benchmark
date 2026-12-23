@@ -260,7 +260,7 @@ try {
    (!flight?.launch||flight.shift===1);
   const wakes=props.wakes(landing,localCamera,alt,treeDensity,quality.value);
   ground.draw({ridge,reflection,wakes,skyline,treeDensity,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
-  props.draw({frame:landing,cameraLocal:localCamera,worldCamera,reflection:activeCloud?reflection:null,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
+  props.draw({ridge,frame:landing,cameraLocal:localCamera,worldCamera,reflection:activeCloud?reflection:null,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:treeDensity,wind,preset:quality.value,shadow});
   if(terrainOpacity===1){
    gl.useProgram(p);
    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.EQUAL);

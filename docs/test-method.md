@@ -224,6 +224,8 @@ Run `PLANET_VIEWPORT_WIDTH=1920 PLANET_VIEWPORT_HEIGHT=1080 PLANET_CLIPS=1 node 
 
 For calm water run `node tooling/reflection-smoke.mjs`. With a level camera at 2 m compare 35 s and 395 s, then rewind. Compare mirrored changes in mean green over 8 × 8 blocks in rows 88–167 and 392–519 pixels from the middle. Subtract each row's mean change before computing Pearson correlation and the slope of water change against sky change. Check that the slope increases toward the horizon. Along the sunset bearing compare the peak red excess over the mean of pixels 64 px to either side. Require a visible glint at +2.6° and no narrow bright streak at −2.1° and −5.1°.
 
+Run `node tooling/ridge-light-smoke.mjs` to isolate ridge attenuation in Clear over four 240 m views. Separate terrain and object pixels in the central 720 × 720, disable shadows and move the light grid away and back. Check deep shade on Voyager and Night, direct sun on Night and partial shade on Aster. Repeat with `PLANET_COLOR=1 PLANET_CLIPS=1` for the unmodified shaders and a 96-frame out-and-back over the Aster shadow edge. Use `PLANET_PORT` and separate `PLANET_EVIDENCE` directories to compare revisions.
+
 Run `PLANET_CLIPS=1 node tooling/contact-smoke.mjs` to compare High Aster grass, a rock, broadleaf roots, crown and backlight. Hold the morning sun and compare the central 960 × 960 green channel with shadows off and on. Require exact replay after moving the light grids and returning. At wind 3 compare 35 and 35.5 s, counting shadow changes only where unshadowed green is constant. Record the moving tile's triangle and draw counts separately from the cached draw. Examine thin tips and the base of each object. This difference test can include self-shadow.
 
 ### Performance and endurance
