@@ -33,7 +33,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), [river rocks](#river-rocks), lake shelter, [ocean crests](#ocean-crests) and [shoal foam](#shoal-foam) have fixed-step checks. Independent identification of the three water types in unlabeled clips remains open. |
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms, exposed slopes and distant clearings. Check forest edges through swaps. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. Review forest edges through swaps. |
 
 ### Replacement survey
 
@@ -167,6 +167,12 @@ The [input-driven run](../tooling/landmark-journey.mjs) used `b25faa8`, Chrome 1
 Across 333 replacements the largest same-time eye correction was 1.83 mm. No sampled walking eye left the 2 m ±1 cm range. No refusal, collision, wet/dry change at the revisit, missing root, pending terrain on return or browser error was recorded. All 3,512 roots checked within 60 m matched in cell, kind, size and variation with less than 5 cm position error. The first two runs printed the revisit summary only to the console. Subsequent runs also retain it in the JSON file.
 
 These headless sessions ran in pairs alongside other diagnostics. The longest observed callback interval was 286.7 ms. The run logged controller state and screenshots at stops. It leaves continuous visual tracking of the bend, ridge and outlet, the clear-weather comparison and independent playback review open.
+
+### Fast reversals
+
+The [delayed placement check](../tooling/prop-reversal-smoke.mjs) returned to the original view four times before allowing queued work to run. On `963ed3a` an obsolete callback replaced the active vegetation and stone buffers. At 2 m in tropical forest, 2,612 visible instances fell to 475. The first draw after release changed 1,460,552 pixels there, 903,968 over temperate forest, 87,455 over the Aster Vale ridge and 79,429 at the land site.
+
+The callback now drops its destination when the eye returns inside the active window. All four 1920 × 1080 High buffers in Chrome 159 on Apple M5 matched exactly, including the first draw after release. No repair was queued. A further reversal followed by movement 925 m west before release rebuilt each active band at the latest requested position. At most one callback per band was pending throughout.
 
 ### Moving vegetation windows
 

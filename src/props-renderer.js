@@ -321,14 +321,21 @@ export function makePropsRenderer(gl,makeProgram,terrain){
  }
  function refresh(frame,local,alt){
   for(const [key,def] of Object.entries(propBands)){
-   if(alt>visibleAt[def.kinds[0]]*.86)continue;
-   if(Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step)continue;
+   const queued=pending.get(key);
+   if(alt>def.range*.86||Math.hypot(local[0]-anchors[key][0],local[1]-anchors[key][1])<def.step){
+    // A reversal can return to the resident window before idle work
+    // starts. Retain the single callback, but drop the obsolete target.
+    if(queued)queued.anchor=null;
+    continue;
+   }
    const label={frame,anchor:[Math.round(local[0]/def.step)*def.step,Math.round(local[1]/def.step)*def.step]};
-   if(pending.has(key)){pending.get(key).anchor=label.anchor;continue;}
+   if(queued){queued.anchor=label.anchor;continue;}
    pending.set(key,label);
    const build=()=>{
     if(prepared!==label.frame||pending.get(key)!==label)return;
-    pending.delete(key);anchors[key]=label.anchor;
+    pending.delete(key);
+    if(!label.anchor)return;
+    anchors[key]=label.anchor;
     upload(scatterSurface(frame,siteSeed,sampleHeight,label.anchor,[key],cells),def.kinds);
    };
    if(window.requestIdleCallback)requestIdleCallback(build,{timeout:180});else setTimeout(build,0);
