@@ -1,3 +1,22 @@
+float elevation(vec3 d){
+ vec3 w=d+.26*(vec3(noise(d*2.1,seed^123u),noise(d*2.1,seed^456u),noise(d*2.1,seed^789u))-.5);
+ float c=(fbm(w,2.75,5,seed)-.467)*18000.;
+ return c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
+}
+// Match the lowland bands in naturalRelief where they can change wetness.
+// Outside this interval the bounded detail cannot cross sea level.
+float coastalElevation(vec3 d,float base){
+ if(base< -30.||base>200.)return base;
+ float ridge=1.-abs(2.*noise(d*327.,seed^685u)-1.);
+ float valleys=fbm(d,720.,5,seed^468u)-.48;
+ float foothills=fbm(d,3900.,5,seed^572u)-.47;
+ return base+clamp(base/490.,0.,1.)*(ridge*ridge*ridge*440.+valleys*740.+foothills*123.)
+  +(fbm(d,8400.,5,seed^317u)-.48)*55.+(fbm(d,290000.,4,seed^201u)-.47)*1.3;
+}
+float shoreline(vec3 d,float base,vec3 network){
+ if(network.y>0.&&network.z>.13)return network.x;
+ return min(coastalElevation(d,base),network.x);
+}
 // Same orthographic stations, branching channel and spill elevations as
 // inland-water.js. Return signed bed, surface elevation and bank moisture.
 struct Basin {vec3 center,east,north;vec4 lake,widths;float stages[9];};

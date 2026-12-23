@@ -3,7 +3,7 @@ precision highp float;
 precision highp int;
 in vec3 localPos,cameraRelative,smoothNormal;
 
-in float reliefM,waterline;
+in float reliefM,meshLine;
 out vec4 outColor;
 #include <scene-output>
 uniform vec3 sunLocal;
@@ -78,8 +78,6 @@ void main(){
  gl_FragDepth=log2(1.+1./gl_FragCoord.w)/25.;
  if(depthOnly){outColor=vec4(0.);return;}
  vec3 geometric=normalize(cross(dFdx(localPos),dFdy(localPos)));
- float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
- vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));
  vec3 relativeWorld=tangentToWorld*cameraRelative;
  // Use the world-space pixel footprint (including foreshortening) to fade
  // each band before it becomes subpixel. Texture settings never move mesh.
@@ -88,6 +86,18 @@ void main(){
 
  vec3 worldFragment=worldCamera+relativeWorld/6371000.;
  vec3 wNormal=normalize(worldFragment);
+ vec3 network=drainage(wNormal);
+ // Resample narrow coastal features that can fit between distant vertices.
+ // At walking distances keep the triangle field used for contact and roots.
+ float waterline=meshLine;
+ float refine=smoothstep(1000.,4000.,height)*(1.-smoothstep(12.,30.,abs(meshLine)))
+              *(1.-smoothstep(30.,45.,abs(reliefM)));
+ if(refine>0.)waterline=mix(meshLine,shoreline(wNormal,elevation(wNormal),network),refine);
+#ifdef EDGE_MASK
+ outColor=surfaceMask(waterline);return;
+#endif
+ float highland=smoothstep(1830.,2410.,reliefM)*smoothstep(0.,2.,waterline);
+ vec3 n=normalize(mix(geometric,normalize(smoothNormal),highland*.87));
  vec3 base=landAlbedo(wNormal,reliefM);
  float detail=1.-smoothstep(1000.,13000.,height);
  float textures=terrainDetail*detail;
@@ -126,7 +136,7 @@ void main(){
  lit*=1.-.49*foliageShadow(localPos)*smoothstep(.12,.27,sunLocal.z)*(1.-smoothstep(80.,123.,height));
  float ocean=1.-smoothstep(-1.5,1.5,waterline);
  vec3 sea=waterAlbedo(waterline);
- float freshwater=freshwaterWeight(drainage(wNormal));
+ float freshwater=freshwaterWeight(network);
  sea=mix(sea,vec3(.014,.108,.122),.45*freshwater);
  // The camera-relative term is interpolated at mesh precision; the
  // planet-scale origin phase was reduced on the CPU before upload.

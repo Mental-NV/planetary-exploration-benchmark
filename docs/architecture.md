@@ -22,6 +22,8 @@ Eight linear reaches connect the spillway to sea level. The lower of the straigh
 
 The CPU and [shader](../src/planet-material.glsl) use the same basin frames, widths, mouth and nine water heights. Orbital shading and picking refine a ray intersection twice at the estimated water height. The marker projects from the elevated surface in drawing-buffer coordinates before conversion to CSS pixels. The mesh clips the bed to the water level and interpolates a signed shoreline.
 
+The globe samples the lowland relief bands where they can change the sign of coastal elevation. The local shader resamples the same field near sea level on coarse triangles. Its weight increases smoothly from 1 to 4 km camera height and tapers away from the waterline. Near the ground, collision, roots and the visible shore still use the interpolated mesh. This corrects water coverage without changing mesh topology or moving the support surface.
+
 Banks increase soil moisture and sediment color. The prevailing wind samples the continental ridge field on either side of the site to affect wetness and snow. Planting uses the resulting climate and excludes submerged cells. The version changes inland water and nearby planting from the previous world. Seed and coordinates replay a location within the same version.
 
 ## Flight and streaming

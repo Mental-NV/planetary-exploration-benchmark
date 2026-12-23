@@ -12,11 +12,6 @@ uniform float lens, groundMix,seconds,weather,waveScale,windScale;
 uniform vec3 sun;
 #include <planet-noise>
 #include <planet-material>
-float elevation(vec3 d){
- vec3 w=d+.26*(vec3(noise(d*2.1,seed^123u),noise(d*2.1,seed^456u),noise(d*2.1,seed^789u))-.5);
- float c=(fbm(w,2.75,5,seed)-.467)*18000.;
- return c+clamp(c/1200.,0.,1.)*pow(1.-abs(2.*noise(d*36.,seed^77u)-1.),4.)*3600.;
-}
 vec3 sky(vec3 d){
  float dust=exp(-abs(dot(d,normalize(vec3(.24,.74,.57))))*10.);
  float nebula=fbm(d,11.,5,314159u);
@@ -63,6 +58,9 @@ void main(){
  vec2 lunar=hit(fromMoon,d,.2727);
  if(lunar.x>0.)c=moon(normalize(fromMoon+lunar.x*d));
  vec2 p=hideSolid?vec2(-1.):hit(camera,d,1.);
+#ifdef EDGE_MASK
+ if(p.x<=0.){outColor=vec4(0.,0.,0.,1.);return;}
+#endif
  if(p.x>0.){
    vec3 q=normalize(camera+p.x*d);
    float h=elevation(q),sunlit=worldDay(q,sun);
@@ -79,8 +77,10 @@ void main(){
     }
     if(network.x<3.){q=candidate;h=elevation(q);}
    }
-   float inland=network.x;
-   float wet=network.y>0.&&network.z>.13?inland:min(h,inland);
+   float wet=shoreline(q,h,network);
+#ifdef EDGE_MASK
+   outColor=surfaceMask(wet);return;
+#endif
    vec3 water=waterAlbedo(wet);
    water=mix(water,vec3(.014,.108,.122),.45*freshwaterWeight(network));
    vec3 albedo=mix(water,landAlbedo(q,h),smoothstep(-1.5,1.5,wet));

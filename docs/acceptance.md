@@ -10,7 +10,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause) and pole tests pass. Clear and Storm reached 2 m and returned to orbit. The accelerated long route used 41 swaps. Continuous swept collision and velocity through every transition remain unverified. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds. Chrome confirmed a resized, off-center pick and a [bank replay](#destination-replay). Oblique [elevated lake and river picks](../test/navigation.test.js) reproject within 0.01 px in the numerical test. More sites and persistent object identities still need browser checks. |
-| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. A near-field transition blends triangles, roots and collision. Analytic-to-mesh shoreline motion and distant ridge motion still need fixed-pose edge comparisons. |
+| W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Reed shorelines](#shoreline-alignment) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Fail | [Water motion](#landscape-checks) lacks displaced crests and downstream flow. |
@@ -25,7 +25,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 |---|---|---|
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
 | W2b · Geographic plausibility | Partial | Both flanks of all eight [landing sections](#coastline-checks) now reach land. Check lake rims, spillways, valley walls and the cold coastal route. |
-| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. Check both banks, tile edges, picks and wet/dry agreement across the orbital blend. |
+| W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Reed bank masks](#shoreline-alignment) agree within 2 px. Verify more tile edges, picks and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, exposure controls and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Atmospheric absorption, twilight and night need visual review. |
 | V1b · Landscape lighting | Partial | Terrain and local object shadows run. The ridge view was hazy. Check bias, ground contact, indirect light in shade and backlit foliage. |
 | V2a · Clouds and shadows | Partial | Depth-aware filtering, moving shadows and reflections run. Cloud and blend comparisons were inconclusive. Repeat the frozen and moving controls. |
@@ -34,6 +34,22 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Ground shading](../src/ground.glsl) includes noise bands and highland strata. Wet and dry roughness, close relief, snow and ice need matched views in motion. |
 | V3c · Vegetation | Fail | The 2 m forest capture shows repeated [tiered conifers](../src/surface-props.js) and isolated tufts on bare ground. Wind follows persistent cells and roots follow mesh interpolation. Check branching, understory and forest edges across detail levels. |
+
+### Shoreline alignment
+
+On 23 December 2026 the [fixed-pose check](../tooling/shoreline-smoke.mjs) compared the orbital and local waterline on Aster Reed with headless Chrome 159 on Apple M5, High, Clear, 1920 × 1080 and DPR 1. The baseline used `d694104` with the mask instrumentation added. The revised globe includes the coastal relief bands and the local pass resolves fine shoreline features between distant vertices.
+
+Maximum nearest-edge distances in drawing-buffer pixels are listed in both directions. A missing feature can give a large distance to the next visible edge.
+
+| View | Height (km) | Globe to mesh before | Mesh to globe before | Globe to mesh after | Mesh to globe after |
+|---|---:|---:|---:|---:|---:|
+| Descent | 4.5 | 69.12 | 1,100.62 | 2 | 1 |
+| Ascent | 4.5 | 70.09 | 1,336.01 | 1 | 1 |
+| Overhead | 15.5 | 94.54 | 102.83 | 1 | 1 |
+| Overhead | 10 | 1 | 1 | 1 | 1 |
+| Overhead | 4.5 | 1 | 1 | 1 | 1 |
+
+The 10 and 15.5 km approach and return views face open sea without a measurable shore. The sea horizon differed by at most 1 px in either direction at all six oblique poses. The overhead views include both banks. These are frozen samples, with waves and plants disabled. They do not measure motion between poses or the silhouette of a mountain.
 
 ### Coastline checks
 

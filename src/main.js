@@ -39,6 +39,8 @@ try {
   status.replaceChildren('Graphics context lost. ',retry);
  });
 
+ const query=new URLSearchParams(location.search);
+ const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
  const gpu=makeGpuTimer(gl);
  const hdr=!!(gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float'))&&
   !new URLSearchParams(location.search).has('ldr');
@@ -53,6 +55,7 @@ try {
  };
  const program=(vertex,fragment)=>{
   fragment=fragment.replace('#include <scene-output>',outputSource);
+  if(qa&&query.has('edges'))fragment=fragment.replace('#version 300 es','#version 300 es\n#define EDGE_MASK');
   if(hdr)fragment=fragment.replace('#version 300 es','#version 300 es\n#define LINEAR_HDR');
   const p=gl.createProgram(),v=shader(gl.VERTEX_SHADER,vertex),f=shader(gl.FRAGMENT_SHADER,fragment);
   gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);gl.deleteShader(v);gl.deleteShader(f);
@@ -91,8 +94,6 @@ try {
  let previousCamera=null,speed=0,heightBias=0,biasFullAt=REBASE_MIN_ALTITUDE,preserveFirstEye=false;
  let rejectedStream=null;
  const clearance=()=>terrainClearance(alt,heightBias,biasFullAt);
- const query=new URLSearchParams(location.search);
- const qa=query.has('qa'),fixed1080=qa&&query.get('fixed1080')==='1';
  const adaptive=document.querySelector('#adaptive'),scaling=adaptiveResolution();
  adaptive.disabled=fixed1080;
  let bufferScale=1;
@@ -555,7 +556,7 @@ try {
   }, horizonScene(a,mode='normal',phase='descent',airSteps=null){
    if(!['normal','far','near','sky'].includes(mode))throw Error('Unknown horizon isolation mode');
    stop();globe=null;if(!landing)setLanding();
-   settled=phase==='ascent';
+   settled=phase==='ascent'||phase==='survey';
    [lat,lon]=toGeo(landing.d);alt=clamp(a,2,ORBIT_ALTITUDE);
    if(phase==='ascent')flight={launch:false,t:.51};
    viewIsolation=mode==='normal'?null:mode;qaAirSteps=airSteps;

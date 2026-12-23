@@ -27,6 +27,8 @@ Use this section with the [v2 specification](benchmark.md) and [scorecard](accep
 
 For the W1 transition check, use the static mean-water boundary with wave displacement disabled. Report the maximum edge shift in each direction separately from the p95 ridge error. Inspect the animated version for visible seams and phase resets under V2c.
 
+Run `node tooling/shoreline-smoke.mjs` against the local demo with `PLANET_CHROMIUM` set to a Chrome executable. The `?qa&edges` shader path colors the normal wet/dry decision and the sky before lighting. The script disables clouds, waves, wind and vegetation, then isolates the two terrain passes with matching poses and clocks. It saves the masks and a separate run of the normal composite at High 1920 × 1080. The water pixel adjacent to land identifies a shore. The surface pixel adjacent to sky identifies a horizon. [Edge distances](../tooling/edge-distance.js) use four-neighbor boundaries and Euclidean nearest matches in both directions. An absent edge is unmeasured. Missing required edges and one-sided disappearances fail the check.
+
 ### Watershed cross-sections
 
 **W2a · Drainage.** Trace both catchments per reference seed and repeat on the blind seeds. Check confluence IDs, cycles, continuous wet beds, lake levels and spill elevations. Sample the main stem every 100 m and tributaries every 50 m, including junctions and tile edges. Refine around suspected gaps. Report the largest downstream rise against the 5 cm tolerance.

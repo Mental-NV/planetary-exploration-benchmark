@@ -62,9 +62,9 @@ uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal;
 uniform vec2 projection;
 out vec3 localPos,cameraRelative,smoothNormal;
 
-out float reliefM, waterline;
+out float reliefM, meshLine;
 void main(){
- localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);reliefM=terrainHeight;waterline=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
+ localPos=local+vec3(0.,0.,previousWeight*oldHeightDelta);reliefM=terrainHeight;meshLine=signedWaterline;smoothNormal=localNormal;cameraRelative=localPos-cameraLocal;
  float z=dot(forwardLocal,cameraRelative);
  // Keep near-plane clipping linear, even for coarse triangles crossing the eye.
  gl_Position=vec4(dot(rightLocal,cameraRelative)*projection.x,dot(upLocal,cameraRelative)*projection.y,z-.02,z);
