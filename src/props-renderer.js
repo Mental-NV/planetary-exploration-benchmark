@@ -1,11 +1,12 @@
 import {dot,cross,unit} from './world.js';
 import {shapes,visibleAt,propBands,scatterSurface,makePropCellCache,makePropMesh} from './surface-props.js';
-import {trees} from './tree-mesh.js';
+import {trees,saplings} from './tree-mesh.js';
+import {groundCover} from './ground-cover.js';
 // Keep each preset as a prefix so shadows can still draw it in one call.
 export function packPropBatches(data,kind){
  const lower=kind==='grass'?.32:.48,mid=.72;
  const ordered=new Float32Array(data.length);
- const size=kind==='grass'?64:kind==='stone'?128:256;
+ const size=groundCover.includes(kind)?48:saplings.includes(kind)?84:kind==='stone'?128:256;
  const groups=[new Map(),new Map(),new Map()];
  for(let i=0;i<data.length;i+=6){
   const lane=data[i+5]<lower?0:data[i+5]<mid?1:2,bins=groups[lane];
@@ -53,6 +54,10 @@ uniform vec3 cameraLocal, rightLocal, upLocal, forwardLocal, sunLocal;
 uniform vec2 projection;
 uniform float time, maxRange,density,windScale;
 uniform int organic;
+uniform highp sampler2D shadowDepth;
+uniform mat3 shadowBasis;
+uniform vec3 shadowOrigin;
+uniform float shadowSpan;
 out vec3 litColor;
 out float distanceToEye;
 out vec3 localPoint;
@@ -81,6 +86,15 @@ void main(){
  localPoint=position*len+vec3(rnd*31.);
  float back=organic==0||bark>0.?0.:.38*max(0.,-cosine);
  float light=.06+day*(.31+.79*max(0.,cosine)+back);
+ // Small plants sit beneath the same canopy that shades their roots.
+ // Sample per vertex so a tuft only pays for its blades, independent
+ // of the number of pixels it covers in a close pass.
+ if(shadowSpan>0.&&organic!=2&&distanceToEye<130.){
+  vec3 q=transpose(shadowBasis)*(p+cameraLocal-shadowOrigin)/(2.*shadowSpan)+.5;
+  float rim=max(max(abs(q.x-.5),abs(q.y-.5)),abs(q.z-.5));
+  float blocked=step(textureLod(shadowDepth,q.xy,0.).x+.0012,q.z);
+  light*=1.-.53*blocked*(1.-smoothstep(.38,.49,rim))*(1.-smoothstep(80.,130.,distanceToEye));
+ }
  vec3 tint=organic==0?vec3(1.):vec3(1.+.21*sin(32.*rnd),1.,1.+.22*cos(26.*rnd));
  litColor=tint*material*material*light*(.86+.44*fract(rnd*13.));
  gl_Position=vec4(dot(rightLocal,p)*projection.x,dot(upLocal,p)*projection.y,
@@ -157,6 +171,7 @@ void main(){}
 const SHADOW_SIZE=512, SHADOW_SPAN=160;
 export function makePropsRenderer(gl,makeProgram,terrain){
  const p=makeProgram(vs,fs),u=Object.fromEntries(['previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','sunLocal','projection','time','maxRange','organic','density','windScale'].map(k=>[k,gl.getUniformLocation(p,k)]));
+ for(const name of ['shadowDepth','shadowBasis','shadowOrigin','shadowSpan'])u[name]=gl.getUniformLocation(p,name);
  function pointInstances(start){
   for(let i=3;i<=5;i++)gl.vertexAttribPointer(i,i===5?1:3,gl.FLOAT,false,28,28*start+12*(i-3));
  }
@@ -264,7 +279,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.uniform1f(shadowU.span,SHADOW_SPAN);gl.uniform1f(shadowU.density,density);
   let casters=0;
   for(const item of items){
-   if(item.k==='grass')continue;
+   if(['grass','flower','reed'].includes(item.k))continue;
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
    if(!count)continue;
    gl.uniform1i(shadowU.tree,item.detail>0);
@@ -283,12 +298,18 @@ export function makePropsRenderer(gl,makeProgram,terrain){
   gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   return shadowCache={key,depth,basis,origin,span:SHADOW_SPAN,casters};
  }
- function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset}){
+ function draw({frame,cameraLocal,right,up,forward,sun,lens,w,h,alt,seconds,enabled,density,wind,preset,shadow}){
   rendered={draws:0,triangles:0,instances:0};
   if(!enabled||prepared!==frame||!frame||alt>1400)return;
   const local=v=>[dot(v,frame.east),dot(v,frame.north),dot(v,frame.d)];
   refresh(frame,cameraLocal,alt);
   gl.useProgram(p);gl.enable(gl.DEPTH_TEST);
+  gl.uniform1f(u.shadowSpan,shadow?.span??0);
+  if(shadow){
+   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,shadow.depth);
+   gl.uniform1i(u.shadowDepth,2);gl.uniformMatrix3fv(u.shadowBasis,false,shadow.basis);
+   gl.uniform3fv(u.shadowOrigin,shadow.origin);
+  }
   gl.uniform1f(u.previousWeight,terrain.previousWeight());
   gl.uniform3fv(u.cameraLocal,cameraLocal);
   for(const [k,v] of Object.entries({rightLocal:right,upLocal:up,forwardLocal:forward,sunLocal:sun}))gl.uniform3fv(u[k],local(v));
@@ -301,9 +322,9 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    const count=preset==='low'?item.lowCount:preset==='medium'?item.midCount:item.count;
    if(!count||alt>range)continue;
    gl.bindVertexArray(item.vao);
-   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'?0:1);gl.uniform1f(u.maxRange,range);
+   gl.uniform1i(u.organic,item.detail?2:item.k==='stone'||item.k==='deadfall'?0:1);gl.uniform1f(u.maxRange,range);
    gl.bindBuffer(gl.ARRAY_BUFFER,item.instances);
-   const branchRange=preset==='low'?54:preset==='medium'?94:145;
+   const branchRange=(preset==='low'?54:preset==='medium'?94:145)*(saplings.includes(item.k)?.55:1);
    let start=-1,length=0,near=false;
    const flush=()=>{
     if(!length)return;
@@ -337,6 +358,7 @@ export function makePropsRenderer(gl,makeProgram,terrain){
    pointInstances(0);
   }
   gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,null);
+  if(shadow){gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);}
  }
  return {setSite,releaseSite,shadow,draw,counts:()=>rendered,anchors:()=>Object.fromEntries(Object.entries(anchors).map(([k,v])=>[k,[...v]]))};
 }

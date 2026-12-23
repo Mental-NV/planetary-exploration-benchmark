@@ -240,7 +240,7 @@ try {
   gl.drawArrays(gl.TRIANGLES,0,3);
   const terrainOpacity=viewIsolation==='near'?1:(viewIsolation==='far'||viewIsolation==='sky')?0:opacity;
   ground.draw({ridge,wind,right:r,up,forward:f,lens,w,h,alt,opacity:terrainOpacity,cameraLocal:localCamera,seconds,sun,worldCamera,weather:weatherAmount,cloudSteps:preset.cloud,waveScale,shadow,terrainDetail:Number(tuning['terrain-detail'].value)});
-  props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),wind,preset:quality.value});
+  props.draw({frame:landing,cameraLocal:localCamera,right:r,up,forward:f,sun,lens,w,h,alt,seconds,enabled:vegetation.checked,density:Number(tuning['vegetation-density'].value),wind,preset:quality.value,shadow});
   clouds.end({alt,w,h,cw,ch,sun,camera:worldCamera,rightDir:r,upDir:up,forwardDir:f,
     seed,weather:weatherAmount,lens,seconds,groundMix:opacity,cloudSteps:preset.cloud,exposure,wind,diagnostic:qaCloudDiagnostic});
   if(diagnostics.checked)gpu.end();

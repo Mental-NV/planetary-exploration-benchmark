@@ -53,6 +53,21 @@ try{
    assert.ok(!stand.equals(wind),'wind must animate the stand');
    await page.evaluate(()=>planetProbe.freezeAt(35));
    assert.ok(stand.equals(await page.screenshot()),'wind must rewind');
+   if(process.env.PLANET_CLIPS==='1'){
+    await mkdir(dir+'/walk',{recursive:true});
+    for(let i=0;i<96;i++){
+     const {data,clearance,error}=await page.evaluate(i=>{
+      const p=planetProbe,canvas=document.querySelector('#sky');
+      const s=1.5*(1-Math.cos(i*2*Math.PI/95));
+      p.walkTo(s*Math.cos(.63),-s*Math.sin(.63));
+      p.freezeAt(35+i/24);
+      return {data:canvas.toDataURL('image/png').split(',')[1],clearance:p.eyeClearance(),
+       error:canvas.getContext('webgl2').getError()};
+     },i);
+     assert.ok(Math.abs(clearance-2)<.01);assert.equal(error,0);
+     await writeFile(dir+'/walk/'+i+'.png',Buffer.from(data,'base64'));
+    }
+   }
   }
   if(name==='return')assert.ok(stand.equals(image),'returning should reproduce the same trees');
  }

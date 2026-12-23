@@ -1,6 +1,8 @@
 import {add,cross,hash,scale,unit} from './world.js';
 
-export const trees=['conifer','pine','broadleaf','palm'];
+export const canopy=['conifer','pine','broadleaf','palm'];
+export const saplings=['youngFir','youngBroadleaf'];
+export const trees=[...canopy,...saplings];
 const radial=(a,r,z)=>[Math.cos(a)*r,Math.sin(a)*r,z];
 const wood=[.31,.203,.127];
 const goldenAngle=2.39996323;
@@ -8,7 +10,9 @@ const goldenAngle=2.39996323;
 // Trunks, primary limbs and crown masses persist at all distances. The
 // supplementary mesh supplies roots, twigs and leaf sprays nearby.
 export function treeMesh(kind,tri,detail){
- const rnd=(i,j)=>hash(i,j,trees.indexOf(kind),193);
+ const species=trees.indexOf(kind),rnd=(i,j)=>hash(i,j,species,193);
+ if(kind==='youngBroadleaf')kind='broadleaf';
+ if(kind==='youngFir')kind='conifer';
  const branch=(start,end,r,s,sides=3)=>{
   const axis=unit(add(end,scale(start,-1)));
   const u=unit(cross(axis,Math.abs(axis[2])>.8?[1,0,0]:[0,0,1])),v=cross(axis,u);

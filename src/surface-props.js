@@ -1,19 +1,21 @@
 import {RADIUS,hash,noise,scale,clamp,dot} from './world.js';
 import {localDirection,relief,landingFrame} from './landing.js';
 import {rebaseHeading} from './navigation.js';
-import {basinForSeed,localWaterLevel} from './inland-water.js';
+import {basinForSeed,localWaterLevel,waterlineFor} from './inland-water.js';
 import {planetCells} from './planet-cells.js';
 import {BIOMES,biomeClimate,classifyBiome} from './biomes.js';
-import {treeMesh,trees} from './tree-mesh.js';
+import {treeMesh,trees,canopy,saplings} from './tree-mesh.js';
+import {groundCover,coverMesh} from './ground-cover.js';
 
 const EMPTY=()=>new Float32Array();
-const shapes=[...trees,'grass','stone'];
-const visibleAt={...Object.fromEntries(trees.map(k=>[k,1430])),grass:128,stone:400};
+const shapes=[...trees,...groundCover,'stone'];
 export const propBands={
- forest:{spacing:24,extent:2030,step:460,kinds:trees},
- grass:{spacing:3,extent:168,step:32,kinds:['grass']},
- stone:{spacing:11,extent:640,step:180,kinds:['stone']}
+ forest:{key:10,spacing:24,extent:2030,range:1430,step:460,kinds:canopy},
+ grove:{key:40,spacing:8,extent:510,range:357,step:104,kinds:saplings},
+ grass:{key:20,spacing:3,extent:168,range:128,step:32,kinds:groundCover},
+ stone:{key:30,spacing:11,extent:640,range:400,step:180,kinds:['stone']}
 };
+const visibleAt=Object.fromEntries(Object.values(propBands).flatMap(b=>b.kinds.map(k=>[k,b.range])));
 export {shapes,visibleAt};
 // The grass band has the tightest margin: 168 m extent versus 128 m
 // eye clip, leaving room for the mesh, wind, and a conservative offset.
@@ -31,14 +33,17 @@ export function makePropCellCache(){
  };
 }
 function plantForCell(dir,rnd,seed,level,band,basin){
- if(level<Math.max(4,localWaterLevel(dir,basin)+1))return null;
+ if(level<=0)return null;
+ const line=waterlineFor(dir,basin,level);
+ if(line<.15||level<localWaterLevel(dir,basin)+.15)return null;
  const {temperature,moisture}=biomeClimate(dir,level,seed);
  const biome=classifyBiome(level,temperature,moisture);
  let kind,size,rate;
- if(band==='forest'){
+ const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
+ if(band==='forest'||band==='grove'){
+  if(level<4||line<1)return null;
   if(biome===BIOMES.ice||biome===BIOMES.desert)return null;
   const cluster=noise(scale(dir,RADIUS/152),seed^0xb731);
-  const forest=biome===BIOMES.temperate||biome===BIOMES.tropical;
   rate=forest ? .22+.46*cluster : biome===BIOMES.grass ? .12*clamp((cluster-.42)*2.8,0,1) : biome===BIOMES.coast ? .10 : .014;
   const species=rnd(8);
   if(temperature>.70&&(forest||biome===BIOMES.coast))
@@ -46,24 +51,48 @@ function plantForCell(dir,rnd,seed,level,band,basin){
   else if(species<clamp((temperature-.29)*1.48,0,.65))kind='broadleaf';
   else kind=rnd(9)>.52?'conifer':'pine';
   size=5+rnd(4)*10.2;
+  if(band==='grove'){
+   if(!forest&&biome!==BIOMES.coast)return null;
+   rate=clamp((cluster-.22)*2.1,0,.91)*(forest?1:.27);
+   kind=temperature>.7||kind==='broadleaf'?'youngBroadleaf':'youngFir';
+   size=(2.7+8.1*rnd(4))*(biome===BIOMES.tropical?1.26:1);
+  }
  } else if(band==='grass'){
-  rate=biome===BIOMES.ice?.02:biome===BIOMES.desert?.08:.72;
-  kind='grass';size=.23+rnd(4)*.69;
+  if(biome===BIOMES.ice)return null;
+  const patch=noise(scale(dir,RADIUS/24),seed^0x8891);
+  const sparse=biome===BIOMES.desert||biome===BIOMES.tundra;
+  rate=sparse?.09+.18*patch:.47+.53*patch;
+  kind='grass';size=(.44+rnd(4)*.81)*(.69+patch)*(sparse?.52:1.);
+  if(line<2.8){
+   if(temperature<.22||moisture<.32||patch<.34)return null;
+   kind='reed';size=.77+rnd(4)*1.12;
+  }else if(forest&&rnd(8)<.021){
+   kind='deadfall';size=1.65+2.7*rnd(4);
+  }else if(rnd(8)<(forest?.26:sparse?.42:.09)){
+   kind='shrub';size=(.61+1.94*rnd(4))*(sparse?.48:1);
+  }else if(biome===BIOMES.alpine&&rnd(8)<.28){
+   kind='flower';size=.34+.41*rnd(4);
+  }
  } else {
   rate=biome===BIOMES.alpine||biome===BIOMES.desert?.33:.12;
   kind='stone';size=.22+rnd(4)**2*2.35;
  }
  if(rnd(3)>=rate)return null;
  const cellFrame=landingFrame(dir);
- const slope=Math.hypot(relief(localDirection(cellFrame,1.5,0),seed,basin)-level,relief(localDirection(cellFrame,0,1.5),seed,basin)-level)/1.5;
- if(slope>(band==='forest'?.55:1.5))return null;
- return {kind,size,cellFrame,heading:rnd(5)*6.28318,variation:rnd(6)};
+ const dx=relief(localDirection(cellFrame,1.5,0),seed,basin)-level;
+ const dy=relief(localDirection(cellFrame,0,1.5),seed,basin)-level;
+ const slope=Math.hypot(dx,dy)/1.5;
+ if(slope>(trees.includes(kind)?.55:kind==='deadfall'?.2:1.5))return null;
+ // Fallen wood lies along the local contour. Instance yaw rotates +X
+ // counterclockwise in the tangent plane.
+ const heading=kind==='deadfall'?Math.atan2(dx,-dy):rnd(5)*6.28318;
+ return {kind,size,cellFrame,heading,variation:rnd(6)};
 }
 export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.keys(propBands),cache=null){
  const out=Object.fromEntries(shapes.map(k=>[k,[]]));
  const [ax,ay]=anchor,aim=localDirection(frame,ax,ay),basin=basinForSeed(seed);
  for(const band of only){
-  const {spacing,extent}=propBands[band],key=band==='forest'?10:band==='grass'?20:30;
+  const {spacing,extent,key}=propBands[band];
   const window=cache?.(seed,band);
   for(const {direction:dir,rnd,row,col} of planetCells(aim,spacing,extent,seed,key)){
    const east=dot(dir,frame.east),north=dot(dir,frame.north);
@@ -76,7 +105,7 @@ export function scatterSurface(frame,seed,meshHeight,anchor=[0,0],only=Object.ke
    if(cell.plant===undefined)cell.plant=plantForCell(dir,rnd,seed,cell.level,band,basin);
    if(!cell.plant)continue;
    const {kind,size,cellFrame,heading,variation}=cell.plant;
-   const terrain=meshHeight(x,y),yaw=rebaseHeading(cellFrame,frame,heading);
+   const terrain=meshHeight(x,y),yaw=Math.PI/2-rebaseHeading(cellFrame,frame,Math.PI/2-heading);
    out[kind].push(x,y,terrain-.03,size,yaw,variation);
   }
  }
@@ -107,12 +136,6 @@ export function makePropMesh(kind,detail=false){
  if(trees.includes(kind))treeMesh(kind,tri,detail);
  else if(kind==='stone'){
   lathe([[0,-.08],[.57,.02],[.64,.26],[.43,.55],[.23,.67],[0,.74]],7,[.35,.32,.27],[0,0],.85);
- } else if(kind==='grass'){
-  for(let j=0;j<7;j++){
-   const ang=j*6.283/7,dx=Math.sin(ang),dy=Math.cos(ang),s=.23+hash(j,3,7,5)*.49;
-   tri([-.04*dy,.04*dx,0],[.048*dy,-.048*dx,0],[dx*.30,dy*.30,s],[.30,.42,.13]);
-   tri([dx*.1-dy*.025,dy*.1+dx*.025,.20],[dx*.1+dy*.025,dy*.1-dx*.025,.20],[dx*.50,dy*.50,s],[.37,.46,.17]);
-  }
- }
+ } else coverMesh(kind,tri);
  return new Float32Array(a);
 }

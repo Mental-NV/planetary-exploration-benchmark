@@ -125,7 +125,7 @@ For river motion, run `PLANET_CLIPS=1 node tooling/flow-smoke.mjs` to capture fo
 
 Run `PLANET_CLIPS=1 node tooling/swell-smoke.mjs` to capture a High 1080p ocean horizon and Reed shoal at 24 Hz. Compare the still-water mask with 12 samples at maximum intensity from 32 to 43 seconds. Record the highest water pixel and reject sky holes below it in each ocean column. Require identical wet and dry masks at the shoal. Check the normal color pass separately and count the additional draw and triangles. Run `node tooling/water-rebase.mjs` for the frozen morning and noon origin changes.
 
-Run `node tooling/forest-smoke.mjs` to capture a fixed-buffer approach, a nearby trunk, mixed crowns, warm coast and tropical canopy. The probe advances and rewinds wind, changes sites and quality, then returns to the High stand. Require equal pose, prop counts and PNG bytes on return. Compare `node tooling/props-swap-pixels.mjs` separately to test staged placement against a fresh scatter at walking offsets.
+Run `PLANET_CLIPS=1 node tooling/forest-smoke.mjs` to capture a fixed-buffer approach, a nearby trunk, mixed crowns, warm coast and tropical canopy. The probe advances and rewinds wind, captures a 4 s lateral move at 24 Hz, changes sites and quality, then returns to the High stand. Require equal pose, prop counts and PNG bytes on return. Compare `node tooling/props-swap-pixels.mjs` separately to test staged placement against a fresh scatter at walking offsets.
 
 ### Performance and endurance
 

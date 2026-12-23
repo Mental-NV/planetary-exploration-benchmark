@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fromGeo, seedFromText} from '../src/world.js';
-import {landingFrame,landingPoint,localDirection} from '../src/landing.js';
+import {fromGeo,RADIUS,seedFromText} from '../src/world.js';
+import {landingFrame,landingPoint,localDirection,relief} from '../src/landing.js';
 import {scatterSurface,makePropCellCache,makePropMesh,shapes} from '../src/surface-props.js';
 import {trees} from '../src/tree-mesh.js';
+import {BIOMES} from '../src/biomes.js';
+import {findDestination} from '../src/destinations.js';
+import {sunAtHour} from '../src/tour.js';
+import {basinForSeed,watershedDirection,riverCenter,riverHalfWidth,waterlineFor} from '../src/inland-water.js';
 
 test('each tree adds deterministic root and twig geometry to a persistent trunk and crown',()=>{
  const meshes=new Set();
@@ -62,6 +66,31 @@ test('adjacent streamed windows reuse identical instance transforms',()=>{
   if(prior){overlap++;assert.deepEqual(prior,b.slice(k,k+6));}
  }
  assert.ok(overlap>300);
+});
+
+test('understory follows climate and reeds stay on the dry side of the bank',()=>{
+ const seed=seedFromText('Aster'),basin=basinForSeed(seed),y=basin.mouth+6500;
+ const scatter=d=>scatterSurface(landingFrame(d),seed,()=>0,[0,0],['grove','grass']);
+ const at=type=>scatter(findDestination(fromGeo(.31,.53),sunAtHour(12),seed,BIOMES[type]).direction);
+ const forest=at('temperate'),warm=at('tropical');
+ for(const key of ['youngFir','youngBroadleaf','deadfall','grass','shrub'])assert.ok(forest[key].length>0,key);
+ assert.ok(warm.youngBroadleaf.length>0&&warm.youngFir.length===0);
+ assert.ok(at('alpine').flower.length>0);
+ for(const dry of [at('desert'),at('tundra')]){
+  assert.ok(dry.grass.length<forest.grass.length/2);
+  assert.equal(dry.youngFir.length+dry.youngBroadleaf.length,0);
+ }
+ assert.ok(Object.values(at('ice')).every(a=>a.length===0));
+ const point=watershedDirection(basin,riverCenter(basin,y)+riverHalfWidth(basin,y),y);
+ const bank=landingFrame(point),{reed}=scatter(point);
+ assert.ok(reed.length>0);
+ for(let i=0;i<reed.length;i+=6){
+  const d=watershedDirection(bank,reed[i],reed[i+1]);
+  const k=RADIUS/(RADIUS+relief(d,seed,basin));
+  const root=watershedDirection(bank,reed[i]*k,reed[i+1]*k);
+  const line=waterlineFor(root,basin,relief(root,seed,basin));
+  assert.ok(line>.149&&line<2.801);
+ }
 });
 
 test('cached cell facts preserve exact transforms through rebases, band refresh and reseeding',()=>{

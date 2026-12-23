@@ -4,7 +4,7 @@
 
 V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
-The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.3`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
+The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.4`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
@@ -14,7 +14,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion) and [ocean crests](#ocean-crests) have measured motion. Cloud transitions and blind comparisons remain open. |
-| V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) shows mixed crowns. Stand density, ground cover and landform diversity remain incomplete. |
+| V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. Landform diversity and long-range canopy continuity need work. |
 | E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The [extended soak](#extended-soak) and [recovery checks](#recovery-checks) passed on `2ea1f68`. Repeat on the final renderer after resource changes. |
@@ -33,7 +33,13 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V2c · Water motion | Partial | [Channel motion](#channel-motion), lake shelter and [ocean crests](#ocean-crests) have fixed-step checks. Verify foam past rocks, shoal transitions and the three water types in unlabeled clips. |
 | V3a · Landforms | Partial | Ridge geometry and the Reed network have captures. Glacial relief, dune profiles, cliff debris and full biome recognition remain unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel in stills. Verify relief in motion, litter, scree, snow and ice on their routes. |
-| V3c · Vegetation | Partial | [Forest replay](#forest-replay) shows individual boughs, mixed broadleaf and conifer crowns, roots and palms. Stands are sparse and ground cover still consists of isolated tufts. Check understory, deadfall and forest edges in motion. |
+| V3c · Vegetation | Partial | [Forest replay](#forest-replay) and [understory](#understory) show individual boughs, mixed stands, roots, shrubs, fallen wood, reeds and palms. Check long-range cover, exposed slopes and forest edges through swaps. |
+
+### Understory
+
+On `aster-3.4`, a second tree layer filled the gaps in the 2 m stand. The [placement tests](../test/surface-props.test.js) found both young tree types in the temperate stand, broadleaf saplings in the tropical forest, flowers on alpine land, sparse tundra and desert cover, and no small plants at the ice site. All 2,602 sampled Reed stems were on the dry side of the waterline. Six Low staged comparisons still matched pixel for pixel. Worker placements matched fresh placement on Aster and Voyager.
+
+In the fixed High 1080p stand, 5,845 submitted instances used 1,626,979 triangles in 349 prop draws. The median of eight render and readback calls was 10.05 ms, up from 7.65 ms on the previous tree layer. The Low stand took 5.80 ms. A 96-frame fixed-step lateral move travelled 3 m and back, keeping the eye within 1 cm of 2 m. The High image repeated exactly after visiting other sites and Low. The close grass still has angular blades. The short move stays inside a single terrain frame.
 
 ### Forest replay
 
