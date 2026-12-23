@@ -28,7 +28,7 @@ Version `aster-3.8` narrows feeder streams and extends meltwater to the ice marg
 
 Above 23 km, fly around the globe or press **O** for orbital controls. Descend below 18 km to enter a new local area. After clicking the scene, **Tab** switches from walking to free flight or starts a gradual landing below 200 m. Press it again to cancel the landing. Enable **Auto-level roll** to level the horizon after a turn.
 
-Outside the tour, **Esc** returns focus to the console. Moving focus to a console control or leaving the window releases held movement keys and ends any drag. Press a movement key again to resume steering.
+After clicking the scene, **Tab** also works with the HUD hidden. Outside the tour, **Esc** reveals the console and returns focus to it. Moving focus to a console control or leaving the window releases held movement keys and ends any drag. Press a movement key again to resume steering.
 
 ## Benchmark
 

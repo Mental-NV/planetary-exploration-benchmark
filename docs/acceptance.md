@@ -15,7 +15,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. Landform diversity and long-range canopy continuity need work. |
-| E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
+| E1 · Tour and UI | Partial | Low tour completed in real time. Pose and environment comparisons cover both regional transfers. Console tests include 320 × 400. [Keyboard checks](#hidden-console) cover switching modes with a hidden HUD. [Sea and sunset checks](#tour-coast-checks) cover six seeds. Missing shots are labeled. Full shot coverage on blind seeds remains unverified. |
 | P1 · Display performance | Unverified | Low, Medium, High and Ultra all lack distinct presented-frame measurements. Opt-in adaptive resolution is disabled in fixed-buffer runs. |
 | P2 · Stability | Partial | The [extended soak](#extended-soak) passed on `2ea1f68` and `6ed1869`. Repeat the [recovery checks](#recovery-checks) and verify resource bounds on the final renderer. |
 
@@ -362,6 +362,10 @@ On `4f6ea42`, switching to orbit with **O** at 23.006 km and starting a descent 
 On 23 December 2026 the [controller tests](../test/flight-controller.test.js) preserved the pose through **O** and descent from global flight near 23, 50, 110 and 160 km. The [browser check](../tooling/global-flight-smoke.mjs) measured a 1,004.95 m jump on the old build and 0 m after the fix. At the start of the mesh blend the direction under the eye matched the selected bank within 1 cm. The run used headless Chrome 159, Aster, Low and an 800 × 500 CSS viewport. This checks camera alignment. Shoreline and ridge motion during the blend still need visual comparison.
 
 The [continuous flight check](../tooling/continuous-flight.mjs) used the same browser and preset with a 16-second terrain delay from high orbit. Descent held at 18 km. The site was ready 162.5 ms before the mesh blend began, and the round trip finished without browser errors.
+
+### Hidden console
+
+On `76c7500`, pressing **Tab** after clicking the canvas and hiding the HUD left the pilot grounded. The [manual flight check](../tooling/global-flight-smoke.mjs) now verifies lift-off, landing, canvas focus and **Esc** revealing and focusing the console. Normal focus traversal before clicking the canvas still works. [Console checks](../tooling/console-smoke.mjs) passed in Chrome at 960 × 650, 375 × 667, 320 × 400 and 667 × 320.
 
 ### Focus loss
 

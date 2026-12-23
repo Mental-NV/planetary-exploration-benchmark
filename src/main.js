@@ -829,7 +829,10 @@ try {
   if(key==='r'){reset();return;}
   if(key==='c'){startTour();return;}
   if(key==='escape'&&tour){endTour();return;}
-  if(key==='escape'&&e.target===canvas&&!document.body.classList.contains('hud-hidden')){panelToggle.focus();return;}
+  if(key==='escape'&&(e.target===canvas||document.body.classList.contains('hud-hidden'))){
+   document.body.classList.remove('hud-hidden');
+   panelToggle.focus();return;
+  }
   if(key==='f'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{});return;}
   if(key==='p'){
    if(flight||lastDirection!==null){startFlight();return;}
@@ -849,7 +852,7 @@ try {
    alt+=referenceHeight(globe.d,alt);
    orbitAttitude={yaw:nav.yaw,pitch:nav.pitch,roll:nav.roll};
    ground.releaseSite();props.releaseSite();landing=globe=null;settled=false;lastDirection=null;stop();render();return;}
-  if(key==='tab'&&!e.shiftKey&&canvasEngaged&&e.target===canvas&&(isLocal()||(!landing&&!flight&&!tour))&&!document.body.classList.contains('hud-hidden')){
+  if(key==='tab'&&!e.shiftKey&&canvasEngaged&&e.target===canvas&&(isLocal()||(!landing&&!flight&&!tour))){
    e.preventDefault();
    if(!isLocal())startFlight();
    else if(!globe){toggleContact(nav,alt);render();scheduleMotion();}

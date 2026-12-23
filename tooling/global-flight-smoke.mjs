@@ -61,6 +61,17 @@ try {
  await checkFocusRelease('Tab','seed');
  await page.mouse.click(600,250);
  await page.evaluate(()=>window.planetProbe.walkTo(0,0));
+ await page.keyboard.press('h');
+ assert.equal(await page.locator('aside').isVisible(),false);
+ await page.keyboard.press('Tab');
+ assert.equal((await snapshot()).nav.grounded,false,'Tab must work during a HUD-free flight');
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'sky');
+ await page.keyboard.press('Tab');
+ await page.waitForFunction(()=>planetProbe.nav().grounded,null,{timeout:5000});
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('aside').isVisible(),true);
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'panel-toggle');
+ await page.mouse.click(600,250);
  await checkPause('walking');
  await at(100);
  await checkPause('local flight');
