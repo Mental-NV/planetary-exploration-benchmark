@@ -2,14 +2,53 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import {seedFromText} from '../src/world.js';
 import {relief} from '../src/landing.js';
-import {WORLD_VERSION,basinForSeed,localWaterLevel,riverCenter,riverHalfWidth,waterlineFor,watershedDirection} from '../src/inland-water.js';
+import {WORLD_VERSION,basinForSeed,forkCenter,localWaterLevel,riverCenter,riverHalfWidth,waterlineFor,watershedDirection} from '../src/inland-water.js';
+
+// Keep the outlet grid separate so earlier and later reports can be diffed.
+async function upstream(file,seed,primary,b){
+ const samples=['reach,x_m,y_m,original_m,bed_m,water_m,wet,nominal_half_width_m,downstream_grade'];
+ const result={stations:0,dry:0,maxRise:0};
+ const sample=(reach,x,y,last,width='')=>{
+  const d=watershedDirection(b,x,y),original=relief(d,seed,null);
+  const bed=relief(d,seed,primary),water=localWaterLevel(d,primary);
+  const wet=waterlineFor(d,primary,bed)<0;
+  const grade=last?(last.water-water)/Math.hypot(last.x-x,last.y-y):'';
+  samples.push([reach,x,y,original,bed,water,+wet,width,grade].join(','));
+  if(reach==='main'||reach==='fork'){
+   result.stations++;
+   if(!wet)result.dry++;
+   if(last)result.maxRise=Math.max(result.maxRise,water-last.water);
+  }
+  return {x,y,water};
+ };
+ let last;
+ const head=b.length*2.4+b.glaciation*b.terminus;
+ for(let y=Math.floor((head-1)/100)*100;y>=b.mouth-12000;y-=100){
+  // Cross the middle of the lake between the channel endpoints.
+  const x=y<0?riverCenter(b,y):riverCenter(b,y)*Math.min(1,y/(.62*b.length));
+  last=sample('main',x,y,last,Math.abs(y)>b.length?riverHalfWidth(b,y):'');
+ }
+ last=null;
+ for(let y=-24000;y>=b.junction;y-=50)last=sample('fork',forkCenter(b,y),y,last,b.fork);
+ for(const [name,y] of [['lake',0],['spillway',-1.3*b.length],['junction',b.junction]]){
+  const center=y===0?0:riverCenter(b,y),span=y===0?Math.ceil(1.5*b.width/25)*25:4500;
+  for(let offset=-span;offset<=span;offset+=25)sample(name,center+offset,y);
+ }
+ await writeFile(file,samples.join('\n')+'\n');
+ return result;
+}
 
 const dir=process.env.PLANET_EVIDENCE??'evidence/watershed';
 await mkdir(dir,{recursive:true});
-const report=[];
-for(const name of ['Aster','Voyager','Night','123']){
+const report=[],names=process.argv.slice(2);
+for(const name of names.length?names:['Aster','Voyager','Night','123']){
  const seed=seedFromText(name),primary=basinForSeed(seed);
- for(const b of [primary,primary.secondary]){
+ for(const [index,b] of [primary,primary?.secondary].entries()){
+  if(!b){
+   const id=index?'Vale':'Reed';
+   report.push({name,id,missing:true});console.log(name,id,'missing');
+   continue;
+  }
   const rows=['upstream_m,across_m,original_m,bed_m,water_m,wet'];
   const result={name,id:b.id,mouth:b.mouth,raised:0,offshoreBanks:0,seaFlanks:0};
   for(let s=-12000;s<=20000;s+=100){
@@ -32,10 +71,12 @@ for(const name of ['Aster','Voyager','Night','123']){
    if(left&&right&&center.original<0&&center.bed>0&&center.wet)result.raised++;
   }
   result.samples=rows.length-1;
-  await writeFile(dir+'/'+name+'-'+b.id+'.csv',rows.join('\n')+'\n');
+  const path=dir+'/'+encodeURIComponent(name)+'-'+b.id;
+  await writeFile(path+'.csv',rows.join('\n')+'\n');
+  result.upstream=await upstream(path+'-upstream.csv',seed,primary,b);
   report.push(result);
   console.log(name,b.id,b.mouth,result.raised,result.offshoreBanks,result.seaFlanks,
-   ...['original','bed','water'].map(k=>result.landing[k].toFixed(1)),result.landing.left,result.landing.right);
+   ...['original','bed','water'].map(k=>result.landing[k].toFixed(1)),result.landing.left,result.landing.right,result.upstream);
  }
 }
 await writeFile(dir+'/summary.json',JSON.stringify({version:WORLD_VERSION,report},null,2));

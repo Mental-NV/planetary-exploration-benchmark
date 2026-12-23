@@ -11,7 +11,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback. |
 | C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay) and [landmark journeys](#landmark-journeys), including nearby object identities. Blind picks remain open. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
-| W2 · Geography | Partial | [Coastline checks](#coastline-checks) found no raised offshore channels on the eight reference rivers. Lake rims, slope variation and shoreline continuity still need broader inspection. |
+| W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. Review long-range canopy continuity and biome recognition. |
@@ -23,7 +23,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 
 | Check | Result | Evidence and outstanding work |
 |---|---|---|
-| W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover two catchments per reference seed, downhill channels, a confluence, a lake and an outlet. Verify complete journeys and blind seeds. |
+| W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
 | W2b · Geographic plausibility | Partial | All eight [lake rims](#lake-rims) have one inlet and outlet. Both flanks of all eight [landing sections](#coastline-checks) reach land. The [estuary checks](#estuary-banks) cover both banks of every mouth. [Feeder streams](#feeder-streams) narrow toward their sources. Check the uniform band of exposed sand. |
 | W2c · Water continuity | Partial | Four Aster probes meet the 5 cm replacement tolerance. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment), [Voyager replacements](#cold-watershed-flight) and the [Night bay](#tropical-bay) have regression checks. Verify more tile edges and bank crossings. |
 | V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
@@ -34,6 +34,14 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. Full biome recognition remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory) and [distant canopy](#distant-canopy) cover mixed stands, roots, shrubs, fallen wood, reeds, palms and distant clearings. Check exposed slopes and forest edges through swaps. |
+
+### Six-seed survey
+
+After freezing `76c7500` and `45373f8` we drew **Survey-f82229cb90** and **Survey-c56a77f85c** once with five random bytes each. Both builds use the same `aster-3.9` generator. The two strings join the four reference seeds in subsequent regressions. This automated draw leaves independent assessment open.
+
+Reed and Vale were available on all six seeds. The [profile tool](../tooling/watershed-profile.mjs) recorded 16,643 main and fork stations across twelve catchments. The largest sampled rise downstream was 0 m with no dry stations. Across 1,398,276 outlet samples there were no raised offshore banks or elevated sections with open sea on both flanks. Both flanks reached land at all twelve landing sections. The two new seeds' Reed and Vale mouths were 57.4 and 59.0 km, then 58.1 and 60.4 km downstream of their lake centres.
+
+The [drainage tests](../test/inland-water.test.js) checked 1,440 radial sections per lake. Each rim had one inlet and one outlet with the bed submerged at all three insets. The main stem checks now start within 101 m of the spring or ice terminus, then continue downstream every 100 m. Fork samples are 50 m apart. These are measurements of the continuous terrain functions. A separate [mesh check](#feeder-streams) addresses gaps introduced by rendering.
 
 ### Sky reflections
 

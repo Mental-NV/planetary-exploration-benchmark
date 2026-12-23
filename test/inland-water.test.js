@@ -69,8 +69,11 @@ test('the rendered tributary stays wet at a common world point after a patch cha
 import {forkCenter,watershedDirection,waterlineFor,bankMoisture} from '../src/inland-water.js';
 import {terrainSource} from '../src/refinement.js';
 
+// Include the two post-freeze survey draws in future drainage regressions.
+const catchmentSeeds=['Aster','Voyager','Night','123','Survey-f82229cb90','Survey-c56a77f85c'];
+
 test('lake beds stay below the water right up to a single inlet and spillway',()=>{
- for(const name of ['Aster','Voyager','Night','123']){
+ for(const name of catchmentSeeds){
   const seed=seedFromText(name),primary=basinForSeed(seed);
   for(const b of [primary,primary.secondary]){
    let previous=false,inlets=0,outlets=0;
@@ -100,7 +103,7 @@ test('lake beds stay below the water right up to a single inlet and spillway',()
  }
 });
 
-for(const name of ['Aster','Voyager','Night','123']){
+for(const name of catchmentSeeds){
  test(name+' has two independent, continuously wet catchments with downhill outlets',()=>{
   const seed=seedFromText(name),primary=basinForSeed(seed);
   assert.ok(primary?.secondary);
@@ -119,7 +122,8 @@ for(const name of ['Aster','Voyager','Night','123']){
     return level;
    };
    let prior=Infinity;
-   for(let y=Math.floor(b.length*2.25/100)*100;y>=-85000;y-=100){
+   const head=b.length*2.4+b.glaciation*b.terminus;
+   for(let y=Math.floor((head-1)/100)*100;y>=-85000;y-=100){
     const x=y<0?riverCenter(b,y):riverCenter(b,y)*Math.min(1,y/(.62*b.length));
     const level=check(y,x);
     assert.ok(level<=prior+.05);
@@ -216,7 +220,7 @@ test('Low preserves the Voyager spillway and dry beach across the recorded terra
 });
 
 test('outlets follow the unshaped coast and never carry raised channels across open sea',()=>{
- for(const name of ['Aster','Voyager','Night','123']){
+ for(const name of catchmentSeeds){
   const seed=seedFromText(name),primary=basinForSeed(seed);
   for(const b of [primary,primary.secondary]){
    for(let s=0;s<=20000;s+=100){
@@ -240,7 +244,7 @@ test('outlets follow the unshaped coast and never carry raised channels across o
 });
 
 test('estuary outlets do not raise the ocean floor seaward of the mouth',()=>{
- for(const name of ['Aster','Voyager','Night','123']){
+ for(const name of catchmentSeeds){
   const seed=seedFromText(name),primary=basinForSeed(seed);
   for(const b of [primary,primary.secondary]){
    let seawardSamples=0;
