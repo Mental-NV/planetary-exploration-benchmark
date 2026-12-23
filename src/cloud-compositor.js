@@ -83,9 +83,19 @@ vec3 radiance(vec2 at){
  vec3 c=texture(sceneColor,at).rgb;
  return hdr?c:c*c*4.;
 }
+vec4 readCloud(vec2 at){
+ vec4 c=texture(volume,at);
+ // Decode before interpolation in the 8-bit path. Opacity stays linear.
+ if(!hdr)c.rgb=c.rgb*c.rgb*4.;
+ return c;
+}
+float depthWeight(float dz){
+ // A difference of .04 in logarithmic depth doubles the range.
+ return (1.-smoothstep(.012,.04,dz))/(1.+dz*dz*24000.);
+}
 // Integrate a small tent around the nearest volume sample, weighting each
-// ray by the depth used for its march. Smooth out the interleaved offsets.
-// If every tap missed a fine silhouette, use its closest depth match.
+// ray by the depth used for its march. If all taps missed a fine
+// silhouette, use the closest depth match.
 vec4 filteredCloud(){
  vec2 size=vec2(textureSize(volume,0)),p=uv*size-.5;
  float center=texture(sceneDepth,uv).r;
@@ -97,21 +107,38 @@ vec4 filteredCloud(){
   vec3 hit=eyeInView+z*vec3((uv-.5)*rayScale,1.);
   if(dot(hit,hit)<cloudInner*cloudInner)return vec4(0.);
  }
- vec4 sum=vec4(0.),best=vec4(0.);
- float total=0.,nearest=2.;
+ vec4 sum=vec4(0.),best=vec4(0.),wide=vec4(0.);
+ float total=0.,nearest=2.,support=0.;
  for(int i=0;i<9;i++){
   vec2 tap=floor(p+.5)+vec2(i%3-1,i/3-1),at=(tap+.5)/size;
   // Cap the centre of the tent so a single jittered ray cannot
   // dominate. The outer taps still fade to zero as the window moves.
   vec2 weight=min(vec2(.90),1.5-abs(tap-p));
   float dz=abs(texture(sceneDepth,at).r-center);
-  float w=weight.x*weight.y/(1.+dz*dz*24000.);
-  vec4 c=texture(volume,at);
-  // Decode before interpolation so dark clouds retain their gradients
-  // in the 8-bit path. Opacity stays linear.
-  if(!hdr)c.rgb=c.rgb*c.rgb*4.;
+  float gate=depthWeight(dz);
+  float w=weight.x*weight.y*gate;
+  vec4 c=readCloud(at);
   if(dz<nearest){best=c;nearest=dz;}
   sum+=c*w;total+=w;
+  float broad=gate*min(1.,2.5-length(tap-p));
+  wide+=c*broad;support+=broad;
+ }
+ // A crest may leave only one or two rays on the correct side. Include
+ // adjacent rays from that face to avoid exposing a single jitter phase.
+ if(total<3.){
+  float gain=1.-smoothstep(1.,3.,total);
+  // Complete a 5 by 5 window. Its outer weights reach zero before
+  // the next change of centre, including on diagonal silhouettes.
+  for(int i=0;i<16;i++){
+   vec2 stepDir=i<10?vec2(i%5-2,i<5?2.:-2.):vec2(i<13?2.:-2.,(i-10)%3-1);
+   vec2 tap=floor(p+.5)+stepDir,at=(tap+.5)/size;
+   float dz=abs(texture(sceneDepth,at).r-center);
+   float w=max(0.,2.5-length(tap-p))*depthWeight(dz);
+   vec4 c=readCloud(at);
+   if(dz<nearest){best=c;nearest=dz;}
+   wide+=c*w;support+=w;
+  }
+  sum+=gain*wide;total+=gain*support;
  }
  return total>.002?sum/total:best;
 }
