@@ -2,22 +2,22 @@
 
 ## V2 scorecard
 
-V2 implementation · starting revision `334b0a8` · reviewed 20 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
+V2 implementation · starting revision `334b0a8` · reviewed 23 December 2026 · [Requirements](benchmark.md) · [Test method](test-method.md)
 
 The [architecture milestones](architecture.md) added camera and selection continuity, terrain transitions, two coastal watersheds and HDR lighting. The current generator is `aster-3.13`. The [coastline checks](#coastline-checks) supersede the earlier river profiles. The benchmark remains open.
 
 | ID | Result | Finding and next check |
 |---|---|---|
-| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [paired endpoint draws](#endpoint-draws), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing), [local reentry](#local-reentry) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and two sets of four [default round trips](#default-round-trips) completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
+| C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [paired endpoint draws](#endpoint-draws), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing), [local reentry](#local-reentry) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four sets of four round trips on [earlier](#default-round-trips) and [recent](#integrated-flights) builds completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences. |
 | C2 · Destination | Partial | Chrome confirmed [raised banks](#raised-banks), five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). [Landmark projections](#landmark-projections) agree through swaps. [Paired visibility](#landmark-visibility) covers all six seeds. A [two-sided flight](#dry-ridge) confirmed a dry Night crest. Visual recognition remains open. |
 | W1 · Terrain | Partial | The [open ocean](#open-ocean-horizon) has one horizon at 15 heights on each preset. All [High profiles](#current-ridge-measurements) meet 2 px at p95. [Local outlet swaps](#tidal-inlet), [outlet approaches](#eight-outlets) and [inland shorelines](#survey-and-inland-shores) meet the 2 px transition limit. [Ridge transitions](#ridge-transitions) differ by at most 1 px in 54 views per preset. [Preset comparisons](#ridge-presets) agree through the moving handoff. [Local ridge changes](#local-ridge-changes) include fixed-pose and lateral flight checks. [Reversals](#turning-across-a-ridge) now include a 180° change of heading. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. [Outlet swaps](#tidal-inlet) cover both banks of twelve mouths. The bank profile still simplifies erosion. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
 | V2 · Clouds and water | Partial | [Channel motion](#channel-motion), [ocean crests](#ocean-crests) and [cloud motion](#cloud-motion) have fixed-step checks. Blind comparisons remain open. |
 | V3 · Landforms and foreground | Partial | [Forest replay](#forest-replay) and [understory](#understory) show mixed stands. All four [landscape routes](#landscape-route-coverage) passed the High and Low checkpoint comparisons. [Four flyovers](#long-forest-approaches) test long approaches. Biome recognition remains open. |
-| E1 · Tour and UI | Partial | Low and High tours completed in real time. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Flight controls](#flight-controls), [environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. [Placement scheduling](#placement-scheduling) reduced the worst callback gap through cloud and forest. |
+| E1 · Tour and UI | Partial | Low and High tours completed in real time. The [latest tour](#integrated-tour) ran in 116.04 s. [All twelve shots](#tour-coverage) were sampled on each reference and survey seed. [Worker staging](#live-tour-transfers) removed the long transfer gaps. The [sunset approach](#sunset-approach) crosses one shore. [Flight controls](#flight-controls), [environment controls](#environment-controls) and [hidden HUD controls](#hidden-console) have browser checks. [Playback](#recording-playback) completed at 1×. [Placement scheduling](#placement-scheduling) reduced the worst callback gap through cloud and forest. |
 | P1 · Display performance | Unverified | Twelve [warmed flights](#warmed-flights) on Low measured callback cadence and compositor feedback. [First use](#first-use), [instance culling](#visible-instances), [foliage overdraw](#foliage-overdraw) and [background depth testing](#background-depth-testing) have controls. The [forest flights](#long-forest-approaches) measure terrain swap time. Low, Medium, High and Ultra all lack distinct presented-frame measurements. |
-| P2 · Stability | Pass on `08da061` | Ten [extended soaks](#extended-soak) completed. The latest 30-minute run and separate [recovery checks](#recovery-checks) cover the larger Low terrain and the current resource layout. The run predates the cloud sampling, sunlight and leaf shader changes. |
+| P2 · Stability | Pass on `c7ab5cc` | Eleven [extended soaks](#extended-soak) completed. The latest run and separate [recovery checks](#recovery-checks) cover the updated ridges, placement scheduling and outlets. The [horizon](#open-ocean-horizon) and [endpoint timing](#endpoint-draws) changes came later. |
 
 ### Landscape checks
 
@@ -50,6 +50,8 @@ At 35 s the distance between median RGB values for 1,842 land and 4,096 deep oce
 The first adjustment faded with camera altitude. It introduced a 37-level blue shift over the same Clear ocean patch from 140 to 18 km, up from four levels. Weighting by angle instead reduced the range to one level in each channel over 62 poses. In a separate Partly cloudy descent from 50,000 to 19 km the 48 return frames exactly repeated the descent. These fixed-time views do not measure changing weather.
 
 ### Blind review
+
+A fresh [review kit](../tooling/review-kit.mjs) compares `e379be2` with `961f77b`. All 38 still poses and 384 motion samples matched in camera and environment. The two captures used the same `aster-3.13` generator. Three candidate stills changed from the earlier `c7ab5cc` kit, inside clouds, at the coastline and over open ocean. The offline check decoded all 36 images, played all seven videos and verified export and scoring with 29 synthetic answers. The answer key is separate. This kit has no independent scores.
 
 The [motion comparison](../tooling/motion-review.mjs) adds four pairs to the offline form. The original `f5fbe4c` control failed exact camera equality at the atmospheric horizon after the change to radial height. We retained that rejection. On `e379be2` and `c7ab5cc` the same 38 High still poses and all 384 pairs of camera and environment samples matched exactly. An initial descent from 5,350 to 3,450 m stayed inside opaque cloud. The 8,500 to 1,100 m replacement showed the top, gray interior and water on exit. The other paths crossed the forest edge, coast and Voyager ridge. The [form test](../tooling/review-smoke.mjs) verified frame stepping, seven videos, 36 images and 29 synthetic answers. At 1× all seven four-second clips completed with zero dropped frames in headless Chrome 159 on Apple M5.
 
@@ -337,6 +339,25 @@ With the shared timestamp all four pairs had identical solar time, simulation ti
 The [continuous flight harness](../tooling/continuous-flight.mjs) used pinned `c3f742a`, Aster, Automatic, High 1920 × 1080 at DPR 1 in headless Chrome 159 on Apple M5, ANGLE Metal. Each weather ran twice in one tab without resetting. The four walks measured 120.26–120.29 m at median 4.7 m/s. Each lifted to 15.08 m and landed with Tab at 2 m within 1 cm. All 12 walking replacements used staged placements. Eye corrections stayed below 0.001 mm. Both tabs recovered their original tracked GL allocation counts and bytes on both returns, with zero context losses or incomplete framebuffer checks.
 
 Each ascent and descent sampled all eight altitude bands within 10% of target. The longest flight callback intervals were 16.8 ms in Clear and 33.4 ms in Storm. The two Clear canvas recordings decoded to 2,447 and 2,445 frames over 81.58 and 81.53 s. The two Storm recordings decoded to 2,446 and 2,443 frames over 81.60 and 81.58 s. Encoded timestamps increased throughout, with maximum gaps of 94, 98, 104 and 106 ms respectively. The recorder can omit visual events between frames. These checks do not establish display rate or replace a normal-speed visual review.
+
+### Integrated flights
+
+Two further sets of [round trips](../tooling/continuous-flight.mjs) used Aster Automatic, High fixed 1920 × 1080 at DPR 1 in headless Chrome 159 on Apple M5. Each row represents one trip with the normal walk, manual lift, Tab landing and return to orbit. The second trip used the same tab. All eight altitude bands were observed in both directions. Each build had 12 walking swaps with staged placements. Each return restored the tracked GL resources.
+
+| Revision | Weather | Trip | Largest ascent or descent callback gap (ms) | Decoded frames | Largest video gap (ms) | Dropped at 1× replay |
+|---|---|---:|---:|---:|---:|---:|
+| `c7ab5cc` | Clear | 1 | 66.7 | 2,134 | 500 | 4 |
+| `c7ab5cc` | Clear | 2 | 16.8 | 2,446 | 51 | 0 |
+| `c7ab5cc` | Storm | 1 | 33.5 | 2,446 | 136 | 0 |
+| `c7ab5cc` | Storm | 2 | 50.1 | 2,425 | 137 | 173 |
+| `961f77b` | Clear | 1 | 16.8 | 2,448 | 52 | 0 |
+| `961f77b` | Clear | 2 | 16.8 | 2,445 | 52 | 107 |
+| `961f77b` | Storm | 1 | 33.5 | 2,448 | 101 | 3 |
+| `961f77b` | Storm | 2 | 33.5 | 2,444 | 84 | 61 |
+
+On `961f77b` the walks measured 120.25–120.26 m at median 4.7 m/s, with eye corrections under 1 µm. Each lift reached 15.08 m before the return to 2 m. Including ground activity, the longest callback interval was 83.4 ms in Storm. All 9,785 frames decoded with increasing timestamps and no flat images. In sampled frames I saw similar patches of grass and exposed earth during the walks. In Storm the distant cloud cover looked speckled during ascent at 74–77 s.
+
+Other tests overlapped capture and playback, especially the first set of flights. During the half-second recording gap ending at 38.85 s, the controller still logged 30 animation callbacks. The [player](../tooling/playback-realtime.mjs) finished all eight files without a wait, seek or stall after playback started. The table separates callback intervals, encoded timestamps and the player's dropped frames. These runs cannot establish a change in display performance.
 
 ### Recording playback
 
@@ -799,17 +820,20 @@ The [accelerated controller route](../tooling/route-distance.mjs) on High covere
 
 ### Extended soak
 
-The eighth through tenth runs each completed **32 cycles** in Chrome 159 on Apple M5 via ANGLE Metal. All used the same route. Other tests shared the device. Low gained finer distant terrain on the ninth run and more detailed inland terrain on the tenth.
+The eighth through eleventh runs each completed **32 cycles** in Chrome 159 on Apple M5 via ANGLE Metal. All used the same route. Other tests shared the device. Low gained finer distant terrain on the ninth run and more detailed inland terrain on the tenth. On the eleventh we set the minimum cycle count to three. The 30-minute minimum kept the run going past the ten cycles required by the [procedure](test-method.md#v2-evaluation).
 
 | Revision | Elapsed (s) | Peak terrain (bytes) | Peak GL buffers (bytes) | Peak sampled JS heap (bytes) | Framebuffer checks |
 |---|---:|---:|---:|---:|---:|
 | `651d35a` | 1,836.43 | 288,072 | 1,698,676 | 40,335,136 | 137 |
 | `82e9a99` | 1,837.60 | 1,200,952 | 3,426,644 | 45,177,128 | 135 |
 | `08da061` | 1,837.78 | 2,016,672 | 4,911,624 | 45,245,317 | 145 |
+| `c7ab5cc` | 1,838.37 | 2,016,608 | 4,911,532 | 42,169,478 | 137 |
 
-All 96 settled orbits returned to 30 buffers, 14 vertex arrays, six textures, five framebuffers, seven programs and no other tracked handles. Buffer storage returned to 852,444 bytes and texture storage to 6,455,904 bytes from a peak of 9,820,792. At most one replacement was staged and one worker active. Both counts and terrain bytes returned to zero at orbit. All framebuffer checks succeeded with no unexpected errors. JS sampling excludes workers and the GL counts exclude driver storage.
+All 128 settled orbits returned to 30 buffers, 14 vertex arrays, six textures, five framebuffers, seven programs and no other tracked handles. Buffer storage returned to 852,444 bytes and texture storage to 6,455,904 bytes from a peak of 9,820,792. At most one replacement was staged and one worker active. Both counts and terrain bytes returned to zero at orbit. All framebuffer checks succeeded with no unexpected errors. JS sampling excludes workers and the GL counts exclude driver storage.
 
 On the tenth run every walk exceeded 33 m. Live counts peaked at 114 buffers and 56 vertex arrays. The final sampled JS heap was 18,261,018 bytes, below the largest settled sample of 27,057,900 bytes.
+
+On the eleventh run walks ranged from 33.16 to 33.67 m. Live counts again peaked at 114 buffers and 56 vertex arrays. The final sampled JS heap was 21,860,882 bytes and the largest settled sample was 23,461,474 bytes.
 
 The seventh run, on `34bc614`, covered the prewarmed pipelines and revised shadow maps in Chrome 159 on Apple M5 via ANGLE Metal. It completed **32 cycles in 1,836.42 seconds**. Each cycle restored 30 buffers, 14 vertex arrays, six textures, five framebuffers, seven programs and zero other tracked handles. Peak counts were 114 buffers and 56 vertex arrays. Tracked buffers returned from 1,698,676 to 852,444 bytes and textures from 9,820,792 to 6,455,904 bytes. All 135 framebuffer checks succeeded with no unexpected errors.
 
@@ -859,6 +883,8 @@ On 23 December 2026 the [stability harness](../tooling/stability-soak.mjs) from 
 All settled GL totals matched the initial orbit and stayed within the [declared limits](test-method.md#performance-and-endurance). The sampled JS heap peaked at 25,521,490 bytes. Settled readings varied from 7,302,653 to 19,316,852 bytes and ended at 11,810,432. These approximate readings exclude worker heaps. Tracked GL storage excludes driver allocations. All 140 framebuffer checks succeeded with no unexpected errors or context losses.
 
 ### Recovery checks
+
+On the same `c7ab5cc` server as the eleventh soak, a 16 s preparation delay engaged the 18 km guard. The site was ready after 16,600.2 ms, 162.6 ms before blending. Without a worker preparation took 538 ms, 12,692.1 ms before blending, with no hold. Both traced 800 × 500 Low Clear flights returned to orbit. Separate checks passed for cancellation, reseeding during launch, recovery from an unsafe replacement and WebGL loss with reload. All seven worker fixtures matched synchronous geometry and object placement exactly.
 
 On `08da061` a 16 s delay engaged the 18 km guard, with preparation finishing 161.7 ms before blending. Fallback without a worker took 530.9 ms with no hold. Cancellation, synchronous comparison, reseed during launch, unsafe replacement recovery and context loss with reload also passed separately on this build.
 
@@ -988,6 +1014,12 @@ The [frame scan](../tooling/playback-continuity.mjs) flagged Aster at 99.949 s o
 The revised director found a 192 m approach for all six benchmark seeds. In Chrome 159 on Apple M5 at High 1920 × 1080, the [mesh check](../tooling/tour-smoke.mjs) sampled 169 poses per seed. Each path crossed one shore with a peak eye speed below 41.15 m/s. The sun and water were both visible in each 2 m sunset frame. The 72 stills and nine interruption checks passed separately on High and Low. All 25 foreground samples in the Low ocean control remained covered by the local mesh.
 
 The revised Aster recording completed 12 shots in 116.03 s with no missing terrain or waits. At 94–101 s the largest mean absolute luma change fell to 7.64 levels and p95 from 18.06 to 6.60. The two recordings had 181 and 210 frames in that interval under different concurrent loads. In the revised clip foam gave way to a single beach and the reflection remained in view during the retreat. The largest callback gap was 164.2 ms during cloud passage. The longest encoded timestamp gap was 167 ms. This leaves pacing work outside the coastal shot. Unseen seeds can still fall back to the wider transect.
+
+### Integrated tour
+
+The [live tour](../tooling/tour-stream.mjs) on `edbe204` ran in headless Chrome 159 on Apple M5, Aster High at 1920 × 1080 and DPR 1. It traversed all twelve shots and returned to orbit after 116.04 s, with three staged builds and no terrain waits. The longest interval among 6,541 callbacks was 69.5 ms during cloud passage. The 475 placement slices took 1,930.2 ms in total and at most 6.1 ms each. Across 5,794 samples the smallest estimated flat-ground margins were 155.9 m for mature trees, 57.3 m for young trees, 44.4 m for grass and 6.39 m for stones.
+
+The recording overlapped the endurance run. It decoded to 3,438 frames over 115.99 s with a maximum timestamp gap of 72 ms and no flat frames. Normal-speed replay took 116.024 s with one dropped video frame and no interruptions. The later endpoint change in `961f77b` affects automatic flight.
 
 ### Placement scheduling
 
