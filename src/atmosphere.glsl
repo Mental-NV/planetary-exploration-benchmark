@@ -39,6 +39,15 @@ vec3 atmosphericLight(vec3 behind,vec3 p,vec3 ray,float surface,vec3 star,int st
  vec2 viewColumn=vec2(0.);
  vec3 inscatter=vec3(0.);
  float count=float(max(steps,1));
+ // Match the source intensity on steep downward rays to the diffuse
+ // surface lighting (1.1 times pi). Keep the brighter sky and limb.
+ // Weight by incidence at the receiver so moving up the same ray
+ // changes only the integrated path through the air.
+ float incident=13.;
+ if(surface>0.){
+  float inward=-dot(normalize(p+surface*ray),ray);
+  incident=mix(13.,3.456,smoothstep(.05,.62,inward));
+ }
  for(int i=0;i<20;i++){
   if(i>=steps)break;
   vec2 u=(float(i)+vec2(0.,1.))/count;
@@ -68,7 +77,7 @@ vec3 atmosphericLight(vec3 behind,vec3 p,vec3 ray,float surface,vec3 star,int st
   vec3 viewT=exp(-rayleigh*mid.x-aerosol*1.19*mid.y-ozone*viewOzone);
   vec3 lightT=exp(-rayleigh*lightColumn.x-aerosol*1.19*lightColumn.y-ozone*sunOzone);
   vec3 diffuse=mix(vec3(.09,.20,.52),vec3(.026,.036,.058),smoothstep(.0,.21,solar))*smoothstep(-.24,-.035,solar);
-  inscatter+=viewT*(rayleigh*pr*cell.x+aerosol*pm*cell.y)*(lightT*lit*13.+diffuse);
+  inscatter+=viewT*(rayleigh*pr*cell.x+aerosol*pm*cell.y)*(lightT*lit*incident+diffuse);
   viewColumn+=cell;
  }
  vec3 trans=exp(-rayleigh*viewColumn.x-aerosol*1.19*viewColumn.y-ozone*column);

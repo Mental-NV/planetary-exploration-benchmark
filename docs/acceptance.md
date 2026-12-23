@@ -26,7 +26,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | W2a · Drainage | Partial | [Tests](../test/inland-water.test.js) cover the [twelve catchments](#six-seed-survey), confluences, lakes and outlets. Verify rendered tile edges between the sampled stations. |
 | W2b · Geographic plausibility | Partial | The [survey](#six-seed-survey) covers twelve lakes and outlets. [Feeder streams](#feeder-streams) narrow toward their sources. [Bend deposits](#bend-deposits) vary the exposed gravel. The cross-section still simplifies erosion and bank collapse. |
 | W2c · Water continuity | Partial | The [replacement survey](#replacement-survey) met the 5 cm limit across four presets. [Live crossings](#live-bank-crossings) checked picks, plant roots, telemetry and hover height. [Lake rim hovers](#lake-rims), [Reed bank masks](#shoreline-alignment) and the [Night bay](#tropical-bay) have regression checks. Review the moving waterline between sampled points. |
-| V1a · Sky and exposure | Partial | HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation and startup framing. |
+| V1a · Sky and exposure | Partial | [Startup framing](#startup-framing), HDR composition, fallback, [exposure in flight](#exposure-in-flight), [twilight](#twilight) and glow run in Chrome. [Local light tests](../test/target-controller.test.js) and Chrome checks cover polar day, polar night and short days. Review night navigation. |
 | V1b · Landscape lighting | Partial | [Contact shadows](#contact-shadows) include roots, grass and moving foliage. [Ridge shadows](#ridge-shadows) reach objects under low sun. Review distant haze, thin shadows and changing sun angles. |
 | V2a · Clouds and shadows | Partial | [Cloud motion](#cloud-motion) passed frozen, moving and rewind controls. [Reflections](#sky-reflections) follow the clouds. [Cloud shadows](#cloud-shadows) reach the canopy and ground. Check horizon grain and peak edges in motion. |
 | V2b · Water appearance | Partial | [Reed bank checks](#reed-bank-checks) show a shallow bed and an edge that follows the pixel footprint. [Sky reflections](#sky-reflections), [distant glint](#distant-glint), [bend deposits](#bend-deposits) and the sediment plume have measured controls. Compare lake margins under grazing light. |
@@ -34,6 +34,14 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | V3a · Landforms | Partial | [Cold headwaters](#cold-headwaters) have U-shaped sections and a cirque. [Dry sections](#dry-sections) show cliffs, debris and dune crests. [Biome recognition](#blind-review) remains unverified. |
 | V3b · Surfaces | Partial | [Reed bank checks](#reed-bank-checks) cover wet and dry gravel. [Woodland floor](#woodland-floor), [dry sections](#dry-sections) and [glacier surface](#glacier-surface) have motion checks. Compare scree and soil through the full routes. |
 | V3c · Vegetation | Partial | [Forest replay](#forest-replay), [understory](#understory), [wind-shaped trees](#wind-shaped-trees) and [distant canopy](#distant-canopy) cover mixed stands and distant clearings. [Fast reversals](#fast-reversals) preserve foreground instances. Review forest edges through swaps. |
+
+### Startup framing
+
+The [orbital comparison](../tooling/orbit-light-smoke.mjs) used Aster, High 1920 × 1080 at DPR 1 in Chrome 159 on Apple M5. At startup the globe had a radius of 276 px. The right edge of the title and controls stayed at least 231 px left of the globe. In self-review the default view showed a clearer southeast continent, polar ice, the day/night boundary, clouds and ocean reflection. The Moon remains small at this scale. The revised stars have round profiles and a faint band crosses the sky.
+
+At 35 s the distance between median RGB values for 1,842 land and 4,096 deep ocean samples increased from 23.5 on `aff23a5` to 41.1 in Partly cloudy, and from 22.0 to 35.0 in Clear. Overcast and Storm still obscured much of the land. The Partly cloudy median draw plus synchronized readback took 3.6 and 3.5 ms respectively across seven warm draws. This sample excludes startup latency and display pacing.
+
+The first adjustment faded with camera altitude. It introduced a 37-level blue shift over the same Clear ocean patch from 140 to 18 km, up from four levels. Weighting by angle instead reduced the range to one level in each channel over 62 poses. In a separate Partly cloudy descent from 50,000 to 19 km the 48 return frames exactly repeated the descent. These fixed-time views do not measure changing weather.
 
 ### Blind review
 

@@ -254,7 +254,8 @@ vec3 distantGlint(vec3 radial,vec3 ray,float distanceM){
  vec3 tilt=vec3(sin(dot(radial,vec3(141.,331.,198.))+seconds*.36),
                 sin(dot(radial,vec3(201.,103.,242.))-seconds*.27),
                 sin(dot(radial,vec3(307.,167.,-190.))+seconds*.49));
- vec3 normal=normalize(radial+.006*waveScale*tilt);
+ float footprint=distanceM*lens/(viewport.y*max(.01,-dot(radial,ray)));
+ vec3 normal=normalize(radial+.006*waveScale*tilt*(1.-smoothstep(6000.,22000.,footprint)));
  float cosine=clamp(dot(reflect(-sun,normal),-ray),0.,1.);
  float rough=smoothstep(0.,.5,waveScale);
  vec3 disc=vec3(3.1,2.1,1.23)*pow(cosine,32000.);
@@ -271,7 +272,6 @@ vec3 distantGlint(vec3 radial,vec3 ray,float distanceM){
  // Vary the unresolved slope density in broad patches of wind. Filter
  // by the projected footprint, including foreshortening at the horizon.
  if(glitter.r>.001&&rough>0.){
-  float footprint=distanceM*lens/(viewport.y*max(.01,-dot(radial,ray)));
   if(footprint<540.)glitter*=1.+(noise(radial*8848.,seed^3583u)-.5)*.8*(1.-smoothstep(144.,540.,footprint));
   if(footprint<72.)glitter*=1.+(noise(radial*66365.,seed^3587u)-.5)*1.3*(1.-smoothstep(19.,72.,footprint));
  }

@@ -13,18 +13,32 @@ uniform vec3 sun;
 #include <cloud-volume>
 #include <planet-material>
 vec3 sky(vec3 d){
- float dust=exp(-abs(dot(d,normalize(vec3(.24,.74,.57))))*10.);
+ float latitude=dot(d,normalize(vec3(.15,.84,-.64)));
  float nebula=fbm(d,11.,5,314159u);
- float st=hash(ivec3(floor(d*820.)),5813u);
+ float dust=exp(-abs(latitude+.06*(nebula-.5))*17.);
+ // Compact radial profiles vanish before reaching a lattice face.
+ // Broaden unresolved stars by the pixel footprint and conserve flux.
+ vec3 cell=d*540.,offset=fract(cell)-.5;
+ float magnitude=hash(ivec3(floor(cell)),5813u);
+ float threshold=.979-.033*dust;
+ vec3 stars=vec3(0.);
+ if(magnitude>threshold){
+  float brightness=(magnitude-threshold)/(1.-threshold);
+  float pixel=540.*lens/viewport.y;
+  float variance=.013+pixel*pixel/12.;
+  float r2=dot(offset,offset);
+  float profile=exp(-.5*r2/variance)*(.013/variance)*(1.-smoothstep(.15,.25,r2));
+  vec3 tint=mix(vec3(.6,.8,1.),vec3(1.,.77,.57),hash(ivec3(floor(cell)),13u));
+  stars=tint*profile*(.018+2.6*pow(brightness,5.));
+ }
  float halo=pow(max(0.,dot(d,sun)),220.);
- vec3 c=vec3(.0011,.0018,.0043)+vec3(.033,.023,.039)*dust*nebula;
- // The eye cannot make out faint stars under a sunlit, low-altitude
- // sky. Leave the Sun, Moon and atmospheric scattering independent.
+ vec3 c=vec3(.00055,.00094,.0023)+vec3(.025,.022,.035)*dust*nebula*nebula;
+ // Leave the Sun, Moon and atmospheric scattering independent.
  float localSun=dot(normalize(camera),sun);
  float daylightAdaptation=smoothstep(-.18,.03,localSun)*
     (1.-smoothstep(19000.,85000.,max(0.,length(camera)-1.)*6371000.));
- float starVisibility=1.-.997*daylightAdaptation;
- return c*starVisibility+vec3(1.,.55,.24)*halo*.25+starVisibility*pow(smoothstep(.996,1.,st),9.)*mix(vec3(.6,.8,1.),vec3(1.,.77,.57),noise(d*71.,13u));
+ float starVisibility=1.-daylightAdaptation;
+ return (c+stars)*starVisibility+vec3(1.,.55,.24)*halo*.25;
 }
 // The moon uses the same metric scale as the planet. A cellular crater
 // field gives rim lighting without textures or a mesh.
@@ -37,7 +51,8 @@ float craterField(vec3 normal){
   if(hash(k,2134u)<.36)continue;
   vec3 center=vec3(k)+.18+.64*vec3(hash(k,249u),hash(k,813u),hash(k,113u));
   float dist=length(center-p)/mix(.14,.46,hash(k,391u));
-  crater+=-.33*(1.-smoothstep(.18,.79,dist))+.22*exp(-pow((dist-.85)*10.,2.));
+  float rim=(dist-.85)*10.;
+  crater+=-.33*(1.-smoothstep(.18,.79,dist))+.22*exp(-rim*rim);
  }
  return crater;
 }
@@ -74,6 +89,7 @@ void main(){
    vec4 cover;
    vec3 land=landAlbedo(q,h,network.z,glacier.w,cover);
    float pixel=6371000.*max(length(dFdx(q)),length(dFdy(q)));
+   grain=mix(grain,.5,smoothstep(3500.,9800.,pixel));
    // Shade the canyon relief at regional scale. Fade the dune profile
    // before its wavelength falls below a few drawing-buffer pixels.
    float arid=0.,depth=0.,sand=0.;
