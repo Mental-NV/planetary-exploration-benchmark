@@ -9,7 +9,7 @@ The [architecture milestones](architecture.md) added camera and selection contin
 | ID | Result | Finding and next check |
 |---|---|---|
 | C1 · Control | Partial | [Endpoint tests](../test/flight-controller.test.js), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](#landmark-journeys) and four [default round trips](#default-round-trips) completed. Review uninterrupted playback. |
-| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay) and [landmark journeys](#landmark-journeys), including nearby object identities. Blind picks remain open. |
+| C2 · Destination | Partial | [Controller tests](../test/target-controller.test.js) cover all four seeds and an unavailable coast. Chrome confirmed [raised banks](#raised-banks), all five [destination replays](#destination-replay), [landmark journeys](#landmark-journeys) and [two post-freeze picks](#survey-flights). Review the projected landmarks throughout the flight. |
 | W1 · Terrain | Partial | All [High profiles](#current-ridge-measurements) meet 2 px at p95. Aster peaks at 2.50 px. [Eight outlet checks](#eight-outlets) meet the 2 px transition limit at the sampled poses. Other shores and distant ridge motion remain unverified. |
 | W2 · Geography | Partial | The [six-seed survey](#six-seed-survey) found continuous downhill channels, single lake outlets and no raised offshore banks at the sampled positions. Check the visible shores and slopes through more mesh changes. |
 | V1 · Sky and light | Partial | HDR and shadows run in Chrome. [Landscape lighting](#landscape-checks) needs review in shade and backlight. |
@@ -78,6 +78,19 @@ In separate runs the median of seven draws with one-pixel readback rose from 8.9
 The [continuous flight harness](../tooling/continuous-flight.mjs) used pinned `c3f742a`, Aster, Automatic, High 1920 × 1080 at DPR 1 in headless Chrome 159 on Apple M5, ANGLE Metal. Each weather ran twice in one tab without resetting. The four walks measured 120.26–120.29 m at median 4.7 m/s. Each lifted to 15.08 m and landed with Tab at 2 m within 1 cm. All 12 walking replacements used staged placements. Eye corrections stayed below 0.001 mm. Both tabs recovered their original tracked GL allocation counts and bytes on both returns, with zero context losses or incomplete framebuffer checks.
 
 Each ascent and descent sampled all eight altitude bands within 10% of target. The longest flight callback intervals were 16.8 ms in Clear and 33.4 ms in Storm. The two Clear canvas recordings decoded to 2,447 and 2,445 frames over 81.58 and 81.53 s. The two Storm recordings decoded to 2,446 and 2,443 frames over 81.60 and 81.58 s. Encoded timestamps increased throughout, with maximum gaps of 94, 98, 104 and 106 ms respectively. The recorder can omit visual events between frames. These checks do not establish display rate or replace a normal-speed visual review.
+
+### Survey flights
+
+The [landmark journey](../tooling/landmark-journey.mjs) ran on both [survey seeds](#six-seed-survey) in Chrome 159 on Apple M5, High 1920 × 1080 with Partly cloudy. A 400 km pick produced temperate forest at 55.242115° N, 10.002037° E on the first seed and grassland at 34.963120° N, 37.979052° E on the second. All four arrivals were within 1 cm of their selected point at 2 m clearance. Each run walked upstream, flew out and back at about 100 m clearance and returned to 50,000 km with the selection intact.
+
+| Build and seed suffix | Walk (m) | Out / back (m) | Distance from liftoff after flight (m) | Mesh changes | Max eye correction (mm) | Matched objects |
+|---|---:|---:|---:|---:|---:|---:|
+| `76c7500` · f82229cb90 | 1,012 | 50,041 / 50,066 | 25.02 | 66 | 0.122 | 1,114 |
+| `45373f8` · f82229cb90 | 1,010 | 50,052 / 50,067 | 15.56 | 83 | 0.233 | 1,114 |
+| `76c7500` · c56a77f85c | 1,010 | 50,055 / 50,063 | 7.13 | 64 | 0.600 | 902 |
+| `45373f8` · c56a77f85c | 1,010 | 50,067 / 50,068 | 0.99 | 78 | 0.221 | 903 |
+
+Object comparisons used the same 60 m plot centred at each run's liftoff. Real-time key release changed the plot centre slightly between runs. Every sampled ID, kind, size and variation matched on return within its run. The same ground point stayed dry with at most 0.82 mm difference in height. No sampled ground penetration or loss of contact occurred. Maximum callback gaps were 290–429 ms with other jobs running. Continuous image tracking and independent review remain open.
 
 ### Landmark journeys
 
