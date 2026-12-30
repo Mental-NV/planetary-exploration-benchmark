@@ -44,6 +44,12 @@ On `aster-3.13` the dry crest was 1,493 m above sea level with at least 45 m of 
 
 The trip continued to orbit with the original bank selected. In total 33 ridge, 28 mouth and 19 bend observations met both limits. All 456 direct RGB checks agreed. Across 90 terrain swaps, 102 paired projections moved less than 0.0005 px and the largest same-time eye correction was 1.64 mm, rounded up. This supplements the valley route with a dedicated crossing. It does not show uninterrupted ridge visibility from the river.
 
+### Current baseline repeat
+
+On 30 December, the complete extended Night journey and projection checker passed on `9b75fea` in headless Chrome 159 on Apple M5, High 1920 × 1080, Partly cloudy. The walk covered 1,007.32 m at 2 m clearance, and the 50,044.37 m outbound and 50,044.76 m inbound flights returned within 0.64 m of liftoff. All 1,026 sampled roots matched; the original pin remained selected at 50,000 km. At approximately 220 m clearance, 14 of 41 near-side and 9 of 40 far-side observations were open and depth-aligned. The entire journey had 40 such ridge observations, 49 mouth and 15 bend; all 442 direct RGB comparisons agreed. Across 104 terrain swaps, 118 paired projections shifted by less than 0.000093 px and maximum same-time eye correction was 0.343 mm (rounded up). No browser error, loss of contact or terrain refusal was reported.
+
+These are instrumented native-machine checks, not displayed-frame timing or independent visual recognition. The maximum measured callback gap was 256.3 ms during this extra-readback test.
+
 ## Landmark projections
 
 The [projection check](../../tooling/landmark-projection.mjs) used the original logged camera axes and generator for each High 1080p journey. For each seed it tracked the centre of the outlet, the strongest turn in the next 8 km upstream of the selected bank, and a nearby crest with ground falling away on both flanks. The width test uses the channel width or the 2 km crest section and assumes a face-on view.
