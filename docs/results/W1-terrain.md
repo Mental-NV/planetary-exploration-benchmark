@@ -122,6 +122,19 @@ The [lateral flights](../../tooling/ridge-flight-smoke.mjs) used Voyager and Sur
 
 Fixed columns still had 5,783 one-step reversals above 1 px, down from 6,608. The largest fell from 14 to 3 px. A change at one column can occur as different stones pass through the ray. In self-review of the two separate High color sequences, the skyline stayed connected and the survey valley opened gradually. Voyager showed a square pattern on the lit face. These routes test lateral movement with the original heading. They do not cover every turn, zoom or altitude.
 
+### Medium and Ultra lateral flights
+
+On `9b75fea`, the same [lateral probe](../../tooling/ridge-flight-smoke.mjs) ran in headless Chrome 159 on Apple M5 at 1920 × 1080. Each 192-step flight covered 1,055 m outward and returned within 22 m of its starting point, with one live mesh exchange, eleven intermediate blend weights and no skyline holes.
+
+| Preset and site | Samples tracked | Over 2 px on one side | Largest nearer-neighbour error, px | Largest fixed-column reversal, px |
+|---|---:|---:|---:|---:|
+| Medium Voyager | 361,755 | 6 | 1.79 | 3 |
+| Medium Survey-f82229cb90 | 362,254 | 1,981 | 1.54 | 2 |
+| Ultra Voyager | 361,755 | 10 | 1.48 | 3 |
+| Ultra Survey-f82229cb90 | 362,246 | 1,921 | 1.68 | 2 |
+
+None of the 1,448,010 projected samples missed both neighbouring skylines by more than 2 px. This test follows the crest in depth; the separate fixed-column measure can include different terrain as the camera moves. These are instrumented depth sequences, not a visual assessment of lighting or a frame-rate test.
+
 ## Turning across a ridge
 
 The [reversal probe](../../tooling/ridge-swap-smoke.mjs) builds the departing mesh while facing north, turns south and crosses the streaming boundary. On `70ac25d`, 46 of 48 Low and High pairs exceeded the 2 px limit despite passing with the initial southern heading. Voyager moved by 171 px on Low. The High maximum was 15.13 px on Survey-f82229cb90.
