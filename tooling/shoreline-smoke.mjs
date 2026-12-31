@@ -13,18 +13,21 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
  const group=process.env.PLANET_SHORES??'flight';
- assert.ok(['flight','all','springs','inland','survey','forks'].includes(group),'Unknown PLANET_SHORES group');
- const all=group!=='flight';
+ assert.ok(['flight','all','springs','inland','survey','forks','sweep'].includes(group),'Unknown PLANET_SHORES group');
+ const all=group!=='flight',sweep=group==='sweep';
+ const quality=process.env.PLANET_QUALITY??'high';
+ const heights=sweep?Array.from({length:49},(_,i)=>16000-250*i):[15500,10000,4500];
  const reference=['Aster','Voyager','Night','123'],survey=['Survey-f82229cb90','Survey-c56a77f85c'];
- const seeds=group==='survey'?survey:['inland','forks'].includes(group)?[...reference,...survey]:all?reference:['Aster'];
+ const seeds=sweep?['123','Voyager']:group==='survey'?survey:['inland','forks'].includes(group)?[...reference,...survey]:all?reference:['Aster'];
  const sites=seeds.flatMap(seed=>{
   const primary=basinForSeed(seedFromText(seed));
-  return (all?[primary,primary.secondary]:[primary]).flatMap(b=>{
+  const basins=sweep?[seed==='123'?primary:primary.secondary]:all?[primary,primary.secondary]:[primary];
+  return basins.flatMap(b=>{
    const y=b.mouth+6500;
    const frame=landingFrame(watershedDirection(b,riverCenter(b,y),y));
    const outlet=watershedDirection(b,riverCenter(b,b.mouth),b.mouth);
    const yaw=Math.atan2(dot(outlet,frame.east),dot(outlet,frame.north));
-   const coast={seed,basin:b.id,y,yaw,phases:all?['survey','mouth']:['descent','ascent','survey']};
+   const coast={seed,basin:b.id,y,yaw,phases:sweep?['mouth']:all?['survey','mouth']:['descent','ascent','survey']};
    const head={seed,basin:b.id,y:2.4*b.length+b.glaciation*b.terminus-850,phases:[group==='survey'?'head':'survey']};
    if(group==='forks')return [{seed,basin:b.id,y:-31000,x:forkCenter(b,-31000),phases:['fork']}];
    if(group==='inland')return [{seed,basin:b.id,y:-b.length,phases:['spillway']},
@@ -32,7 +35,7 @@ try{
    return group==='survey'?[coast,head]:[group==='springs'?head:coast];
   });
  });
- for(const masks of [true,false]){
+ for(const masks of (sweep?[true]:[true,false])){
   await page.goto('http://127.0.0.1:'+(process.env.PLANET_PORT??4173)+'/?qa&fixed1080=1'+(masks?'&edges':''));
   await page.waitForFunction(()=>document.documentElement.dataset.rendered);
   assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
@@ -42,14 +45,15 @@ try{
    document.querySelector('#vegetation').checked=false;
   });
   for(const {seed,basin,x,y,yaw,phases} of sites){
-   await page.evaluate(seed=>{
+   await page.evaluate(([seed,quality])=>{
+    document.querySelector('#quality').value=quality;
     document.querySelector('#seed').value=seed;
     document.querySelector('#regenerate').click();
-   },seed);
+   },[seed,quality]);
    if(all)await page.evaluate(([id,y,x])=>planetProbe.watershedScene(id,y,4500,x),[basin,y,x]);
    for(const phase of phases){
     if(!all)await page.evaluate(([id,y,h])=>planetProbe.watershedScene(id,y,h),[basin,y,phase==='survey'?4500:250]);
-    for(const alt of [15500,10000,4500])for(const mode of masks?['far','near']:['normal']){
+    for(const alt of heights)for(const mode of masks?['far','near']:['normal']){
      const sample=await page.evaluate(async({alt,phase,mode,yaw})=>{
       const {extractEdges,edgeDistance}=await import('/tooling/edge-distance.js');
       const gl=document.querySelector('#sky').getContext('webgl2');
@@ -75,7 +79,7 @@ try{
      Object.assign(sample.state,{seed,basin,y});
      assert.equal(sample.error,0);
      assert.deepEqual(sample.stats.resolution,[1920,1080]);
-     assert.equal(sample.stats.quality,'high');
+     assert.equal(sample.stats.quality,quality);
      assert.equal(sample.stats.worldVersion,WORLD_VERSION);
      if(mode!=='far'){
       const far=samples.find(s=>s.state.phase===phase&&s.state.alt===alt&&s.state.seed===seed&&s.state.basin===basin);
@@ -86,7 +90,7 @@ try{
       'horizon',sample.horizon.farToNear.max,sample.horizon.nearToFar.max);
      samples.push(sample);
      const prefix=all?seed+'-'+basin+'-':'';
-     await page.screenshot({path:dir+'/'+prefix+phase+'-'+alt+'-'+mode+'.png'});
+     if(!sweep||alt%3000===0)await page.screenshot({path:dir+'/'+prefix+phase+'-'+alt+'-'+mode+'.png'});
     }
    }
   }

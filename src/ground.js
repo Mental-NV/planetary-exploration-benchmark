@@ -131,7 +131,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
  const bindShadow=shadowUniforms(gl,program);
  const bindRidge=ridgeUniforms(gl,program);
  const shadowMap=makeTerrainShadow(gl,makeProgram);
- const u=Object.fromEntries(['windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
+ const u=Object.fromEntries(['windScale','previousWeight','cameraLocal','rightLocal','upLocal','forwardLocal','projection','sunLocal','height','opacity','seed','seconds','weather','cloudSteps','sun','worldCamera','tangentToWorld','treeDensity','waveScale','depthOnly','detailOffset','detailBlock','terrainDetail','coarseCoast','waveVectors','wavePhase'].map(x=>[x,gl.getUniformLocation(program,x)]));
  for(const name of ['viewport','lens','rightDir','upDir','forwardDir','reflectedSky','soilAnchor','soilOffset'])u[name]=gl.getUniformLocation(program,name);
  for(const name of ['shoreStation','shoreGradient','shoreEast','shoreNorth','shorePhase[0]','shoreCells[0]'])u[name]=gl.getUniformLocation(program,name);
  u.wakeCount=gl.getUniformLocation(program,'wakeCount');
@@ -326,6 +326,7 @@ export function makeGroundRenderer(gl,makeProgram,frag,quality=()=>'low',project
   gl.uniform1i(u.wakeCount,wakes?.count??0);
   if(wakes?.count)gl.uniform4fv(u.wakeSources,wakes.data);
   gl.uniform1f(u.terrainDetail,terrainDetail);
+  gl.uniform1f(u.coarseCoast,preparedTier==='low'?1:0);
   gl.uniform1f(u.windScale,wind);
   gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,reflection);
   gl.uniform1i(u.reflectedSky,4);

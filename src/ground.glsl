@@ -9,7 +9,7 @@ out vec4 outColor;
 uniform vec3 sunLocal;
 uniform float height,opacity,seconds,waveScale,terrainDetail;
 uniform vec2 horizonDip;
-uniform float flatten;
+uniform float flatten,coarseCoast;
 uniform vec3 detailOffset;
 uniform int wakeCount;
 uniform vec4 wakeSources[8];
@@ -110,7 +110,10 @@ void main(){
  float waterline=meshLine;
  float regional=smoothstep(1000.,4000.,height);
  float tide=shoreStation.w*smoothstep(8.,16.,height);
- float refine=max(regional,tide)*(1.-smoothstep(12.,30.,abs(meshLine)));
+ // Low triangles can bridge the narrow secondary inlet on Reed. Widen
+ // the analytic band only at regional scale, not around contact points.
+ float coarse=regional*coarseCoast;
+ float refine=max(regional,tide)*(1.-smoothstep(12.+20.*coarse,30.+18.*coarse,abs(meshLine)));
  if(refine>0.){
   vec3 ray=pixelRay();
   float t=hit(worldCamera,ray,1.).x;

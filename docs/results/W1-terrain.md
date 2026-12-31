@@ -40,6 +40,12 @@ With the mesh alone defining the opaque surface, every static mask and color buf
 
 On `9fc4ae5`, Chrome 159 on Apple M5, High 1920 × 1080, the [shoreline check](../../tooling/shoreline-smoke.mjs) compared mean water with both passes at 4.5, 10 and 15.5 km. The two survey seeds added 36 views with 32,382 overhead shore pixels, 79,404 facing the mouths and 16,977 at the headwaters. All six seeds also contributed 72 views with 96,578 shore pixels around lake outlets and 102,456 at confluences. The maximum difference in both directions was **0 px** across all 108 pairs. This measures agreement at fixed poses. Errors shared by both projections remain possible.
 
+## Low preset inlet correction
+
+The [stepped mouth sweep](../testing/terrain.md) on Apple M5, headless Chrome 159, Clear 1920 × 1080, found eight Low failures on seed 123 Reed at 4–5.75 km on `a7c1fe2`. Inside the 4.2–16 km blend, the largest orbital-to-local mismatch reached 21.02 px at 5.75 km. The 4 km control below the blend reached 25.08 px. The shoreline p95 at 5.75 km was zero despite the missing edge.
+
+Low now widens the regional analytic waterline band from 12–30 m to 32–48 m, leaving the contact range unchanged. The Low baseline and candidate had identical recorded poses and environments. Across Reed and Voyager Vale, all 98 paired heights per preset matched exactly in both directions (590,464 shore pixels per direction per preset). The standard Low and High Aster checks also rendered the normal composite and measured zero resolved shore shift and at most 1 px horizon shift. These masks compare layers at the same camera pose, not animated wave continuity or absolute bank accuracy. The extra Low shader work has not been timed.
+
 ## Eight outlets
 
 The [shoreline comparison](../../tooling/shoreline-smoke.mjs) covered both rivers on all four reference seeds, straight down and toward the sea at 4.5, 10 and 15.5 km. On `a98e4b8`, 3 of 24 overhead pairs and 19 of 24 oblique pairs exceeded 2 px. The maximum orbital-to-local distance was 26.42 px on Night Vale. Local-to-orbital reached 52.09 px on Voyager Vale.

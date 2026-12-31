@@ -20,6 +20,8 @@ Run `node tooling/shoreline-smoke.mjs` against the local demo with `PLANET_CHROM
 
 Use `PLANET_SHORES=all node tooling/shoreline-smoke.mjs` for Reed and Vale on every reference seed. At 6.5 km upstream, point straight down and then toward the river mouth at each of 4.5, 10 and 15.5 km. Require a resolved shoreline in all 48 pairs. Check the original descent and ascent separately for the sea horizon.
 
+Use `PLANET_SHORES=sweep PLANET_QUALITY=low node tooling/shoreline-smoke.mjs` to sample the secondary inlet on seed 123 Reed and the Voyager Vale outlet. Repeat with medium, high and ultra in separate evidence directories. Compare paired masks every 250 m from 16 km down to 4 km, aiming at the mouth from 6.5 km upstream. Require a resolved shore within 2 px both ways at each height. This stepped camera sweep saves selected masks and all distances, not animated footage.
+
 Use `PLANET_SHORES=springs node tooling/shoreline-smoke.mjs` for the same three nadir heights 850 m downstream of each source. Compare all 24 shoreline pairs. Run `node --test test/headwaters.test.js test/inland-water.test.js` to check the analytic profile and the drawn Voyager channel across terrain frames at each quality.
 
 Use `PLANET_SHORES=survey node tooling/shoreline-smoke.mjs` for the mouth, overhead and source checks on both survey seeds. Use `PLANET_SHORES=inland` for the southern lake margin and confluence on both rivers of all six seeds. Give each run its own `PLANET_EVIDENCE` directory. Require comparable edges in all 36 survey and 72 inland views.
