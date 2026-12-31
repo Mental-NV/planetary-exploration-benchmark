@@ -6,6 +6,19 @@
 
 [Endpoint tests](../../test/flight-controller.test.js), [paired endpoint draws](#endpoint-draws), [low orbit descent](#low-orbit-descent), [focus loss](#focus-loss), [manual pause](#manual-pause), [boosted collision](#boosted-collision), [great circles](#great-circles), [global height](#terminator-crossing), [local reentry](#local-reentry) and [tour momentum](#tour-momentum) pass. Four [landmark journeys](C2-destination.md#landmark-journeys) and four sets of four round trips on [earlier](#default-round-trips) and [recent](#integrated-flights) builds completed. [Playback](#recording-playback) checks cover the full files and selected visual sequences.
 
+## Pinned flight and reentry comparison
+
+On `9b75fea`, headless Chrome 159 on Apple M5 at 1920 × 1080, the [flight harness](../../tooling/continuous-flight.mjs) completed two High round trips per weather setting. Each included a 2 m landing, a 120 m walk, manual lift, Tab touchdown and return to orbit.
+
+| Weather | Longest same-phase ascent or descent callback gap, ms | Largest recorded frame gap, ms | Frames dropped during 1× playback |
+|---|---:|---:|---:|
+| Clear, first / repeat | 16.8 / 16.8 | 68 / 52 | 0 / 1 |
+| Storm, first / repeat | 33.4 / 33.4 | 69 / 52 | 0 / 0 |
+
+All 9,788 recorded frames decoded. Playback finished without interruption, within 35 ms of each recording’s duration. Eight-frame sequences around the largest Clear changes showed nearby leaves crossing the view at 44.96 and 49.96 s. In Storm the cloud pattern expanded on descent (8.86 and 8.87 s) and contracted on ascent (73.89 and 73.58 s). No cut was apparent in these samples. This is not a full visual sign-off or a measurement of displayed FPS.
+
+The [reentry probe](../../tooling/reentry-smoke.mjs) crossed into prepared local terrain in all eight Clear descents. In Low mountain, Low sea, High mountain and High sea order, maximum callback gaps at handoff were 20.5, 17.0, 18.5 and 17.5 ms vertically and 20.2, 18.5, 17.0 and 17.0 ms under forward power. All stayed within 1 cm of the intended radial line or flight plane. The 19.8–161.8 m offsets under power measure distance from the prepared mesh origin, not trajectory error. With worker replies held, orbit, reset, steering, late entry, quality change and redirection left no pending job or WebGL error.
+
 ## Endpoint draws
 
 At touchdown and return to orbit the flight controller renders twice inside one animation callback. A [browser observer](../../tooling/endpoint-smoke.mjs) captured each pair in Chrome 159 on Apple M5, High 1920 × 1080 at DPR 1. On `c7ab5cc` the second draw advanced simulation time by 1.1 and 0.5 ms on Automatic in Clear and by 0.4 and 0.3 ms over the selected ocean site in Storm. At a 900× day rate the largest change corresponded to 0.99 seconds of solar time. The pose was already within tolerance.
