@@ -123,6 +123,12 @@ The [swell probe](../../tooling/swell-smoke.mjs) used Chrome 159 on Apple M5, As
 
 Deep sea added one draw and 41,472 triangles. The shoal added none. Rendering and reading the complete buffer took 8.3–10.3 ms over the ocean and 14.4–15.7 ms at the shoal for those moving samples under shared load. This includes synchronization and readback. The Low [reframe check](../../tooling/water-rebase.mjs) measured at most 1.53% of the wave signal and zero dry signal. The [tour sea pass](../../tooling/tour-water-smoke.mjs) covered all 25 samples. [Sun restoration](../../tooling/water-smoke.mjs) reproduced the HUD-hidden ocean image byte for byte. The full-HUD comparison stalled while formatting an image difference and was stopped. The new comparison isolates the scene.
 
+## Wave continuity across origin changes
+
+On `0d393d6`, the [frozen ripple check](../testing/water.md) moved the terrain origin by (120, 180) m and (3,100, −900) m with the eye 7 m above the surface. The ocean runs compared waves at 3 against waves off in Clear morning and noon light. The dry control used noon. On Apple M5, headless Chrome 159, both changes preserved lighting, time and exposure. Maximum eye drift was below 0.001 mm.
+
+At fixed 1920 × 1080 the largest change in the wave-only signal, relative to its RMS amplitude, was 2.45% on Low and 2.27% on each other preset, rounded up. All 16 ocean comparisons passed the 35% limit. All eight dry controls had zero wave signal. The separate default Low run at 307 × 192 stayed below 1.58%. These measurements isolate the origin change at a fixed instant. They do not establish continuous foam motion or independent recognition of water types.
+
 ## Bend deposits
 
 The [matched test](../../tooling/deposition-smoke.mjs) used Voyager Reed, Chrome 159 on Apple M5, High 1920 × 1080, Clear, 3.5 local solar hours after noon with vegetation disabled. The inner bank was west at −23 km and east at −43 km in basin coordinates. In the first revision the dry west contrast was only 6.69 bytes. A warmer sand fraction on inside bends brought it to 16.23. The table gives mean red minus blue on the inner side less the same measure on the outer side. Each strip used 61 samples. The mouth rows give red minus blue directly over 51 samples centred on the channel. The metric checks the location of the tint.
