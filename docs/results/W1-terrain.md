@@ -44,7 +44,15 @@ On `9fc4ae5`, Chrome 159 on Apple M5, High 1920 × 1080, the [shoreline check](.
 
 The [stepped mouth sweep](../testing/terrain.md) on Apple M5, headless Chrome 159, Clear 1920 × 1080, found eight Low failures on seed 123 Reed at 4–5.75 km on `a7c1fe2`. Inside the 4.2–16 km blend, the largest orbital-to-local mismatch reached 21.02 px at 5.75 km. The 4 km control below the blend reached 25.08 px. The shoreline p95 at 5.75 km was zero despite the missing edge.
 
-Low now widens the regional analytic waterline band from 12–30 m to 32–48 m, leaving the contact range unchanged. The Low baseline and candidate had identical recorded poses and environments. Across Reed and Voyager Vale, all 98 paired heights per preset matched exactly in both directions (590,464 shore pixels per direction per preset). The standard Low and High Aster checks also rendered the normal composite and measured zero resolved shore shift and at most 1 px horizon shift. These masks compare layers at the same camera pose, not animated wave continuity or absolute bank accuracy. The extra Low shader work has not been timed.
+On `59b8ae5`, Low widened the regional analytic waterline band from 12–30 m to 32–48 m, leaving the contact range unchanged. The Low baseline and candidate had identical recorded poses and environments. Across Reed and Voyager Vale, all 98 paired heights per preset matched exactly in both directions (590,464 shore pixels per direction per preset). The standard Low and High Aster checks also rendered the normal composite and measured zero resolved shore shift and at most 1 px horizon shift. These masks compare layers at the same camera pose, not animated wave continuity or absolute bank accuracy. The follow-up below measures the extra work separately.
+
+### Low regional shader cost
+
+Keeping full correction through 32 m but ending the fade at 36 m instead of 48 m reduces the number of fragments that resample the waterline. An earlier 28–32 m trial passed the two-mouth sweep but missed Night Reed at 15.5 km by 2.83 px. Keep the [all and survey groups](../testing/terrain.md) in the regression check.
+
+The 32–36 m version matched shore pixels exactly in both directions in 303 Low comparisons: 48 reference and 36 survey poses, 89 heights each on seed 123 Reed and Voyager Vale (4–6.2 km every 25 m), and 41 on Night Reed (14–16 km every 50 m). A separate 193-frame normal-color pass with waves at 3 descended from 6.2 to 3.8 km and returned over seed 123 Reed. The camera and environment matched the previous build. The sampled frames around 4.2 and 5.75 km showed no obvious cut. This does not establish wave phase at ground level.
+
+Headless Chrome 159 on Apple M5, ANGLE Metal, Clear 1920 × 1080: separate build timings varied even on the unchanged High control. To isolate the band width, a diagnostic shader switched only the outer threshold between consecutive renders of the same view. After 12 warm draws, 64 pairs per pose alternated order, using valid WebGL GPU timer queries without readback. At 4, 5.75 and 10 km the median paired GPU savings were 0.31, 0.28 and 0.28 ms on seed 123 Reed and 0.67, 0.66 and 0.49 ms on Voyager Vale. High control differences were below 0.07 ms. These are draw timings, not displayed frame rates.
 
 ## Eight outlets
 

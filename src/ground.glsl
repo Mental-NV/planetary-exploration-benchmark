@@ -113,7 +113,7 @@ void main(){
  // Low triangles can bridge the narrow secondary inlet on Reed. Widen
  // the analytic band only at regional scale, not around contact points.
  float coarse=regional*coarseCoast;
- float refine=max(regional,tide)*(1.-smoothstep(12.+20.*coarse,30.+18.*coarse,abs(meshLine)));
+ float refine=max(regional,tide)*(1.-smoothstep(12.+20.*coarse,30.+6.*coarse,abs(meshLine)));
  if(refine>0.){
   vec3 ray=pixelRay();
   float t=hit(worldCamera,ray,1.).x;
