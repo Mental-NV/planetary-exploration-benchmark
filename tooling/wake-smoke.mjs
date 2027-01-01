@@ -1,6 +1,6 @@
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
-import {launchBrowser} from './headless-browser.mjs';
+import {demoURL,launchBrowser} from './headless-browser.mjs';
 import {add,dot,scale,seedFromText} from '../src/world.js';
 import {basinForSeed,riverCenter,riverHalfWidth,watershedDirection} from '../src/inland-water.js';
 import {landingFrame} from '../src/landing.js';
@@ -36,6 +36,15 @@ function wake({rock,yaw}){
   return values;
  };
  const a=difference(35),next=difference(35.25),back=difference(35);
+ const drift=[39,43].map(t=>{
+  const later=difference(t);
+  let sum=0,count=0;
+  for(let j=r;j<3*r;j++)for(let i=-r;i<r;i++){
+   const k=640*(540+j)+320+i;
+   sum+=(later[k]-a[k])**2;count++;
+  }
+  return Math.sqrt(sum/count);
+ });
  density.value='0';
  const hidden=difference(35).every(v=>v===0);
  density.value='1';
@@ -66,14 +75,14 @@ function wake({rock,yaw}){
   const corr=product/Math.sqrt(aa*bb);
   if(corr>best){best=corr;lag=delta;}
  }
- return {rock,view,stats:p.stats(),clearance:p.eyeClearance(),up:mean(-1),down:mean(1),lag,hidden,medians,
+ return {rock,view,stats:p.stats(),clearance:p.eyeClearance(),up:mean(-1),down:mean(1),lag,hidden,drift,medians,
   speed:lag/(.25*scale),correlation:best,rewind:a.every((v,i)=>v===back[i]),error:gl.getError()};
 }
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text());});
- await page.goto('http://127.0.0.1:4173/?qa&fixed1080=1');
+ await page.goto(demoURL+'?qa&fixed1080=1');
  await page.waitForFunction(()=>document.documentElement.dataset.rendered);
  assert.equal(await page.locator('html').getAttribute('data-rendered'),'true',await page.locator('#status').textContent());
  await page.keyboard.press('h');
@@ -97,6 +106,7 @@ try{
   assert.ok(r.lag>0&&r.correlation>.5);
   assert.ok(r.rewind);
   assert.ok(r.hidden);
+  assert.ok(r.drift.every(v=>v>1),'downstream wake pattern repeats');
  }
  if(process.env.PLANET_CLIPS==='1'){
   await mkdir(dir+'/rocks',{recursive:true});

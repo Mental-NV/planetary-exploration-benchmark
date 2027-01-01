@@ -146,11 +146,19 @@ Both versions recorded two 96-frame flights at 24 Hz, 950 m above the surface. T
 
 All six 2 m bank views passed, as did the eight flow checks, shoal motion and rebase controls. The 48 High shoreline mask pairs still agreed exactly. Both passes classified all 8,087 unambiguous estuary probes correctly. The remaining 233 were excluded near the edge. All 139 logic tests passed.
 
+## River foam repetition
+
+On `582fed2`, two overlapping flow patterns exchanged places every four seconds. The [foam diagnostic](../testing/water.md) found an exact eight-second repeat at the Aster Reed bend, fork, pool, lake outlet and mouth. The four-second differences were below 0.004 byte levels RMS. A short downstream motion test alone could not detect this loop.
+
+Each track now uses a fresh deterministic noise field when its blend weight reaches zero. On Apple M5, headless Chrome 159, High, Clear, 800 × 450, the same five foam patches changed by 21.3–45.1 levels RMS across the four- and eight-second intervals. Neither sampled reset showed a spike above the diagnostic threshold. Rewinding restored each patch exactly. The normal-color checks still showed downstream motion in all five reaches, with a faster bend than pool, and the exposed lake moved more than sheltered or calm water.
+
+At 1920 × 1080 both boulder wakes moved 14 px downstream in 0.25 s. Their downstream strips changed by 10.46–12.88 levels RMS after four and eight seconds. Disabling object density removed the signal. These checks cover sampled times and two obstacles, not independent recognition of water types or continuous tracking of a single bubble.
+
 ## Channel motion
 
 The [motion probe](../../tooling/flow-smoke.mjs) used High 800 × 450 Clear in Chrome 159 on Apple M5, looking down from 12 m. On the `c09bc33` shaders, the best image shifts over 0.25 s at the bend, fork and lake outlet were −3, −4 and 0 px along the downstream axis. With advection enabled the shifts were +28 px at the bend and fork, +8 px in the pool and outlet and +25 px at the mouth. These correspond to about 2.35, 0.67 and 2.10 m/s respectively. The measurement follows rendered detail and includes reflection changes.
 
-The exposed lake patch changed by 10.01 RGB levels RMS against 1.30 at the sheltered margin and 1.09 in calm conditions. Restoring the clock reproduced all eight patches byte for byte. Two render-and-read calls per pose averaged 2.5–3.3 ms per call across poses under shared load. This includes synchronization and cannot measure display FPS. The Low ripple check stayed below 3.6% relative RMS through both origin changes. The bend, mouth, exposed lake and sheltered lake each have 60 fixed-step frames at 24 Hz locally. Tracking past fixed rocks, long journeys and blind identification remain open.
+The exposed lake patch changed by 10.01 RGB levels RMS against 1.30 at the sheltered margin and 1.09 in calm conditions. Restoring the clock reproduced all eight patches byte for byte. Two render-and-read calls per pose averaged 2.5–3.3 ms per call across poses under shared load. This includes synchronization and cannot measure display FPS. The Low ripple check stayed below 3.6% relative RMS through both origin changes. The bend, mouth, exposed lake and sheltered lake each have 60 fixed-step frames at 24 Hz locally. See the later river rock and foam checks above. Long journeys and blind identification remain open.
 
 ## Reed bank checks
 

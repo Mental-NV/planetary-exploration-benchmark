@@ -38,9 +38,10 @@ float snowDrift(vec3 p,float pixel,float cell,uint salt){
 }
 // Trace a few seconds upstream. Fade between overlapping tracks before
 // restarting either one so bends cannot stretch the foam indefinitely.
-vec3 driftMaterial(vec3 p,float pixel){
- return vec3(terrainBand(p,pixel,1.,734u),terrainBand(p,pixel,.25,491u),
-             terrainBand(p,pixel,.0625,413u));
+vec3 driftMaterial(vec3 p,float pixel,uint track){
+ uint salt=track*2654435761u;
+ return vec3(terrainBand(p,pixel,1.,734u^salt),terrainBand(p,pixel,.25,491u^salt),
+             terrainBand(p,pixel,.0625,413u^salt));
 }
 // A short bow wave splits into two trails. The envelope stays with the
 // boulder while the breakup pattern follows the advected river material.
@@ -61,8 +62,13 @@ float rockWake(vec2 flow,vec3 stream,float pixel){
  return white;
 }
 vec3 currentMaterial(vec3 p,vec3 velocity,float pixel){
- float t=fract(seconds/8.);
+ // Each track gets a new noise field only while its weight is zero.
+ // Otherwise the two traces trade places and replay every four seconds.
+ float cycle=seconds/8.;
+ uint first=2u*uint(floor(cycle))+1u;
+ uint second=2u*uint(floor(cycle+.5));
+ float t=fract(cycle);
  float a=t-.5,b=fract(t+.5)-.5;
- return mix(driftMaterial(p-8.*velocity*a,pixel),driftMaterial(p-8.*velocity*b,pixel),
+ return mix(driftMaterial(p-8.*velocity*a,pixel,first),driftMaterial(p-8.*velocity*b,pixel,second),
             smoothstep(0.,.5,abs(a)));
 }
